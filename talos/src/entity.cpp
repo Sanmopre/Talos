@@ -90,7 +90,7 @@ void Entity::tellFire(const flight::Shot& first)
 
 void Entity::showParts(const flight::Aircraft& aircraft)
 {
-    const std::vector<double> values = aircraft.airframe().parts();
+    const std::vector<double> values = aircraft.parts();
     bool moved = false;
     for (std::size_t i = 0; i < parts_.size(); ++i) {
         auto& part = std::get<rpr::ArticulatedPartsStruct>(parts_[i].parameterValue);

@@ -838,6 +838,70 @@ void closeFormation(const std::string& model, double side, double turning, doubl
     measure("off its place in a climb, m", worst(50), 0, climbing);
 }
 
+// What others see of the moving parts: where they are, without trembling in rough air and without jumps when something fails.
+void smoothParts(const std::string& model)
+{
+    Sky sky;
+    Aircraft& a = sky.add("one", model);
+    const std::vector<Part>& parts = a.model().parts;
+    // Of a propeller it is how fast it turns, not where it is.
+    const auto surface = [&](std::size_t i) { return parts[i].metric != "rotationRate"; };
+    sky.fly(10);
+    double off = 0;
+    for (std::size_t i = 0; i < parts.size(); ++i)
+        if (surface(i)) off = std::max(off, std::abs(a.parts()[i] - a.airframe().parts()[i]));
+    measure("off in calm air", off, 0, 1e-3);
+
+    // Per part: how it turns back, by more than 0.2 degrees, and its largest step in a frame of 1/60 s.
+    struct Seen {
+        double last = 0, edge = 0, step = 0;
+        int way = 0, turns = 0;
+    };
+    const auto follow = [&](double seconds) {
+        std::vector<Seen> seen(parts.size());
+        for (std::size_t i = 0; i < parts.size(); ++i) seen[i].last = seen[i].edge = a.parts()[i];
+        for (int frame = 0; frame < int(seconds * 60); ++frame) {
+            sky.fly(1.5 * Airframe::kStep);
+            const std::vector<double> now = a.parts();
+            for (std::size_t i = 0; i < parts.size(); ++i) {
+                if (!surface(i)) continue;
+                Seen& s = seen[i];
+                s.step = std::max(s.step, std::abs(now[i] - s.last));
+                s.last = now[i];
+                if (s.way * (now[i] - s.edge) >= 0 && s.way) s.edge = now[i];
+                else if (std::abs(now[i] - s.edge) > 0.2 * kDeg) {
+                    s.turns += s.way != 0;
+                    s.way = now[i] > s.edge ? 1 : -1;
+                    s.edge = now[i];
+                }
+            }
+        }
+        return seen;
+    };
+    sky.fleet.setWeather({{5, -8, 0}, 3});
+    accept(a.pilot().setHeading(wrap2Pi(a.state().heading + 120 * kDeg), Side::right));
+    double turns = 0, step = 0;
+    const std::vector<Seen> rough = follow(40);
+    if (verbose)
+        for (std::size_t i = 0; i < parts.size(); ++i)
+            std::printf("      %s turns %.1f per s, step %.2f deg\n", parts[i].type.c_str(), rough[i].turns / 40.0, degrees(rough[i].step));
+    for (const Seen& s : rough) turns = std::max(turns, s.turns / 40.0), step = std::max(step, s.step);
+    // The rudder of the F-16 really swings to and fro in such air: its flight control system does that.
+    measure("turning back in rough air, per s", turns, 0, model == "f16" ? 6 : 3.5);
+    measure("largest step in rough air, deg", degrees(step), 0, model == "f16" ? 2.5 : 1);
+
+    sky.fleet.setWeather({});
+    sky.fly(20);
+    step = 0;
+    for (const Failure failure : {Failure::rudderStuck, Failure::flapsStuck, Failure::aileronsStuck}) {
+        if (!a.fail(failure).accepted) continue; // not every model has all of them
+        for (const Seen& s : follow(3)) step = std::max(step, s.step);
+        accept(a.repair());
+        for (const Seen& s : follow(3)) step = std::max(step, s.step);
+    }
+    measure("largest step when stuck and repaired, deg", degrees(step), 0.01, 2.5);
+}
+
 // An agile aircraft gets behind a transport that tries to shake it off, and stays there.
 void chase()
 {
@@ -1994,6 +2058,8 @@ int main(int argc, char** argv)
     for (const auto& [m, side, turning, climbing] : std::vector<std::tuple<std::string, double, double, double>>{
              {"f16", 18, 6, 4}, {"f16", -18, 8, 4}, {"f15", 25, 6, 4}, {"t38", 18, 4, 4}, {"p51d", 18, 4, 12}, {"c172", 25, 8, 5}})
         cases.emplace_back("close-formation/" + m + (side < 0 ? "-left" : "-right"), [m = m, side = side, t = turning, c = climbing] { closeFormation(m, side, t, c); });
+    for (const std::string id : {"f16", "f15", "t38", "a4", "p51d", "c172", "c310", "c130", "a320"})
+        cases.emplace_back("smooth-parts/" + id, [id] { smoothParts(id); });
     for (const std::string id : {"a320", "b737"}) cases.emplace_back("high/" + id, [id] { highUp(id); });
     for (const std::string id : {"a4", "f15", "f16", "p51d", "t38"}) cases.emplace_back("dive/" + id, [id] { pullUpFromDive(id); });
     for (const std::string id : {"c172", "c130", "a320", "f16"})

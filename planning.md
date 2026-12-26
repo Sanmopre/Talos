@@ -110,6 +110,7 @@ keep flying their last task. The web page and the LLM use the same commands.
 - **Nothing outlives the window.** sen and the commander run under the launcher (`--keep`), which ends them when the window is gone, also after a crash.
 - **Positions go out in every cycle**, for all aircraft at once, though receivers extrapolate. Fewer messages made wingmen drift about by metres in the
   picture, because a receiver takes a position for as old as it was when it noticed it. [More about it](docs/bus.md#smooth-in-the-picture).
+- The moving parts are sent smoothed, and flown unsmoothed, so that it changes nothing about how the aircraft fly. [More about it](docs/bus.md#moving-parts).
 - **Wingmen hear their leader.** They get the acceleration that its pilot asks for, not only the one that can be seen, and so roll into a turn together. Only
   from whoever leads the whole formation: passed on from one to the next, small corrections grow.
 - **Contacts are only seen, never touched.** The pilots get them as traffic, extrapolated to each of their steps, so every
