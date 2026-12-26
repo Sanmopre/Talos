@@ -48,7 +48,7 @@ before(async () => {
     await page.addInitScript(standIns);
     await page.route(/amazonaws/, route => route.abort());
     await page.goto(sen.page);
-    await page.waitForFunction(() => globalThis.fleetPage?.fleet.connected && document.querySelectorAll('#list button').length === 5);
+    await page.waitForFunction(() => globalThis.talosPage?.fleet.connected && document.querySelectorAll('#list button').length === 5);
     page.setDefaultTimeout(10000);
 });
 after(async () => {
@@ -79,7 +79,7 @@ test('spoken, it shows what is asked for', async () => {
     await page.waitForFunction(() => document.querySelector('#talos').dataset.state === 'listening');
     await page.mouse.up();
     await isSaid('viper two');
-    assert.deepEqual(await page.evaluate(() => [...fleetPage.selected]), ['viper2']);
+    assert.deepEqual(await page.evaluate(() => [...talosPage.selected]), ['viper2']);
     await page.waitForFunction(() => document.querySelector('#talos').dataset.state === 'idle');
 });
 
@@ -134,7 +134,7 @@ test('its settings are kept', async () => {
     await write('Talos, be quiet');
     await last(/only speak when spoken to/);
     await page.reload();
-    await page.waitForFunction(() => globalThis.fleetPage?.fleet.connected);
+    await page.waitForFunction(() => globalThis.talosPage?.fleet.connected);
     await page.getByRole('button', { name: 'Settings' }).click();
     assert.equal(await page.getByLabel('It calls you').inputValue(), 'Captain');
     assert.equal(await page.getByLabel('It tells by itself').inputValue(), 'none');
@@ -151,12 +151,12 @@ test('with a language model it understands the rest, and the model uses the page
     commander.stdout.on('data', d => { output += d; });
     commander.stderr.on('data', d => { output += d; });
     await fleet.until(() => fleet.online, 20).catch(() => assert.fail(output));
-    await page.waitForFunction(() => fleetPage.fleet.online);
+    await page.waitForFunction(() => talosPage.fleet.online);
     await fleet.order('viper1', 'fail', 'fuelLeak', 0);
     await fleet.until(() => fleet.aircraft.get('viper1').troubles.length === 1, 5);
     await write('¿Cuántos aviones hay? Enséñame el Hércules');
     await isSaid('^Hay cinco aviones', 'Eva');
-    assert.deepEqual(await page.evaluate(() => [fleetPage.world.view, ...fleetPage.selected]), ['behind', 'herky']);
+    assert.deepEqual(await page.evaluate(() => [talosPage.world.view, ...talosPage.selected]), ['behind', 'herky']);
     const order = requests[0].messages.at(-1).content;
     assert.match(order, /your name: Computer; call the person: Captain\)$/);
     assert.match(order, /Lately:\n\d+ s ago: viper1: Fuel leak/);

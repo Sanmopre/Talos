@@ -1,6 +1,6 @@
 <a href="README.md"><img src="app/icon.svg" alt="TALOS" width="56" align="right"></a>
 
-# Smart aircraft fleet: plan
+# TALOS: plan and design
 
 Remote-controlled aircraft that fly like aircraft. Each one has a full JSBSim flight model and its own
 pilot logic. A web page and an LLM command any number of them at a high level ("get behind Viper 2",
@@ -51,7 +51,7 @@ keep flying their last task. The web page and the LLM use the same commands.
 | `models/` | One file per aircraft model: limits, cruise, gains, DIS code, moving parts. `models/jsbsim/` has two corrected JSBSim aircraft |
 | `fom/` | The RPR FOM 2.0 as a sen package, and the event sources of Iris |
 | `iris/` | The cameras, sensors and answers of Iris as a sen package: Iris' own STL files, unmodified |
-| `fleet/` | sen package: the STL interface and the objects that publish the library |
+| `talos/` | sen package: the STL interface and the objects that publish the library |
 | `web/` | The web page, plain JavaScript without a build step. `vendor/` has the packed libraries of others. `js/sen.js` and `js/fleet.js` also serve the commander and the tests |
 | `web/scenarios/` | The mock fight over Huelva |
 | `commander/` | The LLM commander, Node 22. `services/` has one file for each kind of language model |
@@ -110,17 +110,17 @@ keep flying their last task. The web page and the LLM use the same commands.
 - **Nothing outlives the window.** sen and the commander run under the launcher (`--keep`), which ends them when the window is gone, also after a crash.
 - **Contacts are only seen, never touched.** The pilots get them as traffic, extrapolated to each of their steps, so every
   manoeuvre works with them unchanged. Who is too slow to fly with gets circled over, or low passes in a mock fight. The page
-  and the commander read them as `fleet.Contact`, so that the dead reckoning is in one place.
+  and the commander read them as `talos.Contact`, so that the dead reckoning is in one place.
 - **Cameras go through `cameraManager`.** Iris takes its cameras as objects of a host, whose settings only that host can change, so the
   page asks the fleet for them. The settings are Iris' own types, so there is nothing to translate.
 - **The ground is asked for, not loaded.** Iris answers one place at a time and only knows what it has loaded, so the flight library
   keeps what it has heard, and works out itself which places matter to somebody soon. The pilots get the highest ground in
   their way as if it were below them, so that whatever minded the ground before minds mountains too.
-- **The buses are settings.** Each is a property in `config/fleet.yaml`, read by sen itself. Page, commander and tests find them
+- **The buses are settings.** Each is a property in `config/talos.yaml`, read by sen itself. Page, commander and tests find them
   through `buses.json` and the fleet manager, so a name is not written down in the code of any of them.
 - **Recordings are made by sen's recorder, and played by the fleet.** The replayer of sen cannot share a program with live
-  objects: it changes how sen shows every object of the classes that it plays, and the live ones then crash. `fleet/src/playback.cpp`
-  plays instead, with the replayed objects of sen (`fleet/sen_replayer/`) and the types of each recording kept apart.
+  objects: it changes how sen shows every object of the classes that it plays, and the live ones then crash. `talos/src/playback.cpp`
+  plays instead, with the replayed objects of sen (`talos/sen_replayer/`) and the types of each recording kept apart.
 - **The fleet steps aside for a recording.** Both may have the same names. It waits, and goes on from where it was.
 - **The page works without internet.** Relief comes from files in `heights/`, or else from open elevation tiles if there is a connection.
 - **The finer heights come from Mapterhorn**, which has the national surveys of Spain, Portugal and others in one archive and one format. The portals of the

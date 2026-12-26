@@ -2,8 +2,8 @@
 // Every change goes out at once. The settings are the ones of Iris' own classes, see iris/stl.
 
 const STRUCTS = {
-    free: 'fleet.FreeCamera', attached: 'fleet.AttachedCamera', gimbal: 'fleet.GimbalCamera',
-    eo: 'fleet.ElectroOptic', ir: 'fleet.Infrared',
+    free: 'talos.FreeCamera', attached: 'talos.AttachedCamera', gimbal: 'talos.GimbalCamera',
+    eo: 'talos.ElectroOptic', ir: 'talos.Infrared',
 };
 const KIND = Object.fromEntries(Object.entries(STRUCTS).map(([kind, type]) => [type, kind]));
 const NAMES = { free: 'Free', attached: 'Attached', gimbal: 'On a gimbal', eo: 'Daylight', ir: 'Infrared' };
@@ -220,7 +220,7 @@ export class CameraPanel {
     #showLists() {
         if (!this.shown) return;
         const { iris } = this.#fleet;
-        this.#iris.textContent = !iris ? 'Iris is not here. The cameras wait for it. It finds them when ether is on in config/fleet.yaml.'
+        this.#iris.textContent = !iris ? 'Iris is not here. The cameras wait for it. It finds them when ether is on in config/talos.yaml.'
             : /^1\./.test(iris.interfaceVersion) ? `Iris is here. Cameras that it shows: ${iris.availableCameras.length}.`
                 : `Iris is here, but with interface ${iris.interfaceVersion || 'before 1.0'}. This was made for 1.x.`;
         const names = new Set([...this.#fleet.aircraft.keys(), ...this.#fleet.others.map(c => c.name), ...(iris?.availableEntities ?? []).map(e => e.entity)]);

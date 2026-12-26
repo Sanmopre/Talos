@@ -30,7 +30,7 @@ async function play(env = {}) {
 }
 
 const fly = async page => {
-    const fleet = await new Fleet(page.replace('http', 'ws').replace('/fleet/', '')).connect();
+    const fleet = await new Fleet(page.replace('http', 'ws').replace('/talos/', '')).connect();
     await fleet.until(() => fleet.aircraft.size === 5);
     return fleet;
 };

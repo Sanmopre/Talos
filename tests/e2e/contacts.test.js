@@ -13,7 +13,7 @@ let sen, guests, fleet, other, browser;
 const truth = new Map(); // what the other program publishes, by name
 
 const setUp = async () => {
-    [sen, guests] = await Promise.all([startSen('config/fleet.yaml', { online: true }), startSen('tests/guests/guests.yaml')]);
+    [sen, guests] = await Promise.all([startSen('config/talos.yaml', { online: true }), startSen('tests/guests/guests.yaml')]);
     fleet = await sen.connect();
     other = await new Sen(guests.socket).open();
     await other.watch('host', 'SELECT guests.GuestHost FROM local.guests');

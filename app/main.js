@@ -1,4 +1,4 @@
-// The program with a window of its own: starts the fleet, shows its page, and stops all of it when the window closes.
+// The program with a window of its own: starts TALOS, shows its page, and stops all of it when the window closes.
 import { app, BrowserWindow, ipcMain, screen, session, shell, utilityProcess } from 'electron';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
@@ -9,7 +9,7 @@ import { released, root, startFleet } from './simulation.js';
 const here = dirname(fileURLToPath(import.meta.url)), speech = join(root, released ? 'speech' : '.speech');
 let window, starting, fleet, over = false;
 
-// What the programs say goes to the terminal, if there is one, and to a file. The last of it is shown when the fleet stops by itself.
+// What the programs say goes to the terminal, if there is one, and to a file. The last of it is shown when TALOS stops by itself.
 mkdirSync(app.getPath('userData'), { recursive: true });
 const logFile = join(app.getPath('userData'), 'talos.log');
 let log, lately = '';

@@ -34,7 +34,7 @@ test('nineteen aircraft fight for position, two show aerobatics, and nobody gets
     const seen = { nearest: Infinity, pair: '', lowest: Infinity, load: 0, inverted: new Set(), steepest: 0, burning: new Set(), behind: 0 };
     let latest = 0, longestGap = 0, watched = 0;
     const lag = [];
-    fleet.sen.watch('clock', 'SELECT fleet.SmartAircraft FROM fleet.aircraft WHERE name = "lince1"', {
+    fleet.sen.watch('clock', 'SELECT talos.SmartAircraft FROM talos.aircraft WHERE name = "lince1"', {
         properties: ['instruments'], events: false, rateHz: 5,
         changed: (_, values, time) => {
             if (latest) longestGap = Math.max(longestGap, time - latest);

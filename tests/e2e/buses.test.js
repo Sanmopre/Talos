@@ -34,7 +34,7 @@ test('everything is on the bus that the configuration names', async () => {
     });
     const heard = {};
     for (const bus of ['my.manager', 'my.commands', 'my.aircraft', 'my.entities', 'my.effects', 'my.detonations', 'my.contacts', 'my.recordings',
-        'my.cameras', 'my.heights', 'my.views', 'ig.env', 'ig.result', 'fleet.aircraft', 'fleet.control', 'local.contacts']) heard[bus] = await listen(bus);
+        'my.cameras', 'my.heights', 'my.views', 'ig.env', 'ig.result', 'talos.aircraft', 'talos.control', 'local.contacts']) heard[bus] = await listen(bus);
 
     await fleet.until(() => fleet.aircraft.has('viper1') && fleet.contacts.has('rafale'));
     assert.ok((await fleet.order('viper1', 'chase', 'rafale', 300)).accepted);
@@ -45,32 +45,32 @@ test('everything is on the bus that the configuration names', async () => {
     await fleet.watchCameras();
     const settings = { fov: null, clip: null, mirror: 'none', sensorObject: '' };
     const situation = { position: { x: 3, y: 0, z: 1 }, orientation: { yaw: 0, pitch: 0, roll: 0 } };
-    assert.ok((await fleet.setCamera({ name: 'nose', ...settings, kind: { type: 'fleet.AttachedCamera', value: { entity: 'viper1', situation } } })).accepted);
+    assert.ok((await fleet.setCamera({ name: 'nose', ...settings, kind: { type: 'talos.AttachedCamera', value: { entity: 'viper1', situation } } })).accepted);
     await fleet.report('nobody');
     await fleet.until(() => fleet.online && heard['my.detonations'].events.length > 0 && heard['my.views'].objects.size > 0, 5);
 
     const seen = Object.fromEntries(Object.entries(heard).map(([bus, { objects }]) => [bus, Object.fromEntries(objects)]));
     assert.deepEqual(seen, {
-        'my.manager': { fleetManager: 'fleet.FleetManager' },
-        'my.commands': { commandManager: 'fleet.CommandPost' },
-        'my.aircraft': { viper1: 'fleet.SmartAircraft' },
+        'my.manager': { fleetManager: 'talos.FleetManager' },
+        'my.commands': { commandManager: 'talos.CommandPost' },
+        'my.aircraft': { viper1: 'talos.SmartAircraft' },
         'my.entities': { viper1: 'rpr.Aircraft' },
         'my.effects': { flare_1: 'rpr.Expendables', bullet_1: 'rpr.Munition' },
         'my.detonations': { detonationManager: 'base.MunitionEventSource' },
-        'my.contacts': { rafale: 'fleet.Contact' },
-        'my.cameras': { cameraManager: 'fleet.CameraManager' },
-        'my.heights': { heightManager: 'fleet.HeightManager' },
+        'my.contacts': { rafale: 'talos.Contact' },
+        'my.cameras': { cameraManager: 'talos.CameraManager' },
+        'my.heights': { heightManager: 'talos.HeightManager' },
         'my.views': { nose: 'iris.AttachView' },
-        'my.recordings': { recordingManager: 'fleet.RecordingManager' },
-        'ig.env': {}, 'ig.result': {}, 'fleet.aircraft': {}, 'fleet.control': {}, 'local.contacts': {},
+        'my.recordings': { recordingManager: 'talos.RecordingManager' },
+        'ig.env': {}, 'ig.result': {}, 'talos.aircraft': {}, 'talos.control': {}, 'local.contacts': {},
     });
     assert.equal(heard['my.detonations'].events[0][1], 'munitionDetonation');
     await stop();
 });
 
 test('twins cannot share a bus', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'fleet-')), file = join(folder, 'twins.yaml');
-    writeFileSync(file, readFileSync(join(root, 'config/fleet.yaml'), 'utf8').replace('aircraftBus: fleet.aircraft', 'aircraftBus: ig.result'));
+    const folder = mkdtempSync(join(tmpdir(), 'talos-')), file = join(folder, 'twins.yaml');
+    writeFileSync(file, readFileSync(join(root, 'config/talos.yaml'), 'utf8').replace('aircraftBus: talos.aircraft', 'aircraftBus: ig.result'));
     try {
         await assert.rejects(startSen(relative(root, file)), /aircraftBus and entityBus have to be different/);
     } finally {

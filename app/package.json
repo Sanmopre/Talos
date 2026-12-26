@@ -1,11 +1,11 @@
 {
-  "name": "fleet",
+  "name": "talos",
   "productName": "TALOS",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The window of the fleet, with sen behind it",
-  "author": "sen-jsbsim",
+  "description": "The window of TALOS, with sen behind it",
+  "author": "TALOS",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

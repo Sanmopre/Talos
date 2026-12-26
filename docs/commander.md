@@ -2,7 +2,7 @@
 
 # The commander, and its language model
 
-The commander is a program next to the fleet that turns orders in plain language into commands. It takes what the
+The commander is a program next to TALOS that turns orders in plain language into commands. It takes what the
 [short orders by radio](web-page.md#talking-to-the-pilots) cannot: several steps, places by name, questions, other languages. The
 thinking is done by a language model, and which one is a setting. It can run on your own computer.
 
@@ -38,7 +38,7 @@ Write one of these as `use` in [config/commander.json](../config/commander.json)
 | `other` | Any with an API like the chat completions of OpenAI: llama.cpp, vLLM, or a service on the internet | Its `url` and `model` |
 
 In a [release](../README.md#download-and-play), `TALOS.exe` or `./talos` then starts the commander too, as long as the key is there if one is
-needed. In the repository start it yourself, next to the fleet:
+needed. In the repository start it yourself, next to TALOS:
 
 ```sh
 cd commander
@@ -69,7 +69,7 @@ Without a graphics card the first order takes minutes, and the next ones about o
 Models this small do best with one thing at a time.
 
 LM Studio works the same way: load a model with a context of 32,000 tokens, start its server, and copy its name. LM Studio itself has not been
-tried yet. The server of llama.cpp wants port 8080 like the fleet, so give it another one.
+tried yet. The server of llama.cpp wants port 8080 like TALOS, so give it another one.
 
 ### Claude
 

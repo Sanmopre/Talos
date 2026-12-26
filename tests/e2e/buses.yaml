@@ -8,10 +8,10 @@ load:
 build:
   - name: simulation
     freqHz: 60
-    imports: [rpr_fom, fleet]
+    imports: [rpr_fom, talos]
     group: 3
     objects:
-      - class: fleet.FleetManagerImpl
+      - class: talos.FleetManagerImpl
         name: fleetManager
         bus: my.manager
         modelFolder: models
@@ -33,30 +33,30 @@ build:
 
   - name: ground
     freqHz: 10
-    imports: [fleet]
+    imports: [talos]
     group: 4
     objects:
-      - class: fleet.CommandPostImpl
+      - class: talos.CommandPostImpl
         name: commandManager
         bus: my.commands
-      - class: fleet.CameraManagerImpl
+      - class: talos.CameraManagerImpl
         name: cameraManager
         bus: my.cameras
         viewBus: my.views
         irisBus: their.iris
         startSensors: []
         startCameras: []
-      - class: fleet.WebFolderImpl
+      - class: talos.WebFolderImpl
         name: pageManager
-        bus: local.fleet_page
+        bus: local.talos_page
         folder: web
-        path: /fleet
+        path: /talos
         controlBus: local.web
         fleetBus: my.manager
         commandBus: my.commands
         cameraBus: my.cameras
         heightBus: my.heights
-      - class: fleet.HeightManagerImpl
+      - class: talos.HeightManagerImpl
         name: heightManager
         bus: my.heights
         folder: heights

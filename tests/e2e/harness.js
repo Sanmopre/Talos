@@ -67,7 +67,7 @@ export async function startTogether(setUp, tearDown) {
 // Shows that a camera gets from the fleet to the program of Iris. `views` is what has arrived there.
 export async function tryCamera(fleet, views) {
     const name = 'trial', level = { position: { x: 0, y: 0, z: 0 }, orientation: { yaw: 0, pitch: 0, roll: 0 } };
-    await fleet.setCamera({ name, fov: null, clip: null, mirror: 'none', sensorObject: '', kind: { type: 'fleet.AttachedCamera', value: { entity: 'viper1', situation: level } } });
+    await fleet.setCamera({ name, fov: null, clip: null, mirror: 'none', sensorObject: '', kind: { type: 'talos.AttachedCamera', value: { entity: 'viper1', situation: level } } });
     await fleet.until(() => views.has(name) && fleet.feedback.has(name), 10);
     await fleet.removeCamera(name);
     await fleet.until(() => !views.has(name) && !fleet.feedback.has(name), 10);
@@ -82,7 +82,7 @@ const wait = (child, on) => { for (const it of [child, child.stdout, child.stder
 // Needs APP, or SEN, the path of the sen program, with the packages of this repository on the library path.
 // `online` lets it see other programs, and them see it. `edit` changes the text of the configuration.
 // On Windows sen has once stood still while it started, before any of our packages said a word. Then this starts it once more, and says so.
-export async function startSen(config = 'config/fleet.yaml', options = {}) {
+export async function startSen(config = 'config/talos.yaml', options = {}) {
     try {
         return await startOnce(config, options);
     } catch (error) {
@@ -93,7 +93,7 @@ export async function startSen(config = 'config/fleet.yaml', options = {}) {
 }
 
 async function startOnce(config, { online = false, edit = text => text }) {
-    const folder = mkdtempSync(join(tmpdir(), 'fleet-')), port = await freePort();
+    const folder = mkdtempSync(join(tmpdir(), 'talos-')), port = await freePort();
     const file = join(folder, basename(config)); // sen names the program after it
     let text = readFileSync(existsSync(resolve(root, config)) ? resolve(root, config) : resolve(repository, config), 'utf8').replace(/port: \d+/, `port: ${port}`);
     if (online && !/# - name: ether/.test(text)) throw new Error(`${config} has no ether to switch on`);
@@ -116,7 +116,7 @@ async function startOnce(config, { online = false, edit = text => text }) {
         pid: sen.pid,
         port,
         socket: `ws://127.0.0.1:${port}`,
-        page: `http://127.0.0.1:${port}/fleet/`,
+        page: `http://127.0.0.1:${port}/talos/`,
         get output() { return output; },
         get running() { return !ended; },
         connect: options => Promise.race([

@@ -1,14 +1,14 @@
 TALOS @PROJECT_VERSION@
 ===========
 
-A fleet of remote-controlled aircraft, flown by JSBSim and published on sen.
+A tactical environment based on sen. Its aircraft are flown by JSBSim.
 Nothing has to be installed: sen, JSBSim and all libraries are in this folder.
 
 Start
   @START_HINT@
   F11 fills the screen, F5 loads the page again.
   "Scenario > Play" starts the mock fight over Huelva.
-  Closing the window stops the fleet.
+  Closing the window stops TALOS.
   In your browser instead: start browser.bat (Windows) or browser.sh (Linux) in the folder tools.
 
 Recordings
@@ -24,7 +24,7 @@ Orders in plain language (optional)
     - Claude: set the environment variable ANTHROPIC_API_KEY before you start. The orders are billed to that account.
 
 Show the fleet in Iris or other sen programs
-  Remove the # in front of the two "ether" lines in config/fleet.yaml.
+  Remove the # in front of the two "ether" lines in config/talos.yaml.
 
 Good to know
   The relief of the ground comes from the internet, or from this computer if you put a file with heights into the

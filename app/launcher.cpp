@@ -133,7 +133,7 @@ int main(int count, char** given)
   const ssize_t length = readlink("/proc/self/exe", self, sizeof(self));
   if (length <= 0 || length == static_cast<ssize_t>(sizeof(self)))
   {
-    std::perror("fleet");
+    std::perror("talos");
     return 1;
   }
   std::string folder(self, static_cast<size_t>(length));

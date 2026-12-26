@@ -1,4 +1,4 @@
-# The release: one folder with everything the fleet needs at run time, so that nobody has to install anything.
+# The release: one folder with everything TALOS needs at run time, so that nobody has to install anything.
 #   npm ci --omit=dev --prefix commander
 #   npm ci --prefix app && npm run pack --prefix app
 #   tools/get-speech.sh
@@ -19,8 +19,8 @@ else()
 endif()
 
 # Our own packages, next to those of sen.
-set_target_properties(rpr_fom iris fleet PROPERTIES INSTALL_RPATH "$ORIGIN")
-install(TARGETS rpr_fom iris fleet RUNTIME DESTINATION bin LIBRARY DESTINATION lib ARCHIVE DESTINATION unused EXCLUDE_FROM_ALL)
+set_target_properties(rpr_fom iris talos PROPERTIES INSTALL_RPATH "$ORIGIN")
+install(TARGETS rpr_fom iris talos RUNTIME DESTINATION bin LIBRARY DESTINATION lib ARCHIVE DESTINATION unused EXCLUDE_FROM_ALL)
 
 # The runtime of the compiler.
 if(MSVC)

@@ -40,7 +40,7 @@ const said = pattern => fleet.until(() => news.some(n => pattern.test(n)), 60);
 const look = name => { const { flamesPresent, smokePlumePresent, damageState, trailingEffectsCode } = twins.get(name); return [flamesPresent, smokePlumePresent, damageState, trailingEffectsCode]; };
 const burning = count => page.waitForFunction(n => {
     let fires = 0;
-    fleetPage.world.route.parent.traverse(it => { fires += it.name === 'fire' && it.visible; });
+    talosPage.world.route.parent.traverse(it => { fires += it.name === 'fire' && it.visible; });
     return fires === n;
 }, count);
 const shot = async name => { if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) }); };

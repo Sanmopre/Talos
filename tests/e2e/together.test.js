@@ -14,8 +14,8 @@ const seen = new Map(), views = new Map(); // what reaches the program of Iris: 
 const events = [];
 
 const setUp = async () => {
-    const config = join(folder, 'fleet.yaml');
-    writeFileSync(config, readFileSync(join(root, 'config/fleet.yaml'), 'utf8').replace('recordingFolder: recordings', () => `recordingFolder: '${join(folder, 'recordings')}'`));
+    const config = join(folder, 'talos.yaml');
+    writeFileSync(config, readFileSync(join(root, 'config/talos.yaml'), 'utf8').replace('recordingFolder: recordings', () => `recordingFolder: '${join(folder, 'recordings')}'`));
     [sen, guests, iris] = await Promise.all([startSen(config, { online: true }), startSen('tests/guests/guests.yaml'), startSen('tests/guests/iris.yaml')]);
     fleet = await sen.connect();
     await fleet.watchCameras();
@@ -52,12 +52,12 @@ const level = { position: { x: -30, y: 0, z: 5 }, orientation: { yaw: 0, pitch: 
 const shown = name => fleet.feedback.get(name)?.status === '';
 
 test('cameras on our aircraft and on those of others', async () => {
-    const eye = { type: 'fleet.ElectroOptic', value: { focalLengthMm: 50, horizontalFovDeg: 0, focusDistanceM: 0, gainMode: 'automatic', manualGainDb: 0, exposureTimeS: 0, exposureCompensationEv: 0, visibilityKm: 40, turbulence: 0, stages: null } };
+    const eye = { type: 'talos.ElectroOptic', value: { focalLengthMm: 50, horizontalFovDeg: 0, focusDistanceM: 0, gainMode: 'automatic', manualGainDb: 0, exposureTimeS: 0, exposureCompensationEv: 0, visibilityKm: 40, turbulence: 0, stages: null } };
     for (const reply of [
         await fleet.setSensor({ name: 'eye', kind: eye }),
-        await fleet.setCamera({ name: 'behind', ...plain, kind: { type: 'fleet.AttachedCamera', value: { entity: 'viper1', situation: level } } }),
-        await fleet.setCamera({ name: 'guest', ...plain, kind: { type: 'fleet.AttachedCamera', value: { entity: 'rafale', situation: level } } }),
-        await fleet.setCamera({ name: 'turret', ...plain, sensorObject: 'eye', kind: { type: 'fleet.GimbalCamera', value: { entity: 'herky', position: { x: 0, y: 0, z: -2 }, profile: '', configuration: null, function: { type: 'iris.GimbalTrack', value: { entity: 'rafale' } } } } }),
+        await fleet.setCamera({ name: 'behind', ...plain, kind: { type: 'talos.AttachedCamera', value: { entity: 'viper1', situation: level } } }),
+        await fleet.setCamera({ name: 'guest', ...plain, kind: { type: 'talos.AttachedCamera', value: { entity: 'rafale', situation: level } } }),
+        await fleet.setCamera({ name: 'turret', ...plain, sensorObject: 'eye', kind: { type: 'talos.GimbalCamera', value: { entity: 'herky', position: { x: 0, y: 0, z: -2 }, profile: '', configuration: null, function: { type: 'iris.GimbalTrack', value: { entity: 'rafale' } } } } }),
     ]) assert.ok(reply.accepted, reply.message);
     await fleet.until(() => ['behind', 'guest', 'turret'].every(shown) && views.size === 4, 10);
     assert.equal(fleet.feedback.get('turret').gimbal.target, 'rafale');
@@ -98,7 +98,7 @@ test('it is played to Iris while the cameras stay', async () => {
     assert.equal(views.size, 4);
     await fleet.until(() => ['behind', 'turret'].every(shown), 5);
     // Cameras can be changed in the meantime.
-    assert.ok((await fleet.setCamera({ name: 'behind', ...plain, mirror: 'vertical', kind: { type: 'fleet.AttachedCamera', value: { entity: 'late', situation: level } } })).accepted);
+    assert.ok((await fleet.setCamera({ name: 'behind', ...plain, mirror: 'vertical', kind: { type: 'talos.AttachedCamera', value: { entity: 'late', situation: level } } })).accepted);
     await fleet.until(() => views.get('behind').mirror === 'vertical' && views.get('behind').entity === 'late', 5);
     await fleet.until(() => fleet.recorder.state === 'idle' && fleet.aircraft.size === 5, 30);
     for (const what of ['viper1 weaponFire', 'viper2 weaponFire', 'detonationManager munitionDetonation']) assert.ok(events.includes(what), `${what} was not played`);

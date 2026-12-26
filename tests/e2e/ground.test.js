@@ -68,14 +68,14 @@ const shot = async name => { if (process.env.SHOTS) await page.screenshot({ path
 const news = text => page.waitForFunction(t => document.querySelector('#news').textContent.includes(t), text);
 // The colour in the picture, a little off the middle, where no aircraft is.
 const colour = () => page.evaluate(() => {
-    const { world } = fleetPage, canvas = world.canvas, gl = canvas.getContext('webgl2'), pixel = new Uint8Array(4);
+    const { world } = talosPage, canvas = world.canvas, gl = canvas.getContext('webgl2'), pixel = new Uint8Array(4);
     world.draw(performance.now());
     gl.readPixels(canvas.width * 0.55, canvas.height * 0.3, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     return [...pixel];
 });
 const heightUnder = name => page.evaluate(n => {
-    const { latitudeDeg: lat, longitudeDeg: lon } = fleetPage.fleet.find(n).instruments;
-    return fleetPage.world.heightAt({ lat, lon });
+    const { latitudeDeg: lat, longitudeDeg: lon } = talosPage.fleet.find(n).instruments;
+    return talosPage.world.heightAt({ lat, lon });
 }, name);
 
 async function choose(source, fields = {}) {
@@ -106,7 +106,7 @@ test('the flat map shows a symbol for every aircraft where it is, and takes clic
     assert.match(text, /\d+ kt\/\d+ ft/);
     // North is up, and distances are the same everywhere: compare two aircraft with their places.
     const [off, seen] = await page.evaluate(() => {
-        const { world, fleet } = fleetPage;
+        const { world, fleet } = talosPage;
         world.frame([...fleet.aircraft.keys()]);
         world.draw(performance.now());
         const at = name => world.project(world.where(name).at), a = at('viper1'), b = at('herky');
@@ -115,11 +115,11 @@ test('the flat map shows a symbol for every aircraft where it is, and takes clic
         return [[(b.x - a.x) * metres, (a.y - b.y) * metres], [(k.longitudeDeg - i.longitudeDeg) * 111320 * Math.cos((i.latitudeDeg * Math.PI) / 180), (k.latitudeDeg - i.latitudeDeg) * 111320]];
     });
     for (const k of [0, 1]) assert.ok(Math.abs(off[k] - seen[k]) < 300, `${off} instead of ${seen} m`);
-    assert.equal(await page.evaluate(() => fleetPage.world.view), 'flat');
+    assert.equal(await page.evaluate(() => talosPage.world.view), 'flat');
     await shot('flat');
     // A click on the symbol chooses, with the other button it opens the menu.
     const click = async button => {
-        const { x, y } = await page.evaluate(() => fleetPage.world.project(fleetPage.world.where('mustang').at));
+        const { x, y } = await page.evaluate(() => talosPage.world.project(talosPage.world.where('mustang').at));
         await page.mouse.click(x, y, { button });
     };
     await click('left');
@@ -128,17 +128,17 @@ test('the flat map shows a symbol for every aircraft where it is, and takes clic
     await page.waitForFunction(() => !document.querySelector('#menu').hidden);
     await page.locator('#menu_close').click();
     // A drag moves it: what was in the middle goes with the mouse.
-    const before = await page.evaluate(() => ({ ...fleetPage.world.centre, away: fleetPage.world.away }));
+    const before = await page.evaluate(() => ({ ...talosPage.world.centre, away: talosPage.world.away }));
     await page.mouse.move(500, 560);
     await page.mouse.down();
     await page.mouse.move(500, 400, { steps: 4 });
     await page.mouse.up();
-    const after = await page.evaluate(() => fleetPage.world.centre);
+    const after = await page.evaluate(() => talosPage.world.centre);
     const moved = (before.lat - after.lat) * 111320, wanted = (160 * 0.83 * before.away) / 640;
     assert.ok(Math.abs(moved - wanted) < 0.05 * wanted, `${moved} m instead of ${wanted}`);
     // A point that is marked lies under the mouse.
     const away = await page.evaluate(() => {
-        const { world } = fleetPage;
+        const { world } = talosPage;
         world.draw(performance.now());
         const { lat, lon } = world.groundAt(600, 300), { x, y } = world.project(world.earth.at(lat, lon, world.heightAt({ lat, lon })));
         return Math.hypot(x - 600, y - 300);
@@ -149,17 +149,17 @@ test('the flat map shows a symbol for every aircraft where it is, and takes clic
 });
 
 test('the chart: airports and beacons, what is under the mouse, and layers that can be switched off', async () => {
-    await page.waitForFunction(() => fleetPage.world.earth);
+    await page.waitForFunction(() => talosPage.world.earth);
     await page.evaluate(() => {
-        const { world } = fleetPage;
-        fleetPage.setView('flat', null);
+        const { world } = talosPage;
+        talosPage.setView('flat', null);
         world.follow(null);
         world.begin(47.26, 11.36); // Innsbruck
         world.camera = { turn: 0, tilt: 89.9, away: 60000 };
     });
     // The card of the airport opens at a click, and closes at the next one elsewhere.
     const click = async (lat, lon) => {
-        const { x, y } = await page.evaluate(at => { const { world } = fleetPage; world.draw(performance.now()); return world.project(world.earth.at(...at)); }, [lat, lon]);
+        const { x, y } = await page.evaluate(at => { const { world } = talosPage; world.draw(performance.now()); return world.project(world.earth.at(...at)); }, [lat, lon]);
         await page.mouse.click(x, y);
     };
     const card = page.locator('#labels .fix');
@@ -192,7 +192,7 @@ test('the ground can come from a tileset.json', async () => {
     await pick(page, 'viper1');
     assert.equal(await heightUnder('viper1'), 0);
     await choose('tiles', { tiles: address });
-    await page.waitForFunction(() => fleetPage.world.ground.source === 'tiles');
+    await page.waitForFunction(() => talosPage.world.ground.source === 'tiles');
     await page.locator('#list button').first().dblclick();
     for (let i = 0; i < 40 && Math.abs(await heightUnder('viper1') - HEIGHT) > 20; ++i) await sleep(0.5);
     const height = await heightUnder('viper1');
@@ -206,20 +206,20 @@ test('the ground can come from a tileset.json', async () => {
     }
     // The browser remembers it.
     await page.reload();
-    await page.waitForFunction(() => globalThis.fleetPage?.world.ground.source === 'tiles');
+    await page.waitForFunction(() => globalThis.talosPage?.world.ground.source === 'tiles');
 });
 
 test('without an answer it says why, and shows the relief', async () => {
     await choose('tiles', { tiles: address.replace('tileset', 'nothing') });
     await news('nothing.json cannot be read: the answer was 404');
-    assert.equal(await page.evaluate(() => fleetPage.world.ground.source), 'relief');
+    assert.equal(await page.evaluate(() => talosPage.world.ground.source), 'relief');
 });
 
 test('Cesium from the internet, and one\'s own tiles when that fails', async () => {
     await page.route('https://api.cesium.com/**', route => route.fulfill({ status: 401, json: { code: 'InvalidCredentials' }, headers: { 'Access-Control-Allow-Origin': '*' } }));
     await choose('online', { token: 'wrong', tiles: address });
     await news('The maps of Cesium cannot be had: the token is not valid');
-    await page.waitForFunction(() => fleetPage.world.ground.source === 'tiles');
+    await page.waitForFunction(() => talosPage.world.ground.source === 'tiles');
 
     // What the servers of Cesium answer, with one height and one colour for the whole earth.
     const open = { 'Access-Control-Allow-Origin': '*' }, METRES = 1500;
@@ -244,7 +244,7 @@ test('Cesium from the internet, and one\'s own tiles when that fails', async () 
         return route.fulfill({ headers: open, contentType: 'image/png', body: picture });
     });
     await choose('online', { token: 'right' });
-    await page.waitForFunction(() => fleetPage.world.ground.source === 'online');
+    await page.waitForFunction(() => talosPage.world.ground.source === 'online');
     await pick(page, 'viper1');
     await page.getByRole('button', { name: '2D', exact: true }).click();
     for (let i = 0; i < 40 && Math.abs(await heightUnder('viper1') - METRES) > 5; ++i) await sleep(0.5);
@@ -254,7 +254,7 @@ test('Cesium from the internet, and one\'s own tiles when that fails', async () 
     assert.match(await page.locator('#credit').textContent(), /By Cesium/);
     await shot('online');
     await choose('relief');
-    await page.waitForFunction(() => fleetPage.world.ground.source === 'relief');
+    await page.waitForFunction(() => talosPage.world.ground.source === 'relief');
 });
 
 test('nothing went wrong on the page', () => assert.deepEqual(problems, []));

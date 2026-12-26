@@ -8,15 +8,15 @@ import { distanceBetween, placeOf } from '../../web/js/fleet.js';
 import { readStl } from './stl.js';
 import { metres, root, sleep, startSen, startTogether, withoutGuests } from './harness.js';
 
-const { types } = readStl('fleet/stl/fleet/types.stl');
-const all = name => types.get(`fleet.${name}`).values;
+const { types } = readStl('talos/stl/talos/types.stl');
+const all = name => types.get(`talos.${name}`).values;
 const folder = mkdtempSync(join(tmpdir(), 'manoeuvres-'));
 const twins = new Map(); // rpr.Aircraft of ig.result by name: their properties, and in `furthest` the longest step seen, in m/s
 let sen, guests, fleet;
 
 const setUp = async () => {
-    const config = join(folder, 'fleet.yaml');
-    writeFileSync(config, readFileSync(join(root, 'config/fleet.yaml'), 'utf8')
+    const config = join(folder, 'talos.yaml');
+    writeFileSync(config, readFileSync(join(root, 'config/talos.yaml'), 'utf8')
         .replace('recordingFolder: recordings', () => `recordingFolder: '${join(folder, 'recordings')}'`)
         .replace(/( {8}scenario:)\n( {10}- .*\n)+/, '$1 []\n'));
     [sen, guests] = await Promise.all([startSen(config, { online: !withoutGuests }), withoutGuests ? undefined : startSen('tests/guests/guests.yaml')]);

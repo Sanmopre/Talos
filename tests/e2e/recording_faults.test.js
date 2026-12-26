@@ -16,8 +16,8 @@ const isIdle = () => fleet.recorder.state === 'idle';
 const isBack = () => isIdle() && fleet.aircraft.size === 5;
 
 async function begin() {
-    const file = join(folder, 'fleet.yaml');
-    writeFileSync(file, readFileSync(join(root, 'config/fleet.yaml'), 'utf8').replace('recordingFolder: recordings', () => `recordingFolder: '${mine}'`));
+    const file = join(folder, 'talos.yaml');
+    writeFileSync(file, readFileSync(join(root, 'config/talos.yaml'), 'utf8').replace('recordingFolder: recordings', () => `recordingFolder: '${mine}'`));
     sen = await startSen(file);
     fleet = await sen.connect();
     objects.clear();
@@ -87,7 +87,7 @@ test('what is not a recording is refused in words', async () => {
     mkdirSync(empty);
     mkdirSync(hollow);
     for (const name of readdirSync(recorded)) writeFileSync(join(hollow, name), '');
-    for (const path of ['', ' ', '/', '""', '.', 'nowhere', empty, hollow, join(folder, 'fleet.yaml'), 'x'.repeat(3000), '\u0000', '?*|<>']) {
+    for (const path of ['', ' ', '/', '""', '.', 'nowhere', empty, hollow, join(folder, 'talos.yaml'), 'x'.repeat(3000), '\u0000', '?*|<>']) {
         const reply = await fleet.play(path);
         assert.equal(reply.accepted, false, `accepted ${path.slice(0, 50)}`);
         assert.ok(reply.message.length > 10);
@@ -128,7 +128,7 @@ test('while one plays, the rest goes on working', { timeout: 60000 }, async () =
     await fleet.watchCameras();
     assert.ok((await fleet.play(recorded)).accepted);
     await fleet.until(() => fleet.recorder.state === 'playing' && fleet.aircraft.size >= 5 && fleet.recorder.seconds > 0.5, 5);
-    const kind = { type: 'fleet.AttachedCamera', value: { entity: 'viper1', situation: { position: { x: 0, y: 0, z: 0 }, orientation: { yaw: 0, pitch: 0, roll: 0 } } } };
+    const kind = { type: 'talos.AttachedCamera', value: { entity: 'viper1', situation: { position: { x: 0, y: 0, z: 0 }, orientation: { yaw: 0, pitch: 0, roll: 0 } } } };
     assert.ok((await fleet.setCamera({ name: 'watcher', fov: null, clip: null, mirror: 'none', sensorObject: '', kind })).accepted);
     assert.ok((await fleet.giveOrder('are you there?')) > 0);
     assert.equal((await fleet.remove('viper1')).accepted, false);

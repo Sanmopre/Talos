@@ -542,7 +542,7 @@ export class World {
             body.rotation.set(pitch * RAD, -yaw * RAD, -roll * RAD, 'YXZ');
             return upright ? body.quaternion.premultiply(upright) : body.quaternion;
         };
-        if (type === 'fleet.FreeCamera') {
+        if (type === 'talos.FreeCamera') {
             const { position: p, orientation: o } = value;
             return { at: this.earth.at(p.lat, p.lon, p.alt), turn: turned(o.yaw, o.pitch, o.roll, this.earth.upright(p)) };
         }

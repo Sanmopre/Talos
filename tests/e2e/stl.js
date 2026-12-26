@@ -77,5 +77,5 @@ export function oddValuesOf(types, name) {
         return [...always, ...['0', '-1', '1e6', '-1e6', '1e300', '-1e300', '1e-300', '1.5', '4294967296', '18446744073709551616'].map(n => [n, n]), ['a text', '"seven"']];
     if (type.kind === 'enum') return [...always, ['a number', '200'], ['-1', '-1']];
     if (type.kind === 'sequence') return [...always, ['an empty list', '[]'], ['a list of nothing', '[null]'], ['a text', '"abc"'], ['a long list', `[${'null,'.repeat(300)}null]`]];
-    return [...always, ['an empty list', '[]'], ['a text', '"abc"'], ['an unknown type', '{"type":"fleet.Nonsense","value":{}}']];
+    return [...always, ['an empty list', '[]'], ['a text', '"abc"'], ['an unknown type', '{"type":"talos.Nonsense","value":{}}']];
 }

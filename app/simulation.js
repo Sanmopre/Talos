@@ -1,4 +1,4 @@
-// Starts the fleet, waits for its page, and ends all of it again. For the window (main.js) and for the browser (start.js).
+// Starts TALOS, waits for its page, and ends all of it again. For the window (main.js) and for the browser (start.js).
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -20,7 +20,7 @@ function senProgram() {
     return [join(sen, 'bin', 'sen'), { ...process.env, LD_LIBRARY_PATH: libraries.filter(Boolean).join(':') }];
 }
 
-const pageAt = port => `http://127.0.0.1:${port}/fleet/`;
+const pageAt = port => `http://127.0.0.1:${port}/talos/`;
 const isFree = port => new Promise(resolve => {
     const server = createServer().once('error', () => resolve(false));
     server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
@@ -35,22 +35,22 @@ const isFleet = async port => {
 };
 
 // Answers with
-//   page: a promise of its address, or of nothing if the fleet stopped before
+//   page: a promise of its address, or of nothing if TALOS stopped before
 //   ours: whether it was started here. A fleet that runs already is used, and not stopped.
 //   ended: a promise of the exit code
 //   stop(): ends it, and is done when it is gone
 // say(text): what the programs write.   commander: start it also without a key (after `ant auth login`).
 export async function startFleet({ say, commander: always = false }) {
-    const config = join(root, 'config', 'fleet.yaml'), text = readFileSync(config, 'utf8');
+    const config = join(root, 'config', 'talos.yaml'), text = readFileSync(config, 'utf8');
     const wanted = Number(/^\s*port: (\d+)/m.exec(text)[1]);
     if (await isFleet(wanted)) return { page: Promise.resolve(pageAt(wanted)), ours: false, ended: new Promise(() => {}), stop: async () => {} };
 
-    // If another program has the port, the fleet takes the next free one.
+    // If another program has the port, TALOS takes the next free one.
     let port = wanted, file = config, folder;
     while (!await isFree(port)) ++port;
     if (port !== wanted) {
-        folder = mkdtempSync(join(tmpdir(), 'fleet-'));
-        file = join(folder, 'fleet.yaml'); // sen names the program after it
+        folder = mkdtempSync(join(tmpdir(), 'talos-'));
+        file = join(folder, 'talos.yaml'); // sen names the program after it
         writeFileSync(file, text.replace(/^(\s*port: )\d+/m, `$1${port}`));
     }
 

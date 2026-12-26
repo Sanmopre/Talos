@@ -439,7 +439,7 @@ function aboutFiles() {
     const { files, folder } = world.stored, about = $('ground_files');
     about.hidden = groundForm.source.value !== 'relief';
     const links = Object.entries(HEIGHTS).flatMap(([text, release]) => [Object.assign(document.createElement('a'), { href: `https://github.com/Sanmopre/sen-jsbsim/releases/tag/${release}`, target: '_blank', rel: 'noopener', textContent: text }), ' or ']);
-    about.replaceChildren(`On this computer: ${files.map(name => name.replace(/\.pmtiles$/, '')).join(', ') || 'none'}. Download Spain and Portugal `, ...links.slice(0, -1), `, and put the file into the folder “${folder || 'heights'}” of the fleet.`);
+    about.replaceChildren(`On this computer: ${files.map(name => name.replace(/\.pmtiles$/, '')).join(', ') || 'none'}. Download Spain and Portugal `, ...links.slice(0, -1), `, and put the file into the folder “${folder || 'heights'}” of TALOS.`);
 }
 groundForm.source.onchange = aboutGround;
 
@@ -492,7 +492,7 @@ async function creditFiles() {
     fileCredits.textContent = all.length ? ` Heights on this computer: ${[...new Set(all.map(one => one.short))].join(', ')}. ` : ' ';
     $('credits_files').replaceChildren(...all.map(({ file, full }) => Object.assign(document.createElement('p'), { textContent: `${file}\n${full}` })));
 }
-allCredits.onclick = async () => {
+allCredits.onclick = $('about_talos').onclick = async () => {
     $('credits').showModal();
     $('credits_relief').textContent ||= await fetch(new URL('../data/relief-credits.txt', import.meta.url)).then(answer => answer.text());
 };
@@ -838,7 +838,7 @@ if (choice.source !== 'relief') showGround();
     else requestAnimationFrame(frame);
 })(0);
 
-globalThis.fleetPage = { ...app, app, menu, cameras, radio, select, setView, playScenario: (options, which = 'huelva') => playScenario(SCENARIOS[which], options) };
+globalThis.talosPage = { ...app, app, menu, cameras, radio, select, setView, playScenario: (options, which = 'huelva') => playScenario(SCENARIOS[which], options) };
 fleet.connect().then(() => {
     fleet.watchCameras().catch(error => tell('Cameras', `there is no cameraManager: ${error.message}`));
 }).catch(error => {

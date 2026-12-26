@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(sen-jsbsim VERSION 0.0.6 LANGUAGES C CXX)
+project(TALOS VERSION 0.0.6 LANGUAGES C CXX)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
@@ -25,12 +25,12 @@ add_executable(measure tools/measure.cpp)
 target_link_libraries(measure PRIVATE flight)
 
 # Without sen only the flight library, its tests and its tools are built.
-option(BUILD_FLEET "Build the sen package" ON)
-if(BUILD_FLEET)
+option(BUILD_TALOS "Build the sen package" ON)
+if(BUILD_TALOS)
   find_package(sen REQUIRED CONFIG) # -Dsen_DIR=<sen release>/cmake/sen
   add_subdirectory(fom)
   add_subdirectory(iris)
-  add_subdirectory(fleet)
+  add_subdirectory(talos)
   add_subdirectory(release)
 endif()
 

@@ -55,7 +55,7 @@ async function mapterhorn() {
     };
     return {
         short: 'Mapterhorn (CC BY 4.0 scne.es; DGT and IGP, Portugal; IGN, France; © DLR and Airbus, Copernicus GLO-30; and others)',
-        credits: `Heights: Mapterhorn (https://mapterhorn.com), rounded and packed again by sen-jsbsim. They are made from:\n${all.map(s => `${s.name}: ${s.producer}, ${s.license}, ${s.website}`).join('\n')}\nNot for navigation.`,
+        credits: `Heights: Mapterhorn (https://mapterhorn.com), rounded and packed again by TALOS. They are made from:\n${all.map(s => `${s.name}: ${s.producer}, ${s.license}, ${s.website}`).join('\n')}\nNot for navigation.`,
         get: async (z, x, y) => {
             if (z === 0) return { bytes: Buffer.from((await large(0, 0, 0)).data), left: 0, top: 0, size: 512 };
             const answer = await large(z - 1, x >> 1, y >> 1);

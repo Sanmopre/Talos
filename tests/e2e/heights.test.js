@@ -55,10 +55,10 @@ before(async () => {
         for (let i = -4; i <= 4; ++i) for (let j = -4; j <= 4; ++j) alps.push([z, x + i, y + j, plain(2000)]);
     }
     install(await make('small.pmtiles', [...world, ...alps]));
-    sen = await startSen('config/fleet.yaml', { edit: yaml => yaml.replace('folder: heights', `folder: '${folder.replaceAll('\\', '/')}'`) });
+    sen = await startSen('config/talos.yaml', { edit: yaml => yaml.replace('folder: heights', `folder: '${folder.replaceAll('\\', '/')}'`) });
     fleet = await sen.connect();
     const { heightBus } = await (await fetch(new URL('buses.json', sen.page))).json();
-    const seen = new Promise(resolve => { fleet.sen.watch('heights', `SELECT fleet.HeightManager FROM ${heightBus}`, { added: resolve }); });
+    const seen = new Promise(resolve => { fleet.sen.watch('heights', `SELECT talos.HeightManager FROM ${heightBus}`, { added: resolve }); });
     await seen;
 });
 after(async () => {
@@ -101,11 +101,11 @@ test('files can come while it runs, also large ones, and broken ones do no harm'
     assert.deepEqual(await files(), ['half.pmtiles', 'large.pmtiles', 'small.pmtiles']);
 });
 
-const heightAt = at => page.evaluate(place => fleetPage.world.heightAt(place), at);
+const heightAt = at => page.evaluate(place => talosPage.world.heightAt(place), at);
 async function goTo(at, metres) {
     await page.evaluate(({ lat, lon }) => {
-        const { world } = fleetPage;
-        fleetPage.setView('flat', null);
+        const { world } = talosPage;
+        talosPage.setView('flat', null);
         world.follow(null);
         world.begin(lat, lon);
         world.camera = { turn: 0, tilt: 89.9, away: 60000 };
@@ -137,6 +137,10 @@ test('the page shows them without internet, the coarse ones where there is nothi
     assert.equal(await page.locator('#credits_files').textContent(), 'small.pmtiles\nthe maker of small.pmtiles (and all the others)');
     if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'credits.png') });
     await page.locator('#credits').getByRole('button', { name: 'Close' }).click();
+    await more(page, 'About and licenses');
+    await page.getByRole('heading', { name: 'TALOS' }).waitFor();
+    assert.match(await page.locator('#credits').textContent(), /based on sen.*Apache License 2\.0/s);
+    await page.locator('#credits').getByRole('button', { name: 'Close' }).click();
 });
 
 test('the page takes a new file at once, and says where to get one when there is none', async () => {
@@ -145,10 +149,10 @@ test('the page takes a new file at once, and says where to get one when there is
     install(await make('far.pmtiles', higher));
     await goTo(FAR, 3000);
     for (const name of ['far', 'half', 'large', 'small', 'other', 'empty', 'wrong']) rmSync(join(folder, `${name}.pmtiles`), { maxRetries: 5 });
-    await page.waitForFunction(() => fleetPage.world.stored.files.length === 0);
+    await page.waitForFunction(() => talosPage.world.stored.files.length === 0);
     await goTo(FAR, 0);
     await more(page, 'Ground');
-    assert.match(await page.locator('#ground_files').textContent(), /^On this computer: none\. Download Spain and Portugal every 15 m or every 30 m, and put the file into the folder “.*heights-.*” of the fleet\.$/);
+    assert.match(await page.locator('#ground_files').textContent(), /^On this computer: none\. Download Spain and Portugal every 15 m or every 30 m, and put the file into the folder “.*heights-.*” of TALOS\.$/);
     for (const link of await page.locator('#ground_files a').all()) assert.match(await link.getAttribute('href'), /^https:\/\/github\.com\/Sanmopre\/sen-jsbsim\/releases\/tag\/heights-\d+$/);
 });
 

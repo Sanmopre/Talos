@@ -3,8 +3,8 @@
 # On the sen bus
 
 What the fleet publishes, and how to command it from another program. The full interface, with every field, is in
-[fleet.stl](../fleet/stl/fleet/fleet.stl) and [types.stl](../fleet/stl/fleet/types.stl). The names of the buses are the
-ones of [config/fleet.yaml](../config/fleet.yaml), where [each can be changed](#choosing-the-buses).
+[talos.stl](../talos/stl/talos/talos.stl) and [types.stl](../talos/stl/talos/types.stl). The names of the buses are the
+ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#choosing-the-buses).
 
 | Bus | Object | Class | What |
 |---|---|---|---|
@@ -12,45 +12,45 @@ ones of [config/fleet.yaml](../config/fleet.yaml), where [each can be changed](#
 | `ig.result` | `flare_<n>` | `rpr.Expendables` | A burning flare, for as long as it burns |
 | `ig.result` | `missile_<n>`, `bullet_<n>` | `rpr.Munition` | A missile or a bullet, for as long as it flies |
 | `ig.result` | `detonationManager` | `base.MunitionEventSource` | Explosions, as events |
-| `fleet.aircraft` | one for each aircraft, with its name | `fleet.SmartAircraft` | Instruments, task and commands |
-| `local.contacts` | one for each platform of another program, with its name | `fleet.Contact` | What it is, who publishes it, and where it is. Only within this program |
-| `fleet.control` | `fleetManager` | `fleet.FleetManager` | Adding and removing aircraft, weather, explosions |
-| `fleet.control` | `commandManager` | `fleet.CommandPost` | Orders in plain language |
-| `fleet.control` | `cameraManager` | `fleet.CameraManager` | Making, changing and removing cameras for Iris |
+| `talos.aircraft` | one for each aircraft, with its name | `talos.SmartAircraft` | Instruments, task and commands |
+| `local.contacts` | one for each platform of another program, with its name | `talos.Contact` | What it is, who publishes it, and where it is. Only within this program |
+| `talos.control` | `fleetManager` | `talos.FleetManager` | Adding and removing aircraft, weather, explosions |
+| `talos.control` | `commandManager` | `talos.CommandPost` | Orders in plain language |
+| `talos.control` | `cameraManager` | `talos.CameraManager` | Making, changing and removing cameras for Iris |
 | `ig.env` | one for each camera, with its name | `iris.FreeView`, `iris.AttachView`, `iris.GimbalView` | The cameras that Iris shows |
 | `ig.env` | one for each sensor, with its name | `iris.ElectroOpticSensor`, `iris.InfraredSensor` | What the cameras see through |
-| `fleet.control` | `recordingManager` | `fleet.RecordingManager` | [Recording and playing](#recordings) |
-| `fleet.control` | `heightManager` | `fleet.HeightManager` | [Heights of the ground from files](web-page.md#heights-without-internet), for the page |
+| `talos.control` | `recordingManager` | `talos.RecordingManager` | [Recording and playing](#recordings) |
+| `talos.control` | `heightManager` | `talos.HeightManager` | [Heights of the ground from files](web-page.md#heights-without-internet), for the page |
 
 ## Choosing the buses
 
-Every bus is a setting of an object in [config/fleet.yaml](../config/fleet.yaml), which sen reads. A bus is written
+Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml), which sen reads. A bus is written
 `<session>.<bus>`. All of them have to be there: sen does not start without one, and says which is missing.
 
 | Object | Setting | Direction | What | As it comes |
 |---|---|---|---|---|
-| `fleetManager` | `bus` | out | `fleetManager` itself | `fleet.control` |
-| | `aircraftBus` | out | `fleet.SmartAircraft` | `fleet.aircraft` |
+| `fleetManager` | `bus` | out | `fleetManager` itself | `talos.control` |
+| | `aircraftBus` | out | `talos.SmartAircraft` | `talos.aircraft` |
 | | `entityBus` | out | `rpr.Aircraft` | `ig.result` |
 | | `effectBus` | out | Flares, missiles and bullets | `ig.result` |
 | | `detonationBus` | out | `detonationManager` | `ig.result` |
-| | `contactBus` | out | `fleet.Contact` | `local.contacts` |
+| | `contactBus` | out | `talos.Contact` | `local.contacts` |
 | | `platformBus` | in | The platforms of other programs | `ig.result` |
 | | `terrainBus` | in | The `RequestManager` of Iris, which knows the ground: the `publishBus` of its configuration | `iris.control` |
-| | `recordingBus` | out | `recordingManager` | `fleet.control` |
-| | `recordedBuses` | in | What a recording holds: everything on these buses | `[ig.result, fleet.aircraft]` |
+| | `recordingBus` | out | `recordingManager` | `talos.control` |
+| | `recordedBuses` | in | What a recording holds: everything on these buses | `[ig.result, talos.aircraft]` |
 | | `controlBus` | in | sen's web server, the `controlBusName` of `jsonrpc`, which has to see the fleet leave before a recording plays | `local.jsonrpc_control` |
-| `commandManager` | `bus` | out | `commandManager` itself | `fleet.control` |
-| `cameraManager` | `bus` | out | `cameraManager` itself | `fleet.control` |
+| `commandManager` | `bus` | out | `commandManager` itself | `talos.control` |
+| `cameraManager` | `bus` | out | `cameraManager` itself | `talos.control` |
 | | `viewBus` | out | The cameras and sensors for Iris | `ig.env` |
 | | `irisBus` | in | What Iris answers: the `publishBus` of its configuration | `iris.control` |
-| `pageManager` | `bus` | out | `pageManager` itself | `local.fleet_page` |
+| `pageManager` | `bus` | out | `pageManager` itself | `local.talos_page` |
 | | `controlBus` | in | sen's web server, the `controlBusName` of `jsonrpc` | `local.jsonrpc_control` |
-| | `fleetBus` | in | `fleetManager`, for the page: the same as its `bus` | `fleet.control` |
-| | `commandBus` | in | `commandManager`, for the page: the same as its `bus` | `fleet.control` |
-| | `cameraBus` | in | `cameraManager`, for the page: the same as its `bus` | `fleet.control` |
-| | `heightBus` | in | `heightManager`, for the page: the same as its `bus` | `fleet.control` |
-| `heightManager` | `bus` | out | `heightManager` itself, which gives the page [heights from files](web-page.md#heights-without-internet) | `fleet.control` |
+| | `fleetBus` | in | `fleetManager`, for the page: the same as its `bus` | `talos.control` |
+| | `commandBus` | in | `commandManager`, for the page: the same as its `bus` | `talos.control` |
+| | `cameraBus` | in | `cameraManager`, for the page: the same as its `bus` | `talos.control` |
+| | `heightBus` | in | `heightManager`, for the page: the same as its `bus` | `talos.control` |
+| `heightManager` | `bus` | out | `heightManager` itself, which gives the page [heights from files](web-page.md#heights-without-internet) | `talos.control` |
 
 - The web page, the commander and `tools/play.js` need no settings of their own. They read `fleetBus`, `commandBus`,
   `cameraBus` and `heightBus` from `buses.json`, which is served with the page, and the other buses from `fleetManager`.
@@ -85,7 +85,7 @@ it is doing. The setting `recordingFolder` of `fleetManager` is where recordings
 - While a recording plays, the aircraft, flares, shots and `detonationManager` of the live fleet are off the buses, because the
   recording may have the same names. What other programs publish stays.
 - Objects that run a program, such as `fleetManager` or those of sen itself, are left out when playing.
-- Aircraft of a fleet with another version of `fleet.SmartAircraft` are shown as platforms of another program.
+- Aircraft of a fleet with another version of `talos.SmartAircraft` are shown as platforms of another program.
 
 ## Flares: `rpr.Expendables`
 
@@ -138,7 +138,7 @@ aircraft cannot be hit.
 ## Showing it in Iris
 
 The fleet and Iris find each other through sen's `ether` transport, which Iris loads already. Take the comment signs from the
-lines about it in [config/fleet.yaml](../config/fleet.yaml), and start both programs. The queries that Iris needs are in its
+lines about it in [config/talos.yaml](../config/talos.yaml), and start both programs. The queries that Iris needs are in its
 own configuration already:
 
 ```sql
@@ -149,7 +149,7 @@ SELECT base.MunitionEventSource FROM ig.result
 ### Cameras
 
 `cameraManager` publishes the cameras that Iris shows. The [web page](web-page.md#cameras-for-iris) makes them, and so can any program,
-with the methods below. The interface is in [cameras.stl](../fleet/stl/fleet/cameras.stl), and the settings are the ones of Iris' own
+with the methods below. The interface is in [cameras.stl](../talos/stl/talos/cameras.stl), and the settings are the ones of Iris' own
 classes, copied unmodified into [iris/stl](../iris/stl/iris) from Iris with interface version 1.1.
 
 | On `cameraManager` | What |
@@ -199,7 +199,7 @@ above the WGS84 ellipsoid, like the positions of the aircraft, so over Spain its
 
 Whatever is an `rpr.Platform` on the `platformBus` and comes from another program is a **contact**: `Aircraft`, `GroundVehicle`,
 `AmphibiousVehicle`, `SurfaceVessel`, `SubmersibleVessel`, `Spacecraft` and `MultiDomainPlatform`. Take the comment signs from
-the lines about `ether` in [config/fleet.yaml](../config/fleet.yaml), publish on that bus (`ig.result`) in the other program, and it shows
+the lines about `ether` in [config/talos.yaml](../config/talos.yaml), publish on that bus (`ig.result`) in the other program, and it shows
 up by itself. The name of a contact goes wherever a command takes the name of another aircraft:
 
 | Command | A contact that flies fast enough | One that is too slow, or drives, sails or dives |
@@ -317,7 +317,7 @@ All of them are flying only: nobody fires, and who "wins" is who sits behind the
 | `bombBurst`, `oppositionPass`, `heart`, `missingMan`, `skyWriting` | Displays, best with smoke |
 
 From JavaScript, in a browser or in Node 22, [web/js/fleet.js](../web/js/fleet.js) does the talking. From the root of this
-repository, with the fleet running:
+repository, with TALOS running:
 
 ```js
 import { Fleet } from './web/js/fleet.js';

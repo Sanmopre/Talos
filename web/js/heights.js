@@ -1,4 +1,4 @@
-// Squares of the map with heights from files on the computer of the fleet, by way of heightManager.
+// Squares of the map with heights from files on the computer of TALOS, by way of heightManager.
 import { Sen } from './sen.js';
 
 const PATIENCE = 5000; // ms to wait for heightManager before going on without it
@@ -64,7 +64,7 @@ export class StoredHeights {
                 if (first) resolve();
                 else this.onChange();
             };
-            this.#sen.watch('heights', `SELECT fleet.HeightManager FROM ${heightBus}`, { events: false, added: take, changed: take }).catch(reject);
+            this.#sen.watch('heights', `SELECT talos.HeightManager FROM ${heightBus}`, { events: false, added: take, changed: take }).catch(reject);
         });
     }
 }

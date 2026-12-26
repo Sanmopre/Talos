@@ -42,7 +42,7 @@ test('it lists the aircraft and shows the instruments', async () => {
     // The view really draws something: land, sky and aircraft are not one colour.
     await sleep(3);
     const colours = await page.evaluate(() => {
-        fleetPage.world.draw(performance.now());
+        talosPage.world.draw(performance.now());
         const gl = document.querySelector('#view').getContext('webgl2'), pixel = new Uint8Array(4), seen = new Set();
         for (let x = 0.05; x < 1; x += 0.05) for (let y = 0.05; y < 1; y += 0.05) {
             gl.readPixels(x * gl.drawingBufferWidth, y * gl.drawingBufferHeight, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
@@ -92,7 +92,7 @@ test('flares and an explosion', async () => {
     await choose('Fly', 'Flares');
     await page.getByLabel('How many').first().fill('12');
     await press('Drop flares');
-    await page.waitForFunction(() => fleetPage.fleet.flares.size >= 6);
+    await page.waitForFunction(() => talosPage.fleet.flares.size >= 6);
     await shot('flares');
     await more('Explosion');
     await page.mouse.click(620, 600);
@@ -105,12 +105,12 @@ test('a missile and bullets', async () => {
     await pick('viper1');
     await choose('Fly', 'Bullets');
     await press('Fire bullets');
-    await page.waitForFunction(() => fleetPage.fleet.shots.size >= 3);
+    await page.waitForFunction(() => talosPage.fleet.shots.size >= 3);
     await closed();
     await choose('Chase, fight', 'Missile');
     await page.locator('#orders').getByLabel('After').selectOption('herky');
     await press('Fire missile');
-    await page.waitForFunction(() => [...fleetPage.fleet.shots.values()].some(s => s.missile));
+    await page.waitForFunction(() => [...talosPage.fleet.shots.values()].some(s => s.missile));
     await sleep(1);
     await shot('missile');
     await page.waitForFunction(() => /a missile from viper1/.test(document.querySelector('#news').textContent), null, { timeout: 40000 });
@@ -279,7 +279,7 @@ test('a light aircraft tows a glider', async () => {
     await fleet.until(() => mission('tug').towing === 'tug_glider' && /on the rope/.test(mission('tug_glider')?.phase), 60);
     await sleep(8);
     assert.equal(mission('tug').towing, 'tug_glider', 'the rope holds');
-    assert.ok(await page.evaluate(() => fleetPage.world.ropes.visible));
+    assert.ok(await page.evaluate(() => talosPage.world.ropes.visible));
     await page.locator('[data-view=behind]').click();
     await sleep(3);
     await shot('tow');
@@ -302,7 +302,7 @@ test('the menu opens with a right click in the view, and only without a drag', a
         return { x: left + width / 2, y: top + height / 2 };
     });
     await pick('viper2');
-    await page.evaluate(() => fleetPage.world.look('behind', 'viper1'));
+    await page.evaluate(() => talosPage.world.look('behind', 'viper1'));
     await sleep(0.5);
     await page.mouse.click(at.x, at.y, { button: 'right' });
     assert.equal(await page.locator('#menu_who').textContent(), 'viper1');
@@ -322,7 +322,7 @@ test('the menu opens with a right click in the view, and only without a drag', a
     await page.mouse.up({ button: 'right' });
     assert.ok(!await menu.isVisible());
     // It stays inside the window, wherever it opens.
-    await page.evaluate(() => fleetPage.menu.open(innerWidth - 5, innerHeight - 5));
+    await page.evaluate(() => talosPage.menu.open(innerWidth - 5, innerHeight - 5));
     await choose('Go to', 'Line in the sky');
     await sleep(0.2);
     const box = await menu.boundingBox();

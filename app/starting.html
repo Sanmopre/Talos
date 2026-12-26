@@ -18,9 +18,9 @@ pre { max-width: 84vw; max-height: 50vh; overflow: auto; margin: 0; padding: 14p
 <p id="note" role="status">Starting the aircraft</p>
 <pre id="lines" hidden></pre>
 <script>
-// main.js calls this when the fleet stops by itself.
+// main.js calls this when TALOS stops by itself.
 globalThis.stopped = (lines, log) => {
-    document.getElementById('title').textContent = 'The fleet has stopped';
+    document.getElementById('title').textContent = 'TALOS has stopped';
     document.getElementById('note').textContent = `The last it said is below. All of it is in ${log}`;
     Object.assign(document.getElementById('lines'), { textContent: lines, hidden: false });
 };

@@ -9,7 +9,7 @@ import { Ears, Mouth, aloud } from './voice.js';
 const LANGUAGES = { 'en-US': 'English (US)', 'en-GB': 'English (UK)', 'es-ES': 'Español', 'fr-FR': 'Français', 'de-DE': 'Deutsch', 'it-IT': 'Italiano', 'pt-PT': 'Português' };
 const REMEMBER = 5 * 60000; // ms in which a pilot who was called also reports by voice what happens
 const PATIENCE = 2500;      // ms after which the assistant says that it is thinking
-const KEY = 'fleet.radio';
+const KEY = 'talos.radio';
 
 const stored = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
 

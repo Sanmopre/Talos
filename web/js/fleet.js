@@ -28,8 +28,8 @@ export class Fleet extends EventTarget {
     #cameraBus;
     #latest = NaN;     // time of the simulation in the last message about an aircraft, ms
 
-    // page: where the fleet serves its web page, if not at /fleet/ next to `url`. The names of the buses come from there.
-    constructor(url, { rateHz = 15, page = new URL('/fleet/', url.replace(/^ws/, 'http')) } = {}) {
+    // page: where TALOS serves its web page, if not at /talos/ next to `url`. The names of the buses come from there.
+    constructor(url, { rateHz = 15, page = new URL('/talos/', url.replace(/^ws/, 'http')) } = {}) {
         super();
         this.page = page;
         this.sen = new Sen(url);
@@ -49,8 +49,8 @@ export class Fleet extends EventTarget {
             changed: (name, values) => this.#control(name, values),
             event: (name, event, args) => this.#tell(event, args),
         };
-        await this.sen.watch('fleet', `SELECT fleet.FleetManager FROM ${fleetBus}`, control);
-        await this.sen.watch('command', `SELECT fleet.CommandPost FROM ${commandBus}`, control);
+        await this.sen.watch('fleet', `SELECT talos.FleetManager FROM ${fleetBus}`, control);
+        await this.sen.watch('command', `SELECT talos.CommandPost FROM ${commandBus}`, control);
         try {
             await this.until(() => this.buses, 10);
         } catch {
@@ -58,12 +58,12 @@ export class Fleet extends EventTarget {
             throw new Error(`there is no fleetManager on ${fleetBus}`);
         }
         const { aircraftBus, contactBus, effectBus, detonationBus, recordingBus } = this.buses;
-        await this.sen.watch('recordings', `SELECT fleet.RecordingManager FROM ${recordingBus}`, {
+        await this.sen.watch('recordings', `SELECT talos.RecordingManager FROM ${recordingBus}`, {
             added: (name, values) => this.#recorder(values),
             changed: (name, values) => this.#recorder(values),
             event: (name, event, [text]) => this.#tell('news', { name: 'Recording', text }),
         });
-        await this.sen.watch('aircraft', `SELECT fleet.SmartAircraft FROM ${aircraftBus}`, {
+        await this.sen.watch('aircraft', `SELECT talos.SmartAircraft FROM ${aircraftBus}`, {
             rateHz: this.rateHz,
             added: (name, values) => {
                 this.aircraft.set(name, { name, samples: [], trail: [], ...values });
@@ -76,7 +76,7 @@ export class Fleet extends EventTarget {
             changed: (name, values, time) => this.#moved(name, values, time),
             event: (name, event, [text]) => this.#tell('news', { name, text }),
         });
-        await this.sen.watch('contacts', `SELECT fleet.Contact FROM ${contactBus}`, {
+        await this.sen.watch('contacts', `SELECT talos.Contact FROM ${contactBus}`, {
             rateHz: this.rateHz, events: false,
             added: (name, { track, ...values }) => {
                 this.contacts.set(name, { name, samples: [], trail: [], parts: [], ...values, instruments: track });
@@ -176,7 +176,7 @@ export class Fleet extends EventTarget {
             for (const key of ['cameras', 'sensors']) if (values[key]) this[key] = new Map(values[key].map(item => [item.name, item]));
             this.#tell('cameras');
         };
-        await this.sen.watch('cameras', `SELECT fleet.CameraManager FROM ${this.#cameraBus}`, { added: manager, changed: manager, events: false });
+        await this.sen.watch('cameras', `SELECT talos.CameraManager FROM ${this.#cameraBus}`, { added: manager, changed: manager, events: false });
         await this.until(() => irisBus, 10);
         await this.sen.watch('iris', `SELECT iris.IrisControl FROM ${irisBus}`, {
             properties: ['interfaceVersion', 'availableCameras', 'availableEntities'], events: false,
@@ -198,7 +198,7 @@ export class Fleet extends EventTarget {
         });
     }
 
-    // camera and sensor: fleet.Camera and fleet.Sensor, with all their fields. See fleet/stl/fleet/cameras.stl.
+    // camera and sensor: talos.Camera and talos.Sensor, with all their fields. See talos/stl/talos/cameras.stl.
     setCamera(camera) {
         return this.sen.invoke('cameras', 'cameraManager', 'setCamera', camera);
     }
@@ -225,7 +225,7 @@ export class Fleet extends EventTarget {
         return this.sen.invoke('recordings', 'recordingManager', 'record');
     }
 
-    // path: the folder of any sen recording, on the computer of the fleet
+    // path: the folder of any sen recording, on the computer of TALOS
     play(path) {
         return this.sen.invoke('recordings', 'recordingManager', 'play', path);
     }
@@ -292,7 +292,7 @@ export class Fleet extends EventTarget {
             const answer = await fetch(new URL('buses.json', this.page), { cache: 'no-store' });
             if (answer.ok) found = await answer.json();
         } catch { /* no page */ }
-        const { fleetBus = 'fleet.control', commandBus = fleetBus, cameraBus = fleetBus } = found;
+        const { fleetBus = 'talos.control', commandBus = fleetBus, cameraBus = fleetBus } = found;
         return { fleetBus, commandBus, cameraBus };
     }
 

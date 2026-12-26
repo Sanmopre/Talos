@@ -109,7 +109,7 @@ test('commands are checked and answered', async () => {
 test('aircraft come and go', async () => {
     const start = { name: 'extra', model: 't38', latitudeDeg: 47, longitudeDeg: 11, team: 'red' };
     const first = [];
-    await fleet.sen.watch('newcomers', 'SELECT fleet.SmartAircraft FROM fleet.aircraft WHERE name = "extra"', {
+    await fleet.sen.watch('newcomers', 'SELECT talos.SmartAircraft FROM talos.aircraft WHERE name = "extra"', {
         properties: ['instruments', 'mission'], events: false, added: (_, values) => first.push(values),
     });
     assert.ok((await fleet.spawn(start)).accepted);

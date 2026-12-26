@@ -11,7 +11,7 @@ import { freePort, root, sleep } from './harness.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const windows = process.platform === 'win32', here = dirname(fileURLToPath(import.meta.url));
-const folder = mkdtempSync(join(tmpdir(), 'fleet-window-')); // for its settings, so that nothing is left of an earlier run
+const folder = mkdtempSync(join(tmpdir(), 'talos-window-')); // for its settings, so that nothing is left of an earlier run
 let debugging, page, child, output = '';
 
 // The microphone hears a recording: "Viper one, turn left heading two seven zero."
@@ -45,7 +45,7 @@ after(async () => {
 });
 
 test('the window shows the page with its aircraft', async () => {
-    await page.waitForFunction(() => globalThis.fleetPage?.fleet.connected && document.querySelectorAll('#list button').length === 5, null, { timeout: 90000 })
+    await page.waitForFunction(() => globalThis.talosPage?.fleet.connected && document.querySelectorAll('#list button').length === 5, null, { timeout: 90000 })
         .catch(error => assert.fail(`${error.message}\n${output}`));
     assert.ok(await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null), 'it can draw');
     await sleep(3);
@@ -54,8 +54,8 @@ test('the window shows the page with its aircraft', async () => {
 
 // On a busy computer the made-up microphone has gaps, and the model then hears "two seven four". So it may be said again, as a person would.
 test('it understands a spoken order by itself', async () => {
-    const turns = () => page.waitForFunction(() => Math.abs(fleetPage.fleet.aircraft.get('viper1').mission.targetHeadingDeg - 270) < 0.5, null, { timeout: 30000 }).then(() => true, () => false);
-    const heading = () => page.evaluate(() => fleetPage.fleet.aircraft.get('viper1').mission.targetHeadingDeg);
+    const turns = () => page.waitForFunction(() => Math.abs(talosPage.fleet.aircraft.get('viper1').mission.targetHeadingDeg - 270) < 0.5, null, { timeout: 30000 }).then(() => true, () => false);
+    const heading = () => page.evaluate(() => talosPage.fleet.aircraft.get('viper1').mission.targetHeadingDeg);
     assert.ok(Math.abs(await heading() - 270) > 1);
     for (let attempt = 1; ; ++attempt) {
         await page.locator('#talk_key').hover();
@@ -63,17 +63,17 @@ test('it understands a spoken order by itself', async () => {
         await sleep(6);
         await page.mouse.up();
         if (await turns()) break;
-        const heard = await page.evaluate(() => `${document.querySelector('#hint').textContent} ${JSON.stringify(fleetPage.fleet.conversation)}`);
+        const heard = await page.evaluate(() => `${document.querySelector('#hint').textContent} ${JSON.stringify(talosPage.fleet.conversation)}`);
         assert.ok(attempt < 3, `${heard}\n${output}`);
         await page.reload(); // opens the microphone anew, and with it the recording from its start
-        await page.waitForFunction(() => globalThis.fleetPage?.fleet.connected && document.querySelectorAll('#list button').length === 5, null, { timeout: 60000 });
+        await page.waitForFunction(() => globalThis.talosPage?.fleet.connected && document.querySelectorAll('#list button').length === 5, null, { timeout: 60000 });
     }
 });
 
 test('the assistant speaks with the voice that comes with it', async () => {
     await page.getByLabel('Order in plain language').fill('Talos, how many aircraft?');
     await page.getByRole('button', { name: 'Send' }).click();
-    await page.waitForFunction(() => document.querySelector('#talos').dataset.state === 'speaking' && fleetPage.radio.mouth.level > 0.05, null, { timeout: 40000 })
+    await page.waitForFunction(() => document.querySelector('#talos').dataset.state === 'speaking' && talosPage.radio.mouth.level > 0.05, null, { timeout: 40000 })
         .catch(() => assert.fail(output));
 });
 
@@ -102,7 +102,7 @@ test('the fleet does not outlive a window that crashed', async () => {
     }
     assert.ok(browser, output);
     const again = browser.contexts()[0].pages()[0];
-    await again.waitForFunction(() => globalThis.fleetPage?.fleet.connected, null, { timeout: 90000 }).catch(error => assert.fail(`${error.message}\n${output}`));
+    await again.waitForFunction(() => globalThis.talosPage?.fleet.connected, null, { timeout: 90000 }).catch(error => assert.fail(`${error.message}\n${output}`));
     const address = again.url(), session = await browser.newBrowserCDPSession();
     await session.send('Browser.crash').catch(() => {}); // the main process of the window
     for (let i = 0; i < 20 && await answers(address); ++i) await sleep(0.5);
