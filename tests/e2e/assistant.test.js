@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { end, root, startSen } from './harness.js';
+import { end, root, sleep, startSen } from './harness.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 let sen, fleet, browser, page, model, commander, output = '';
@@ -154,6 +154,7 @@ test('with a language model it understands the rest, and the model uses the page
     await page.waitForFunction(() => talosPage.fleet.online);
     await fleet.order('viper1', 'fail', 'fuelLeak', 0);
     await fleet.until(() => fleet.aircraft.get('viper1').troubles.length === 1, 5);
+    await sleep(2); // the commander hears of it on a connection of its own, which looks twice a second
     await write('¿Cuántos aviones hay? Enséñame el Hércules');
     await isSaid('^Hay cinco aviones', 'Eva');
     assert.deepEqual(await page.evaluate(() => [talosPage.world.view, ...talosPage.selected]), ['behind', 'herky']);
