@@ -8,6 +8,8 @@ their own fly them. Everything is inside: sen 0.7.2, JSBSim, the window and all 
 
 **Scenario > Play** starts the mock fight over Huelva. Closing the window stops it all.
 
+[Watch the demo video](https://github.com/Sanmopre/sen-jsbsim/blob/0.1.0/docs/talos-demo.mp4) (2:20, with sound).
+
 ## New in 0.1.0
 
 - **A name and a logo:** Fleet is now TALOS, after the bronze guardian of Crete.
