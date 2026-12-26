@@ -68,6 +68,7 @@ export class Commander {
     }
 
     async #carryOut(order, text) {
+        await this.fleet.fresh(); // so that the model also knows what broke just before the order
         this.#talk ??= this.service.begin(instructions(this.fleet), TOOLS);
         this.#talk.say(`${picture(this.fleet)}${this.#lately()}\n\nOrder: ${text}`);
         for (let step = 0; step < MOST_STEPS; ++step) {
