@@ -281,6 +281,13 @@ int Pilot::shift() const
     return t ? t->place.shift : 0;
 }
 
+std::optional<Vec3> Pilot::place() const
+{
+    const auto* f = std::get_if<Formation>(&task_);
+    if (!f || !f->close || f->shift || f->rope) return {};
+    return Vec3{f->right, f->behind, f->above};
+}
+
 Traffic::Figure Pilot::figure() const
 {
     const auto* a = std::get_if<Aerobatics>(&task_);
@@ -680,7 +687,9 @@ Demand Pilot::circleOver(const State& s, const Traffic& t, const std::vector<Tra
 
 Vec3 Pilot::apart(const State& s, const std::vector<Traffic>& traffic, const std::string& ownId) const
 {
-    constexpr double kNear = 20; // m, less than the closest place in a formation
+    // m, less than the closest place in a formation. In a wide one more, as those far from the leader swing about when it turns.
+    constexpr double kNear = 20, kWideNear = 40;
+    const std::optional<Vec3> own = place();
     const std::string flown = leader(), team = group();
     const Vec3 path = pathOf(s);
     Vec3 push;
@@ -690,12 +699,15 @@ Vec3 Pilot::apart(const State& s, const std::vector<Traffic>& traffic, const std
         if (!mate) continue;
         const Vec3 gap = offsetNed(s.position, t.position), motion = t.velocity - s.velocity;
         if (norm(gap) > 500) continue;
+        double near = kNear;
+        const std::optional<Vec3> its = t.id == flown ? std::optional(Vec3{}) : t.leader == flown ? t.place : std::nullopt;
+        if (own && its) near = clamp(0.5 * norm(*own - *its), kNear, kWideNear);
         const double when = clamp(-dot(gap, motion) / std::max(1.0, dot(motion, motion)), 0, 4);
         const Vec3 pass = across(gap + motion * when, path);
         const double miss = norm(gap + motion * when);
-        if (miss > kNear) continue;
+        if (miss > near) continue;
         const Vec3 away = norm(pass) > 3 ? normalized(pass) * -1 : upOf(path) * (ownId < t.id ? -1.0 : 1.0);
-        push = push + away * (2 * (kNear - miss) / std::pow(std::max(0.8, when), 2));
+        push = push + away * (2 * (near - miss) / std::pow(std::max(0.8, when), 2));
     }
     const double most = model_.maxLoad > 4 ? 9 : 2.5;
     return norm(push) > most ? push * (most / norm(push)) : push;
@@ -783,8 +795,11 @@ std::optional<Demand> Pilot::flyFormation(const State& s, Formation& f, const st
     if (!f.close && away < near && lined > 0.8) f.close = true;
     if (f.close && !f.rope && (away > 1.6 * near || lined < 0.4)) f.close = false;
 
-    // In its place it corrects at once; on the way there, in a figure and on a rope with patience. From 0 to 1.
-    const double tight = f.close && !together && !f.rope ? clamp((60 - away) / 30, 0, 1) : 0;
+    // In its place it corrects at once; on the way there, in a figure and on a rope with patience. So does whoever is far from the leader:
+    // when that rolls into a turn, a place far behind swings out to the other side first, and turning along at once leads into others.
+    // From 0 to 1.
+    const bool calm = !f.close || together || f.rope;
+    const double tight = calm ? 0 : clamp((60 - away) / 30, 0, 1) * clamp((150 - norm(arm)) / 75, 0, 1);
     const auto firm = [&](double patient, double prompt) { return patient + tight * (prompt - patient); };
     // How the leader is about to change its flight. Once a turn can be seen it is too late to begin with one's own.
     const Vec3 soon = leader->intends ? (*leader->intends - leader->acceleration) * tight : Vec3{};

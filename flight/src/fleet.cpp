@@ -230,7 +230,7 @@ Traffic Aircraft::seenByOthers() const
         intends = across(demand_.lift + Vec3{0, 0, kGravity}, path) + path * dot(s.acceleration, path);
     }
     return {name_, pilot_.leader(), pilot_.chasing(), pilot_.circling(), s.position, s.velocity, s.acceleration, pilot_.settled(), false,
-            pilot_.group(), pilot_.asks(), model_.turnRate(), pilot_.lowFuel(), -s.down, spin, pilot_.figure(), pilot_.shift(), pilot_.onRope(), intends};
+            pilot_.group(), pilot_.asks(), model_.turnRate(), pilot_.lowFuel(), -s.down, spin, pilot_.figure(), pilot_.shift(), pilot_.onRope(), intends, pilot_.place()};
 }
 
 Fleet::Fleet(const std::filesystem::path& models, std::string jsbsimRoot)

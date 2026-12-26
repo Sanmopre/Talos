@@ -838,6 +838,47 @@ void closeFormation(const std::string& model, double side, double turning, doubl
     measure("off its place in a climb, m", worst(50), 0, climbing);
 }
 
+// The nearest that any two of them come to each other.
+struct Apart {
+    double nearest = 1e9;
+    std::string who;
+    void look(const Sky& sky)
+    {
+        const auto& all = sky.fleet.aircraft();
+        for (auto a = all.begin(); a != all.end(); ++a)
+            for (auto b = all.begin(); b != a; ++b) {
+                const double d = norm(offsetNed(a->second->state().position, b->second->state().position));
+                if (d < nearest) nearest = d, who = b->first + " and " + a->first + " at " + str(sky.time) + " s";
+            }
+    }
+    void check(double least) const { measure("nearest to each other, m (" + who + ")", nearest, least, 1e9); }
+};
+
+// As the display team flies it: seven change from an arrow to a diamond and roll together, and the leader turns away hard while the
+// last ones are still settling, far behind. Nobody swings into somebody else.
+void diamondTurn()
+{
+    Sky sky;
+    Aircraft& lead = sky.add("lead", "f16", {}, 0, 0, 2100);
+    const double arrow[][2] = {{-50, 50}, {50, 50}, {-100, 100}, {100, 100}, {0, 80}, {0, 145}}; // right, behind
+    const double diamond[][2] = {{-50, 50}, {50, 50}, {0, 100}, {50, 200}, {-50, 200}, {100, 250}};
+    for (int i = 0; i < 6; ++i) {
+        const auto [right, behind] = arrow[i];
+        accept(sky.add("a" + str(i), "f16", {-behind, right, 0}, 0, 0, 2100).pilot().joinFormation("lead", right, behind, 0));
+    }
+    sky.fly(20);
+    for (int i = 0; i < 6; ++i) accept(sky.fleet.find("a" + str(i))->pilot().joinFormation("lead", diamond[i][0], diamond[i][1], 0));
+    sky.fly(35);
+    accept(lead.pilot().flyFigure(Figure::barrelRoll, true));
+    sky.fly(90, [&] { return sky.heard("barrel roll finished"); });
+    sky.fly(9);
+    accept(lead.pilot().orbit(moved(lead.state().position, {-19400, -1300, 0}), 16700, true));
+    accept(lead.pilot().setAltitude(3600));
+    Apart apart;
+    sky.fly(30, [&] { return apart.look(sky), false; });
+    apart.check(25);
+}
+
 // What others see of the moving parts: where they are, without trembling in rough air and without jumps when something fails.
 void smoothParts(const std::string& model)
 {
@@ -1071,22 +1112,6 @@ void circling(const std::string& model)
         measure(who + ": height after a command, m", two.state().position.alt - slow.altitude, 1450, 1550);
     }
 }
-
-// The nearest that any two of them come to each other.
-struct Apart {
-    double nearest = 1e9;
-    std::string who;
-    void look(const Sky& sky)
-    {
-        const auto& all = sky.fleet.aircraft();
-        for (auto a = all.begin(); a != all.end(); ++a)
-            for (auto b = all.begin(); b != a; ++b) {
-                const double d = norm(offsetNed(a->second->state().position, b->second->state().position));
-                if (d < nearest) nearest = d, who = b->first + " and " + a->first + " at " + str(sky.time) + " s";
-            }
-    }
-    void check(double least) const { measure("nearest to each other, m (" + who + ")", nearest, least, 1e9); }
-};
 
 double angle(const Vec3& a, const Vec3& b) { return std::acos(clamp(dot(normalized(a), normalized(b)), -1, 1)); }
 
@@ -2058,6 +2083,7 @@ int main(int argc, char** argv)
     for (const auto& [m, side, turning, climbing] : std::vector<std::tuple<std::string, double, double, double>>{
              {"f16", 18, 6, 4}, {"f16", -18, 8, 4}, {"f15", 25, 6, 4}, {"t38", 18, 4, 4}, {"p51d", 18, 4, 12}, {"c172", 25, 8, 5}})
         cases.emplace_back("close-formation/" + m + (side < 0 ? "-left" : "-right"), [m = m, side = side, t = turning, c = climbing] { closeFormation(m, side, t, c); });
+    cases.emplace_back("close-formation/diamond", diamondTurn);
     for (const std::string id : {"f16", "f15", "t38", "a4", "p51d", "c172", "c310", "c130", "a320"})
         cases.emplace_back("smooth-parts/" + id, [id] { smoothParts(id); });
     for (const std::string id : {"a320", "b737"}) cases.emplace_back("high/" + id, [id] { highUp(id); });
