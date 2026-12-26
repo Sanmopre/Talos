@@ -272,6 +272,13 @@ export class Fleet extends EventTarget {
         return this.sen.invoke('command', 'commandManager', 'report', commander);
     }
 
+    // Resolves once every aircraft has been heard of again: then nothing is missing that happened before this call. That takes up to 1 / rateHz s,
+    // and never more than `seconds`, as nobody moves in a recording that stands still.
+    async fresh(seconds = 1.5) {
+        const last = new Map([...this.aircraft].map(([name, { samples }]) => [name, samples.at(-1)]));
+        await this.until(() => [...last].every(([name, sample]) => !this.aircraft.has(name) || this.aircraft.get(name).samples.at(-1) !== sample), seconds).catch(() => {});
+    }
+
     // Resolves once `test()` holds; looks again whenever something changes.
     until(test, seconds = 30) {
         return new Promise((resolve, reject) => {
