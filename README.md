@@ -8,6 +8,10 @@ You command aircraft by voice, by text or on a map, and pilots of their own fly 
 published on sen as an `rpr.Aircraft` with all its moving parts, so that image generators such as Iris and other sen programs see it.
 The name is that of the bronze guardian of Crete.
 
+[![Moments of the demo video: down from space to Huelva, a burning C-130 as a hologram, flying in the fight, and a bomb burst](docs/images/demo.gif)](docs/talos-demo.mp4?raw=true)
+
+**[Watch the demo](docs/talos-demo.mp4?raw=true)** (MP4, 26 MB, 2:20 with sound): one scenario with everything in it, led by voice.
+
 - **Eleven models:** F-16C, F-15C, A-4F, T-38A, P-51D, C-130H, Boeing 737, Airbus A320, Cessna 172 and 310, and a glider that
   a light aircraft tows.
 - **Commands:** heading, altitude, speed, routes, orbits, holding patterns, searches, arriving on time, a line drawn in the sky,
@@ -38,8 +42,6 @@ The name is that of the bronze guardian of Crete.
 - **Commander:** a program that turns orders in plain language into commands, with the help of a language model: one that runs on
   your computer, such as in Ollama, or Claude.
 - **Two scenarios over Huelva, Spain:** fourteen aircraft against five in a mock fight with missiles and bullets that harm nobody, and a display team of seven with smoke.
-
-![From the whole earth down to the fight over Huelva, and an F-16 that comes apart as a hologram](docs/images/effects.gif)
 
 ![The web page: an F-16 over the Alps with its instruments and the menu with its orders](docs/images/menu.jpg)
 
