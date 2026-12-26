@@ -25,12 +25,18 @@ throttle and gear. You say what to do, from a web page or in plain language, and
 - **Mountains:** with Iris running, the pilots know its terrain and [stay above it](docs/web-page.md#mountains).
 - **Web page:** the whole fleet in 3D on a Cesium globe, or on a [2D map with NATO symbols](docs/web-page.md#the-2d-map), with instruments, trails and orders
   for one or many. It is a dark [chart](docs/web-page.md#the-chart) with height lines, airports, runways and radio beacons. The [ground](docs/web-page.md#the-ground) is open relief, your own 3D Tiles, or the maps of Cesium ion.
+- **[Effects](docs/web-page.md#effects)** like in the operations room of a film, each showing something real: a flight down from space, target locks, live camera pictures, events that pulse on the map,
+  land that rises as a hologram, predicted paths, and aircraft that come apart as lines of light. One switch turns them off.
 - **Cameras for Iris:** free ones, attached ones and ones on a gimbal, with daylight and infrared sensors, made on the web page.
 - **Recordings:** record what happens with one button, and play any recording of sen, also those of other programs.
 - **Radio:** hold a key and say the order. The pilots answer aloud. Short orders are understood at once, without any language model.
+- **Talos**, [the voice of the room](docs/assistant.md): ask it for a status report, who is lowest on fuel or to show you somebody, by voice or in writing. It passes
+  orders on to the pilots, and says by itself when an engine burns or a missile is on its way. It answers to Jarvis too.
 - **Commander:** a program that turns orders in plain language into commands, with the help of a language model: one that runs on
   your computer, such as in Ollama, or Claude.
 - **Two scenarios over Huelva, Spain:** fourteen aircraft against five in a mock fight with missiles and bullets that harm nobody, and a display team of seven with smoke.
+
+![From the whole earth down to the fight over Huelva, and an F-16 that comes apart as a hologram](docs/images/effects.gif)
 
 ![The web page: an F-16 over the Alps with its instruments and the menu with its orders](docs/images/menu.jpg)
 
@@ -39,6 +45,7 @@ throttle and gear. You say what to do, from a web page or in plain language, and
 ## Documentation
 
 - [The web page](docs/web-page.md): every view, order and dialog, with pictures.
+- [Talos](docs/assistant.md): the voice of the room, what it understands and what it tells.
 - [The commander](docs/commander.md): orders in plain language, and choosing the language model, also one on your computer.
 - [On the sen bus](docs/bus.md): what is published, how to show it in Iris, and how to command it from another program.
 - [Plan and design](planning.md): how it works inside, what is where, the decisions, and how it is tested.
@@ -47,15 +54,16 @@ throttle and gear. You say what to do, from a web page or in plain language, and
 ## Download and play
 
 Take the file for your computer from the [releases](https://github.com/Sanmopre/sen-jsbsim/releases). Everything is inside:
-sen, JSBSim, Node and all libraries.
+sen, JSBSim, the window and all libraries.
 
-- **Windows:** extract `fleet-<version>-windows-x64.zip` and double-click `Play.bat`. The program is not signed, so Windows may
+- **Windows:** extract `fleet-<version>-windows-x64.zip` and double-click `Fleet.exe`. The program is not signed, so Windows may
   warn about an unknown publisher: *More info > Run anyway*.
-- **Linux** (glibc 2.35 or later, such as Ubuntu 22.04): extract `fleet-<version>-linux-x64.tar.gz` and run `./play`, or
-  right-click it and choose *Run as a Program*.
+- **Linux** (glibc 2.35 or later, such as Ubuntu 22.04): extract `fleet-<version>-linux-x64.tar.gz` and double-click
+  `fleet`, or run `./fleet`. It needs a desktop, such as GNOME or KDE.
 
-The page opens in the browser, with five aircraft over the Alps. **Right-click an aircraft** for everything it can do, or to
-fly it yourself. **More > Scenario** starts the mock fight over Huelva. Closing the window stops it all. The [commander](#commander) starts too when it has a model:
+The program opens in a window of its own, with five aircraft over the Alps. **Right-click an aircraft** for everything it can do, or to
+fly it yourself. **More > Scenario** starts the mock fight over Huelva. Closing the window stops it all, and `F11` fills the screen. It [understands what you say](docs/web-page.md#talking-to-the-pilots) without the
+internet. If you prefer your browser, start `tools/browser.bat` or `tools/browser.sh`. The [commander](#commander) starts too when it has a model:
 with `ANTHROPIC_API_KEY` set, or with a local one chosen in `config/commander.json`.
 
 ## Build and run (Linux)
@@ -70,17 +78,19 @@ cmake --build build
 ./run.sh
 ```
 
-Then open <http://localhost:8080/fleet/>. **Scenario > Play** starts the mock fight over Huelva, and **Tour** lets the camera
+Then open <http://localhost:8080/fleet/>, or use `npm ci --prefix app && npm start --prefix app` instead of `run.sh` for the window. **Scenario > Play** starts the mock fight over Huelva, and **Tour** lets the camera
 follow the action by itself. Without a browser: `node tools/play.js`, or `node tools/play.js display`.
 
 On **Windows** you need Visual Studio 2022 with C++ and CMake, and Git Bash for `tools/get-sen.sh`. Build with
 `cmake -S . -B build -Dsen_DIR=<sen>/cmake/sen` and `cmake --build build --config Release`, then make a release folder as below
-and start `Play.bat` in it.
+and start `Fleet.exe` in it.
 
 ### Make a release
 
 ```sh
 npm ci --omit=dev --prefix commander
+npm ci --prefix app && npm run pack --prefix app      # the window
+tools/get-speech.sh                                   # what it needs to understand speech and to speak, 280 MB
 cmake --install build --prefix <folder>      # everything in one folder
 cpack --config build/CPackConfig.cmake       # the zip or tar.gz
 ```
@@ -97,6 +107,13 @@ Hold `T`, say "Viper one, turn left heading two seven zero, climb to 25,000 feet
 that are short like this need nothing else: [what you can say](docs/web-page.md#talking-to-the-pilots).
 
 ![Three orders by radio at the bottom left, with the answers of the pilots](docs/images/radio.jpg)
+
+## Talk to Talos
+
+Say "Talos, status report", "Jarvis, show me viper two" or "Talos, tell the blue team to climb to 25,000 feet". It answers in a calm British voice
+that needs no internet: [all it understands](docs/assistant.md).
+
+![Talos answers above its sign](docs/images/assistant.jpg)
 
 ## Commander
 
