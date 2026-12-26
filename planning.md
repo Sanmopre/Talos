@@ -108,6 +108,10 @@ keep flying their last task. The web page and the LLM use the same commands.
   process of its own and looks the sounds of words up in a dictionary; names that are not in it get simple rules. On two cores of a cloud computer a sentence
   takes about 0.8 of its own length to make, so sentences are made one ahead.
 - **Nothing outlives the window.** sen and the commander run under the launcher (`--keep`), which ends them when the window is gone, also after a crash.
+- **Positions go out in every cycle**, for all aircraft at once, though receivers extrapolate. Fewer messages made wingmen drift about by metres in the
+  picture, because a receiver takes a position for as old as it was when it noticed it. [More about it](docs/bus.md#smooth-in-the-picture).
+- **Wingmen hear their leader.** They get the acceleration that its pilot asks for, not only the one that can be seen, and so roll into a turn together. Only
+  from whoever leads the whole formation: passed on from one to the next, small corrections grow.
 - **Contacts are only seen, never touched.** The pilots get them as traffic, extrapolated to each of their steps, so every
   manoeuvre works with them unchanged. Who is too slow to fly with gets circled over, or low passes in a mock fight. The page
   and the commander read them as `talos.Contact`, so that the dead reckoning is in one place.
@@ -201,6 +205,7 @@ request GitHub runs the first part of them on a build (`test.yml`), and every en
     that extrapolates it (less than half a metre off). Flares come and go, and explosions and collisions arrive as events.
   - `cameras`: every kind of camera and sensor made on the page, as a second program (`tests/guests/iris.yaml`) receives them over the
     network. It answers like Iris but draws nothing, so what the picture looks like is only known once the real Iris is tried.
+  - `smooth`: a second program (`tests/guests/watcher.yaml`) dead reckons a close formation like Iris, and sees it as precisely as it is flown.
   - `terrain`: the stand-in for Iris knows a mountain. An aircraft climbs over it, and the questions are counted.
   - `contacts`: a second program (`tests/guests`) publishes an aircraft, a drone, vehicles, a ship and a submarine over the
     network. The fleet finds them, flies with, over and against them, from the page too, and notices when they are gone.

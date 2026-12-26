@@ -33,6 +33,7 @@ struct Traffic {
     enum class Figure { none, together, alone } figure = Figure::none; // whether it flies one, and if a formation can follow
     int shift = 0;           // which step of changing places in a formation it is at, 0 if none
     bool onRope = false;     // towed by its leader
+    std::optional<Vec3> intends; // m/s^2, NED: the acceleration that its pilot asks for, a moment before it is there, if known
 };
 
 struct Waypoint {

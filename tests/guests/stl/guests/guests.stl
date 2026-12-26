@@ -45,3 +45,21 @@ class IrisStandIn
   // How many questions about the ground it has answered.
   var questions  : u32 [confirmed];
 }
+
+// Two aircraft in one picture.
+struct Sight
+{
+  frame  : u32,
+  apartM : f64, // from each other, as they fly
+  offM   : f64, // how far the wingman is from there in the picture, next to its leader
+  lateM  : f64  // how far the leader is behind or ahead in the picture
+}
+
+// Looks at a formation the way Iris does: with a rhythm of its own, extrapolating from when it notices a position, and smoothing.
+class FormationWatcher
+{
+  var platformBus : string [static];
+  var leader      : string [static];
+  var wingman     : string [static];
+  var sight       : Sight;
+}

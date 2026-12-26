@@ -6,7 +6,6 @@
 
 #include "base/base.xml.h"
 #include "rpr/rpr-physical_v2.0.xml.h"
-#include "sen/util/dr/settable_dead_reckoner.h"
 
 #include <cstdint>
 #include <string>
@@ -21,11 +20,8 @@ public:
     explicit FlareEntity(std::uint32_t id);
     ~FlareEntity() override = default;
 
-    // Copies the state of the flare, which it had at `time`.
-    void show(const flight::Flare& flare, sen::TimeStamp time);
-
-private:
-    sen::util::SettableDeadReckoner<rpr::BaseEntityBase<>> spatial_;
+    // Copies the state of the flare, which is `late` seconds old.
+    void show(const flight::Flare& flare, double late);
 };
 
 // What a missile or a bullet is called and which type it has on the effect bus.
@@ -42,11 +38,11 @@ public:
     explicit ShotEntity(const flight::Shot& shot);
     ~ShotEntity() override = default;
 
-    // Copies the state of the shot, which it had at `time`.
-    void show(const flight::Shot& shot, sen::TimeStamp time);
+    // Copies the state of the shot, which is `late` seconds old.
+    void show(const flight::Shot& shot, double late);
 
 private:
-    sen::util::SettableDeadReckoner<rpr::BaseEntityBase<>> spatial_;
+    bool shown_ = false;
 };
 
 // Tells the detonation bus about explosions.

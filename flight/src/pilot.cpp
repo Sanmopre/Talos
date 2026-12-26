@@ -783,13 +783,19 @@ std::optional<Demand> Pilot::flyFormation(const State& s, Formation& f, const st
     if (!f.close && away < near && lined > 0.8) f.close = true;
     if (f.close && !f.rope && (away > 1.6 * near || lined < 0.4)) f.close = false;
 
+    // In its place it corrects at once; on the way there, in a figure and on a rope with patience. From 0 to 1.
+    const double tight = f.close && !together && !f.rope ? clamp((60 - away) / 30, 0, 1) : 0;
+    const auto firm = [&](double patient, double prompt) { return patient + tight * (prompt - patient); };
+    // How the leader is about to change its flight. Once a turn can be seen it is too late to begin with one's own.
+    const Vec3 soon = leader->intends ? (*leader->intends - leader->acceleration) * tight : Vec3{};
     // Closing speed that can still be taken off in time.
     const double brake = agile ? 1.2 : 0.35;
     const double along = dot(gap, normalized(slotVelocity));
-    const double closing = std::copysign(std::min(0.18 * std::abs(along), std::sqrt(brake * std::abs(along))), along);
+    const double closing = std::copysign(std::min(firm(0.18, 0.4) * std::abs(along), std::sqrt(brake * std::abs(along))), along);
     const double groundAlong = dot(s.velocity, normalized(slotVelocity));
     double airspeed = s.airspeed + (dot(slotVelocity, normalized(slotVelocity)) + closing - groundAlong);
     airspeed += (agile ? 2.0 : 5.0) * dot(slotAcceleration, normalized(slotVelocity));
+    airspeed += dot(cross(Vec3{0, 0, dot(soon, right) / leaderSpeed}, arm), normalized(slotVelocity)); // outside of a turn it has to be faster
     const double slowest = tasFor(s, 1.05 * model_.minSpeed), fastest = tasFor(s, model_.maxSpeed);
 
     if (!f.close) {
@@ -825,12 +831,12 @@ std::optional<Demand> Pilot::flyFormation(const State& s, Formation& f, const st
     phase_ = f.rope ? "on the rope behind " + leader->id : f.shift ? "changing places" : away < 30 ? "in position" : text("%.0f m from position", away);
     altitude_ = s.position.alt - gap.z;
     speed_ = clamp(leaderSpeed * s.calibrated / s.airspeed, model_.minSpeed, model_.maxSpeed);
-    // Steer the position like a spring with a damper, on top of the leader's own acceleration.
-    const double stiff = agile ? 0.45 : 0.22;
+    // Steer the position like a spring with a damper, on top of what the leader is about to do.
+    const double stiff = agile ? firm(0.45, 0.8) : firm(0.22, 0.35);
     Vec3 pull = gap * (stiff * stiff);
     const double soft = agile ? 6.0 : 1.2;
     if (norm(pull) > soft) pull = pull * (soft / norm(pull));
-    Vec3 wanted = slotAcceleration + pull + (slotVelocity - s.velocity) * (1.8 * stiff);
+    Vec3 wanted = slotAcceleration + soon + pull + (slotVelocity - s.velocity) * (1.8 * stiff);
     wanted = across(wanted + push_, path);
     Vec3 lift = wanted - across({0, 0, kGravity}, path);
 
@@ -845,10 +851,13 @@ std::optional<Demand> Pilot::flyFormation(const State& s, Formation& f, const st
     d.loadOnset = std::max(0.4, 0.3 * model_.maxLoad);
     // On a rope that hangs loose: slow down before the jerk gets hard.
     d.brakes = f.rope && along < -1.5 && groundAlong > norm(slotVelocity) - 0.3;
+    // A firm hand on the throttle, but no speed brakes or afterburner for small corrections.
+    const double faster = airspeed - s.airspeed;
+    airspeed = s.airspeed + (faster < 0 ? std::min(faster, std::max(firm(1, 3) * faster, -10.0)) : firm(1, 3) * faster);
     // Whoever has a flight of its own does not shut the throttle in front of it.
     if (followed_) airspeed = std::max(airspeed, s.airspeed - 5);
     d.airspeed = clamp(airspeed, slowest, fastest);
-    d.afterburner = model_.afterburner && airspeed - s.airspeed > 20;
+    d.afterburner = model_.afterburner && faster > 20;
     climb_ = 0;
     return d;
 }

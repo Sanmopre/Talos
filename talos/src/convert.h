@@ -35,8 +35,17 @@ TroubleList readTroubles(const flight::Systems& systems);
 Mission readMission(const flight::Pilot& pilot);
 Reply toReply(const flight::Reply& reply);
 
-sen::util::GeodeticSituation situationOf(const flight::State& state, sen::TimeStamp time);
-// The same in metres along the axes of the earth, as the events of the FOM want it.
+// How something moves.
+struct Motion {
+    flight::GeoPoint position;
+    flight::Vec3 velocity, acceleration; // NED, m/s and m/s^2
+    double heading = 0, pitch = 0, roll = 0; // radians
+    flight::Vec3 rates {}; // around its own axes, rad/s
+};
+// This movement `late` seconds later, as the FOM wants it. Always with acceleration and rotation, even if they are next to nothing: a
+// receiver that smooths changes its ways with the kind of dead reckoning, and that would show.
+rpr::SpatialVariantStruct spatialOf(const Motion& motion, double late);
+// Positions and velocities in metres along the axes of the earth, as the events of the FOM want it.
 rpr::WorldLocationStruct locationOf(const flight::GeoPoint& position);
 rpr::VelocityVectorStruct velocityOf(const flight::Vec3& velocity, const flight::GeoPoint& position);
 

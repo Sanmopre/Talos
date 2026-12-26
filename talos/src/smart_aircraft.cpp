@@ -31,9 +31,9 @@ SmartAircraftImpl::SmartAircraftImpl(flight::Aircraft& aircraft, Team team, std:
     setNextMission(busyWith());
 }
 
-void SmartAircraftImpl::show(sen::TimeStamp time, bool instruments)
+void SmartAircraftImpl::show(double late, bool instruments)
 {
-    entity_->show(*aircraft_, time);
+    entity_->show(*aircraft_, late);
     for (const std::string& text : aircraft_->pilot().takeNews()) news(text);
     if (!instruments) return;
     setNextInstruments(seen());

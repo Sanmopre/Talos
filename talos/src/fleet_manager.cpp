@@ -98,12 +98,11 @@ public:
             if (const auto it = aircraft_.find(name); it != aircraft_.end()) log_->info("{} has landed", name), withdraw(it);
         bringGliders();
 
-        // JSBSim runs in fixed steps, so what it shows is a moment behind the clock. Say so, and the movement is smooth.
-        const sen::TimeStamp shown =
-            now - sen::Duration(std::chrono::nanoseconds(static_cast<std::int64_t>(fleet_->pending() * 1e9)));
-        for (auto& [name, aircraft] : aircraft_) aircraft->show(shown, instruments);
-        showAll(flares_, fleet_->flares(), shown, [](const flight::Flare& f) { return std::make_shared<FlareEntity>(f.id); });
-        showAll(shots_, fleet_->shots(), shown, [](const flight::Shot& s) { return std::make_shared<ShotEntity>(s); });
+        // JSBSim runs in fixed steps, so what it shows can be a moment behind the clock.
+        const double late = fleet_->pending();
+        for (auto& [name, aircraft] : aircraft_) aircraft->show(late, instruments);
+        showAll(flares_, fleet_->flares(), late, [](const flight::Flare& f) { return std::make_shared<FlareEntity>(f.id); });
+        showAll(shots_, fleet_->shots(), late, [](const flight::Shot& s) { return std::make_shared<ShotEntity>(s); });
     }
 
 protected:
@@ -274,14 +273,14 @@ private:
 
     // Puts exactly these flares, or shots, on the effect bus. `make` makes the entity of a new one.
     template <typename T, typename State, typename Make>
-    void showAll(Shown<T>& shown, const std::vector<State>& states, sen::TimeStamp time, const Make& make)
+    void showAll(Shown<T>& shown, const std::vector<State>& states, double late, const Make& make)
     {
         Shown<T> now;
         for (const State& state : states) {
             const auto it = shown.find(state.id);
             const bool fresh = it == shown.end();
             const std::shared_ptr<T> entity = fresh ? make(state) : it->second;
-            entity->show(state, time);
+            entity->show(state, late);
             if (fresh) effectBus_->add(entity);
             else shown.erase(it);
             now[state.id] = entity;

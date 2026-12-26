@@ -197,8 +197,15 @@ Traffic Aircraft::seenByOthers() const
     const State& s = airframe_.state();
     const Vec3 ahead = normalized(s.velocity, s.forward);
     const Vec3 spin = cross(ahead, s.acceleration) * (1 / std::max(30.0, norm(s.velocity))) + ahead * (s.rates.x * std::cos(s.alpha) + s.rates.z * std::sin(s.alpha));
+    // What its followers hear on the radio: "turning now". In a figure or by hand there is no telling. Whoever follows somebody too would
+    // pass on its own small corrections, larger each time.
+    std::optional<Vec3> intends;
+    if (!demand_.rollByRate && !demand_.hands && pilot_.leader().empty()) {
+        const Vec3 path = normalized(s.airVelocity, s.forward);
+        intends = across(demand_.lift + Vec3{0, 0, kGravity}, path) + path * dot(s.acceleration, path);
+    }
     return {name_, pilot_.leader(), pilot_.chasing(), pilot_.circling(), s.position, s.velocity, s.acceleration, pilot_.settled(), false,
-            pilot_.group(), pilot_.asks(), model_.turnRate(), pilot_.lowFuel(), -s.down, spin, pilot_.figure(), pilot_.shift(), pilot_.onRope()};
+            pilot_.group(), pilot_.asks(), model_.turnRate(), pilot_.lowFuel(), -s.down, spin, pilot_.figure(), pilot_.shift(), pilot_.onRope(), intends};
 }
 
 Fleet::Fleet(const std::filesystem::path& models, std::string jsbsimRoot)

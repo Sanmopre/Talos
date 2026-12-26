@@ -10,9 +10,6 @@ namespace talos {
 
 namespace {
 
-// Receivers extrapolate the position themselves, so a new one is only sent when they would be off by this much.
-const sen::util::DrThreshold kThreshold {0.02, 0.001f, sen::util::ReferenceSystem::world};
-
 // Parts that move less than this are not worth a message. In radians, or as part of the full travel.
 constexpr double kPartStep = 0.0005;
 
@@ -44,8 +41,7 @@ T byName(const std::string& name)
 } // namespace
 
 Entity::Entity(const flight::Aircraft& aircraft, Team team, std::uint16_t number)
-    : AircraftBase(aircraft.name(), typeOf(aircraft.model()), identifier(number), typeOf(aircraft.model())),
-      spatial_(*this, kThreshold)
+    : AircraftBase(aircraft.name(), typeOf(aircraft.model()), identifier(number), typeOf(aircraft.model()))
 {
     for (const flight::Part& part : aircraft.model().parts) {
         rpr::ArticulatedPartsStruct value;
@@ -72,10 +68,10 @@ Entity::Entity(const flight::Aircraft& aircraft, Team team, std::uint16_t number
     setNextFormationLightsOn(aircraft.model().category == "fighter");
 }
 
-void Entity::show(const flight::Aircraft& aircraft, sen::TimeStamp time)
+void Entity::show(const flight::Aircraft& aircraft, double late)
 {
     const flight::State& s = aircraft.state();
-    spatial_.setSpatial(situationOf(s, time));
+    setNextSpatial(spatialOf({s.position, s.velocity, s.acceleration, s.heading, s.pitch, s.roll, s.rates}, late));
     showParts(aircraft);
     showEngines(s);
     showDamage(aircraft.systems());

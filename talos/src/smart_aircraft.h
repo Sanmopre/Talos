@@ -30,9 +30,9 @@ public:
 
     const std::shared_ptr<Entity>& entity() const { return entity_; }
 
-    // Publishes the state that the aircraft had at `time`. The instruments are only read when asked, since people do not
+    // Publishes the state of the aircraft, which is `late` seconds old. The instruments are only read when asked, since people do not
     // need them as often.
-    void show(sen::TimeStamp time, bool instruments);
+    void show(double late, bool instruments);
 
     // The aircraft is gone.
     void retire() { aircraft_ = nullptr; }

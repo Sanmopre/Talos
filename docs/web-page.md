@@ -425,7 +425,7 @@ and are gone. The pilots look out for each other, so that is rare. Either way it
 
 **More > Record** starts a recording of everything that happens, a scenario too, and **Stop** at the top ends it. It goes to the folder `recordings`
 next to the program, with the date and time as its name; the news say where. With all 23 aircraft
-of the Huelva scenario a minute takes about 30 MB.
+of the Huelva scenario a minute takes about 40 MB.
 
 **More > Play recording** plays a recording of sen. Give the path of its folder on the computer where TALOS runs, or choose one that
 was made here. It can come from any program that uses sen: aircraft, vehicles and ships that are not of this fleet appear as those

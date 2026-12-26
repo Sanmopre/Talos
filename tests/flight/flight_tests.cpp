@@ -812,6 +812,32 @@ void formation(const std::string& leader, const std::string& wingman)
     check(sky.heard("lead is gone") && two.pilot().leader().empty(), "did not notice that the leader is gone");
 }
 
+// Close together, where it shows. The leader flies on, turns and climbs, and the wingman hardly moves from its place.
+void closeFormation(const std::string& model, double side, double turning, double climbing)
+{
+    Sky sky;
+    const double altitude = model == "c172" ? 1500 : 4000, space = std::abs(side);
+    Aircraft& one = sky.add("lead", model, {}, 0, 0, altitude);
+    Aircraft& two = sky.add("wing", model, {-space, side, 0}, 0, 0, altitude);
+    accept(two.pilot().joinFormation("lead", side, space, 0));
+    sky.fly(20);
+    const auto worst = [&](double seconds) {
+        double off = 0;
+        sky.fly(seconds, [&] {
+            const State& s = one.state();
+            const Vec3 ahead = normalized({s.velocity.x, s.velocity.y, 0});
+            const Vec3 slot = ahead * -space + Vec3{-ahead.y, ahead.x, 0} * side;
+            return off = std::max(off, norm(offsetNed(s.position, two.state().position) - slot)), false;
+        });
+        return off;
+    };
+    measure("off its place, m", worst(20), 0, 1);
+    accept(one.pilot().setHeading(90 * kDeg, Side::right));
+    measure("off its place in a turn, m", worst(60), 0, turning);
+    accept(one.pilot().setAltitude(altitude + 400));
+    measure("off its place in a climb, m", worst(50), 0, climbing);
+}
+
 // An agile aircraft gets behind a transport that tries to shake it off, and stays there.
 void chase()
 {
@@ -1965,6 +1991,9 @@ int main(int argc, char** argv)
              {"f16", "f16"}, {"f15", "f16"}, {"t38", "t38"}, {"a4", "a4"}, {"p51d", "p51d"}, {"c130", "p51d"}, {"b737", "a320"},
              {"c130", "c130"}, {"c172", "c172"}, {"c310", "c310"}})
         cases.emplace_back("formation/" + w + "-on-" + l, [l = l, w = w] { formation(l, w); });
+    for (const auto& [m, side, turning, climbing] : std::vector<std::tuple<std::string, double, double, double>>{
+             {"f16", 18, 6, 4}, {"f16", -18, 8, 4}, {"f15", 25, 6, 4}, {"t38", 18, 4, 4}, {"p51d", 18, 4, 12}, {"c172", 25, 8, 5}})
+        cases.emplace_back("close-formation/" + m + (side < 0 ? "-left" : "-right"), [m = m, side = side, t = turning, c = climbing] { closeFormation(m, side, t, c); });
     for (const std::string id : {"a320", "b737"}) cases.emplace_back("high/" + id, [id] { highUp(id); });
     for (const std::string id : {"a4", "f15", "f16", "p51d", "t38"}) cases.emplace_back("dive/" + id, [id] { pullUpFromDive(id); });
     for (const std::string id : {"c172", "c130", "a320", "f16"})

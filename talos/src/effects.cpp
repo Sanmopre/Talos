@@ -8,9 +8,6 @@ namespace talos {
 
 namespace {
 
-// A flare is a light in the sky, so it need not be as exact as an aircraft.
-const sen::util::DrThreshold kThreshold {0.2, 0.05f, sen::util::ReferenceSystem::world};
-
 // An expendable for the air, from the United States, of the category that Iris shows as a flare.
 rpr::EntityTypeStruct flareType()
 {
@@ -59,38 +56,28 @@ rpr::EventIdentifierStruct eventOf(const flight::Shot& shot)
 }
 
 FlareEntity::FlareEntity(std::uint32_t id)
-    : ExpendablesBase("flare_" + std::to_string(id), flareType(), identifier(numberOf(id)), flareType()),
-      spatial_(*this, kThreshold)
+    : ExpendablesBase("flare_" + std::to_string(id), flareType(), identifier(numberOf(id)), flareType())
 {
 }
 
-void FlareEntity::show(const flight::Flare& flare, sen::TimeStamp time)
+void FlareEntity::show(const flight::Flare& flare, double late)
 {
-    sen::util::GeodeticSituation g;
-    g.timeStamp = time;
-    g.worldLocation = {flare.position.lat, flare.position.lon, flare.position.alt};
-    g.velocityVector = {static_cast<f32>(flare.velocity.x), static_cast<f32>(flare.velocity.y),
-                        static_cast<f32>(flare.velocity.z)};
-    g.accelerationVector = {static_cast<f32>(flare.acceleration.x), static_cast<f32>(flare.acceleration.y),
-                            static_cast<f32>(flare.acceleration.z)};
-    spatial_.setSpatial(g);
+    setNextSpatial(spatialOf({flare.position, flare.velocity, flare.acceleration}, late));
 }
 
 ShotEntity::ShotEntity(const flight::Shot& shot)
-    : MunitionBase(nameOf(shot), typeOf(shot.kind), identifier(numberOfShot(shot.id)), typeOf(shot.kind)), spatial_(*this, kThreshold)
+    : MunitionBase(nameOf(shot), typeOf(shot.kind), identifier(numberOfShot(shot.id)), typeOf(shot.kind))
 {
 }
 
-void ShotEntity::show(const flight::Shot& shot, sen::TimeStamp time)
+void ShotEntity::show(const flight::Shot& shot, double late)
 {
-    const flight::Vec3& v = shot.velocity;
-    sen::util::GeodeticSituation g;
-    g.timeStamp = time;
-    g.worldLocation = {shot.position.lat, shot.position.lon, shot.position.alt};
+    // A bullet flies straight on, so its first position says it all, and there can be hundreds of them.
+    if (shown_ && shot.kind == flight::Shot::Kind::bullet) return;
+    shown_ = true;
     // The nose points where it goes.
-    g.orientation = {static_cast<f32>(std::atan2(v.y, v.x)), static_cast<f32>(std::atan2(-v.z, std::hypot(v.x, v.y))), 0.0f};
-    g.velocityVector = {static_cast<f32>(v.x), static_cast<f32>(v.y), static_cast<f32>(v.z)};
-    spatial_.setSpatial(g);
+    const flight::Vec3& v = shot.velocity;
+    setNextSpatial(spatialOf({shot.position, v, {}, std::atan2(v.y, v.x), std::atan2(-v.z, std::hypot(v.x, v.y))}, late));
 }
 
 rpr::EventIdentifierStruct Detonations::nextEvent()
