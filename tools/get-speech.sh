@@ -28,5 +28,5 @@ get() {
 get .speech asr-models sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8 \
   7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9 encoder.int8.onnx decoder.int8.onnx tokens.txt
 get .speech/voice tts-models kokoro-int8-multi-lang-v1_0 \
-  72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653 model.int8.onnx voices.bin lexicon-gb-en.txt tokens.txt
+  986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7 model.int8.onnx voices.bin lexicon-gb-en.txt tokens.txt
 echo "the models are in .speech"
