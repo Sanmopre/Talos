@@ -153,7 +153,7 @@ test('the page takes a new file at once, and says where to get one when there is
     await goTo(FAR, 0);
     await more(page, 'Ground');
     assert.match(await page.locator('#ground_files').textContent(), /^On this computer: none\. Download Spain and Portugal every 15 m or every 30 m, and put the file into the folder “.*heights-.*” of TALOS\.$/);
-    for (const link of await page.locator('#ground_files a').all()) assert.match(await link.getAttribute('href'), /^https:\/\/github\.com\/Sanmopre\/sen-jsbsim\/releases\/tag\/heights-\d+$/);
+    for (const link of await page.locator('#ground_files a').all()) assert.match(await link.getAttribute('href'), /^https:\/\/github\.com\/Sanmopre\/talos\/releases\/tag\/heights-\d+$/);
 });
 
 test('nothing went wrong on the page', () => assert.deepEqual(problems, []));

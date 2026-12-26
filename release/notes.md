@@ -8,20 +8,20 @@ their own fly them. Everything is inside: sen 0.7.2, JSBSim, the window and all 
 
 **Scenario > Play** starts the mock fight over Huelva. Closing the window stops it all.
 
-[Watch the demo video](https://github.com/Sanmopre/sen-jsbsim/blob/0.1.0/docs/talos-demo.mp4) (2:20, with sound).
+[Watch the demo video](https://github.com/Sanmopre/talos/blob/0.1.0/docs/talos-demo.mp4) (2:20, with sound).
 
 ## New in 0.1.0
 
 - **A name and a logo:** Fleet is now TALOS, after the bronze guardian of Crete.
-- **[Talos, the voice of the room](https://github.com/Sanmopre/sen-jsbsim/blob/0.1.0/docs/assistant.md):** ask for a status report, who is lowest on fuel or
+- **[Talos, the voice of the room](https://github.com/Sanmopre/talos/blob/0.1.0/docs/assistant.md):** ask for a status report, who is lowest on fuel or
   to see somebody, or let it pass an order on: "Talos, tell viper one to climb to 25,000 feet". It answers in a calm British voice, without
   internet, and says by itself when an engine burns or a missile is on its way. It answers to Jarvis too. In English; other languages need a
   language model.
-- **[The map of a film](https://github.com/Sanmopre/sen-jsbsim/blob/0.1.0/docs/web-page.md#effects):** the camera falls from space to the aircraft, a target
+- **[The map of a film](https://github.com/Sanmopre/talos/blob/0.1.0/docs/web-page.md#effects):** the camera falls from space to the aircraft, a target
   lock closes round whoever you choose, two live cameras follow the action, and events pulse on the map with quiet sounds. **Hologram** takes an
   aircraft apart and shows what each part does, with what is broken in red. **More > Effects** has one switch for all of it, and one for each.
-- **Finer heights without internet:** `spain-portugal-15m.pmtiles` (1.9 GB) from [heights-2](https://github.com/Sanmopre/sen-jsbsim/releases/tag/heights-2) has
-  Spain and Portugal every 15 m. The Azores stay at 30 m. The smaller file of [heights-1](https://github.com/Sanmopre/sen-jsbsim/releases/tag/heights-1) (1 GB)
+- **Finer heights without internet:** `spain-portugal-15m.pmtiles` (1.9 GB) from [heights-2](https://github.com/Sanmopre/talos/releases/tag/heights-2) has
+  Spain and Portugal every 15 m. The Azores stay at 30 m. The smaller file of [heights-1](https://github.com/Sanmopre/talos/releases/tag/heights-1) (1 GB)
   still works. Put either into the folder `heights`.
 - **Explosions** are fire and smoke instead of a flat ball.
 - **Better understood:** spoken headings such as "two seven zero" are heard more reliably, and speech answers faster on slow computers.
@@ -41,4 +41,4 @@ about 0.8 GB of memory while it starts, and more for its window.
 
 On Windows with `ether` switched on, sen now and then does not start properly, or one program does not see another. Start them again.
 
-More in the [README](https://github.com/Sanmopre/sen-jsbsim#readme).
+More in the [README](https://github.com/Sanmopre/talos#readme).

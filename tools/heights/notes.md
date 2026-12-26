@@ -1,8 +1,8 @@
-Heights of the ground for the map of [TALOS](https://github.com/Sanmopre/sen-jsbsim/releases/latest), so that it has its relief without internet. This is not the program.
+Heights of the ground for the map of [TALOS](https://github.com/Sanmopre/talos/releases/latest), so that it has its relief without internet. This is not the program.
 
 CONTENTS
 
 Download the `.pmtiles` file and put it into the folder `heights` of TALOS. It is found within seconds, also while TALOS runs.
-[More about it, and how to pack other areas](https://github.com/Sanmopre/sen-jsbsim/blob/main/docs/web-page.md#heights-without-internet)
+[More about it, and how to pack other areas](https://github.com/Sanmopre/talos/blob/main/docs/web-page.md#heights-without-internet)
 
 The heights are open data. Who has to be named for them is in `*.credits.txt`.

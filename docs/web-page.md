@@ -85,8 +85,8 @@ says which files it uses.
 
 | File | One height every | Size | From |
 |---|---|---|---|
-| [`spain-portugal-15m.pmtiles`](https://github.com/Sanmopre/sen-jsbsim/releases/tag/heights-2) | 15 m | about 1.9 GB | The laser surveys of both countries, by way of [Mapterhorn](https://mapterhorn.com) |
-| [`spain-portugal.pmtiles`](https://github.com/Sanmopre/sen-jsbsim/releases/tag/heights-1) | 30 m | about 1 GB | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) |
+| [`spain-portugal-15m.pmtiles`](https://github.com/Sanmopre/talos/releases/tag/heights-2) | 15 m | about 1.9 GB | The laser surveys of both countries, by way of [Mapterhorn](https://mapterhorn.com) |
+| [`spain-portugal.pmtiles`](https://github.com/Sanmopre/talos/releases/tag/heights-1) | 30 m | about 1 GB | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) |
 
 - **Both cover** Spain and Portugal, with the Balearics, the Canaries, Ceuta, Melilla, Madeira and the Azores. For the Azores there is no finer open survey, so they are
   known every 30 m only, in both files. With both files in the folder, the finer one counts.

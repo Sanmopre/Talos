@@ -438,7 +438,7 @@ const HEIGHTS = { 'every 15 m': 'heights-2', 'every 30 m': 'heights-1' };
 function aboutFiles() {
     const { files, folder } = world.stored, about = $('ground_files');
     about.hidden = groundForm.source.value !== 'relief';
-    const links = Object.entries(HEIGHTS).flatMap(([text, release]) => [Object.assign(document.createElement('a'), { href: `https://github.com/Sanmopre/sen-jsbsim/releases/tag/${release}`, target: '_blank', rel: 'noopener', textContent: text }), ' or ']);
+    const links = Object.entries(HEIGHTS).flatMap(([text, release]) => [Object.assign(document.createElement('a'), { href: `https://github.com/Sanmopre/talos/releases/tag/${release}`, target: '_blank', rel: 'noopener', textContent: text }), ' or ']);
     about.replaceChildren(`On this computer: ${files.map(name => name.replace(/\.pmtiles$/, '')).join(', ') || 'none'}. Download Spain and Portugal `, ...links.slice(0, -1), `, and put the file into the folder “${folder || 'heights'}” of TALOS.`);
 }
 groundForm.source.onchange = aboutGround;

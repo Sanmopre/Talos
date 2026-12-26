@@ -58,7 +58,7 @@ The name is that of the bronze guardian of Crete.
 
 ## Download and play
 
-Take the file for your computer from the [releases](https://github.com/Sanmopre/sen-jsbsim/releases). Everything is inside:
+Take the file for your computer from the [releases](https://github.com/Sanmopre/talos/releases). Everything is inside:
 sen, JSBSim, the window and all libraries.
 
 - **Windows:** extract `talos-<version>-windows-x64.zip` and double-click `TALOS.exe`. The program is not signed, so Windows may
@@ -165,7 +165,7 @@ autopilot, and `build/tests/flight_tests` flies the model through everything tha
 - The fleet meets other programs only when sen's `ether` transport is on, which it is not by default. See
   [Flying with other programs](docs/bus.md#flying-with-other-programs).
 - The relief of the web page comes from the [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/). To have it without
-  internet, download Spain and Portugal, [every 15 m](https://github.com/Sanmopre/sen-jsbsim/releases/tag/heights-2) (about 1.9 GB) or [every 30 m](https://github.com/Sanmopre/sen-jsbsim/releases/tag/heights-1) (about 1 GB), into the
+  internet, download Spain and Portugal, [every 15 m](https://github.com/Sanmopre/talos/releases/tag/heights-2) (about 1.9 GB) or [every 30 m](https://github.com/Sanmopre/talos/releases/tag/heights-1) (about 1 GB), into the
   folder `heights`: [how](docs/web-page.md#heights-without-internet). With neither it shows land, sea and borders from [Natural Earth](https://www.naturalearthdata.com/), or [your own 3D Tiles](docs/web-page.md#the-ground).
 
 ## License
