@@ -106,6 +106,8 @@ Several files work together. Each is an archive of the open [PMTiles](https://gi
 
 **Credits**, at the bottom right, and **More > About and licenses** name all who made the heights, the map, the models and the rest, with their licenses.
 
+![About TALOS: its license, and what is by others](images/about.jpg)
+
 ### Good to know about the ground
 
 - **What you see is not what the pilots know.** They know the ground [from Iris](#mountains) only.
@@ -402,7 +404,7 @@ With Iris running next to TALOS and `ether` switched on, the pilots know the gro
 **ground from Iris**. There is nothing to press. They climb in time for mountains in their way, stay about 1000 ft above them, and
 go back to the altitude that you gave them afterwards. The news say when that begins.
 
-![An F-16 that was told to fly at 6500 ft crosses the mountains north of Innsbruck at 9500 ft](images/mountains.jpg)
+![An F-16 that was told to fly at 6500 ft crosses the mountains north of Innsbruck at 9300 ft](images/mountains.jpg)
 
 Who cannot climb fast enough circles up in front of the mountains first. A light aircraft cannot get over the highest ones, and says so.
 
