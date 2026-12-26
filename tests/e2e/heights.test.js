@@ -138,7 +138,7 @@ test('the page shows them without internet, the coarse ones where there is nothi
     if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'credits.png') });
     await page.locator('#credits').getByRole('button', { name: 'Close' }).click();
     await more(page, 'About and licenses');
-    await page.getByRole('heading', { name: 'TALOS' }).waitFor();
+    await page.locator('#credits').getByRole('heading', { name: 'TALOS' }).waitFor();
     assert.match(await page.locator('#credits').textContent(), /based on sen.*Apache License 2\.0/s);
     await page.locator('#credits').getByRole('button', { name: 'Close' }).click();
 });
