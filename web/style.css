@@ -35,6 +35,8 @@ ol, ul { list-style: none; }
 h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
 h2 { font-size: 14px; font-weight: 700; }
 h1, h2 { text-shadow: var(--glow); }
+header h1 { display: flex; align-items: center; gap: 9px; letter-spacing: .08em; }
+header h1 img { width: 28px; height: 28px; }
 
 #view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .placing #view { cursor: crosshair; }
@@ -71,7 +73,7 @@ header, aside, section, dialog, #menu, #more, #hint, #give_back {
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--rim), var(--shade);
 }
 aside, #talk, #news, #list, #others, #menu, textarea { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .3) transparent; }
-header { top: var(--gap); left: var(--gap); right: var(--gap); height: 50px; padding: 0 9px 0 20px; border-radius: 25px; display: flex; align-items: center; gap: 12px; }
+header { top: var(--gap); left: var(--gap); right: var(--gap); height: 50px; padding: 0 9px 0 16px; border-radius: 25px; display: flex; align-items: center; gap: 12px; }
 #link { color: var(--soft); margin-right: auto; }
 #link.lost { color: var(--alarm); }
 #roster { left: var(--gap); top: 78px; width: 250px; max-height: calc(100dvh - 300px); display: flex; flex-direction: column; }
@@ -298,7 +300,15 @@ dialog .row { justify-content: end; }
 #read_place { color: #a5e4ee; }
 #layers { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; padding: 10px 0; border-block: 1px solid var(--line); }
 #layers label { grid-template-columns: 1fr auto; }
-#credits .texts { max-height: 55vh; overflow: auto; font-size: 12px; overflow-wrap: anywhere; user-select: text; }
+#credits { width: 460px; }
+#credits img { width: 84px; justify-self: center; }
+#credits h2 { justify-self: center; font-size: 24px; letter-spacing: .2em; margin-right: -.2em; }
+#credits :is(h2 + p, h2 + p + p) { text-align: center; }
+#credits h3 { margin: 6px 0; font-size: 13px; }
+#credits dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 5px 18px; margin: 0 0 10px; }
+#credits dd { margin: 0; color: var(--soft); text-align: right; }
+:is(#credits, #ground_files) a { color: var(--blue); }
+#credits .texts { max-height: 45vh; overflow: auto; font-size: 12px; overflow-wrap: anywhere; user-select: text; }
 #credits :is(#credits_relief, #credits_files p) { white-space: pre-line; }
 #credit button { all: unset; cursor: pointer; text-decoration: underline; }
 #credit button:focus-visible { outline: 2px solid; }

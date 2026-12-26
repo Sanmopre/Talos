@@ -1,9 +1,12 @@
-# sen-jsbsim
+<h1 align="center"><img src="docs/images/banner.svg" alt="TALOS" width="640"></h1>
 
-A fleet of remote-controlled aircraft that fly like aircraft. Each one has a full
-[JSBSim](https://github.com/JSBSim-Team/jsbsim) flight model and a pilot of its own who moves nothing but stick, rudder,
-throttle and gear. You say what to do, from a web page or in plain language, and every aircraft is published on
-[sen](https://github.com/airbus/sen) as an `rpr.Aircraft` with all its moving parts.
+<p align="center"><b>A tactical environment based on <a href="https://github.com/airbus/sen">sen</a>.</b><br>
+<a href="LICENSE">Apache License 2.0</a> · <a href="THIRD-PARTY.md">What is by others</a></p>
+
+You command aircraft by voice, by text or on a map, and pilots of their own fly them. Every aircraft has a full
+[JSBSim](https://github.com/JSBSim-Team/jsbsim) flight model, and its pilot moves nothing but stick, rudder, throttle and gear. All of it is
+published on sen as an `rpr.Aircraft` with all its moving parts, so that image generators such as Iris and other sen programs see it.
+The name is that of the bronze guardian of Crete.
 
 - **Eleven models:** F-16C, F-15C, A-4F, T-38A, P-51D, C-130H, Boeing 737, Airbus A320, Cessna 172 and 310, and a glider that
   a light aircraft tows.
@@ -56,10 +59,10 @@ throttle and gear. You say what to do, from a web page or in plain language, and
 Take the file for your computer from the [releases](https://github.com/Sanmopre/sen-jsbsim/releases). Everything is inside:
 sen, JSBSim, the window and all libraries.
 
-- **Windows:** extract `fleet-<version>-windows-x64.zip` and double-click `Fleet.exe`. The program is not signed, so Windows may
+- **Windows:** extract `talos-<version>-windows-x64.zip` and double-click `TALOS.exe`. The program is not signed, so Windows may
   warn about an unknown publisher: *More info > Run anyway*.
-- **Linux** (glibc 2.35 or later, such as Ubuntu 22.04): extract `fleet-<version>-linux-x64.tar.gz` and double-click
-  `fleet`, or run `./fleet`. It needs a desktop, such as GNOME or KDE.
+- **Linux** (glibc 2.35 or later, such as Ubuntu 22.04): extract `talos-<version>-linux-x64.tar.gz` and double-click
+  `talos`, or run `./talos`. It needs a desktop, such as GNOME or KDE.
 
 The program opens in a window of its own, with five aircraft over the Alps. **Right-click an aircraft** for everything it can do, or to
 fly it yourself. **More > Scenario** starts the mock fight over Huelva. Closing the window stops it all, and `F11` fills the screen. It [understands what you say](docs/web-page.md#talking-to-the-pilots) without the
@@ -78,12 +81,12 @@ cmake --build build
 ./run.sh
 ```
 
-Then open <http://localhost:8080/fleet/>, or use `npm ci --prefix app && npm start --prefix app` instead of `run.sh` for the window. **Scenario > Play** starts the mock fight over Huelva, and **Tour** lets the camera
+Then open <http://localhost:8080/talos/>, or use `npm ci --prefix app && npm start --prefix app` instead of `run.sh` for the window. **Scenario > Play** starts the mock fight over Huelva, and **Tour** lets the camera
 follow the action by itself. Without a browser: `node tools/play.js`, or `node tools/play.js display`.
 
 On **Windows** you need Visual Studio 2022 with C++ and CMake, and Git Bash for `tools/get-sen.sh`. Build with
 `cmake -S . -B build -Dsen_DIR=<sen>/cmake/sen` and `cmake --build build --config Release`, then make a release folder as below
-and start `Fleet.exe` in it.
+and start `TALOS.exe` in it.
 
 ### Make a release
 
@@ -99,7 +102,7 @@ GitHub does this for every pull request, tests the unpacked result on both syste
 number in [CMakeLists.txt](CMakeLists.txt). So to make the next release, change that number.
 
 The page is served on this computer only. To reach it from others set `address: 0.0.0.0` in
-[config/fleet.yaml](config/fleet.yaml), and mind that there is no password.
+[config/talos.yaml](config/talos.yaml), and mind that there is no password.
 
 ## Talk to the pilots
 
@@ -136,12 +139,12 @@ model. If the commander is off or slow, the aircraft go on with their last comma
 | Bus | What |
 |---|---|
 | `ig.result` | One `rpr.Aircraft` for each aircraft: position with dead reckoning, moving parts, engines, lights, team. One `rpr.Expendables` for each burning flare, and one `rpr.Munition` for each missile or bullet in the air. The `base.MunitionEventSource` called `detonationManager`, whose `munitionDetonation` events are the explosions. The aircraft that fires sends a `weaponFire`. For image generators such as Iris. The platforms of other programs are found here |
-| `fleet.aircraft` | One [`fleet.SmartAircraft`](fleet/stl/fleet/fleet.stl) for each aircraft: instruments, task, and the commands |
-| `local.contacts` | One [`fleet.Contact`](fleet/stl/fleet/fleet.stl) for each platform of another program. Not sent over the network |
+| `talos.aircraft` | One [`talos.SmartAircraft`](talos/stl/talos/talos.stl) for each aircraft: instruments, task, and the commands |
+| `local.contacts` | One [`talos.Contact`](talos/stl/talos/talos.stl) for each platform of another program. Not sent over the network |
 | `ig.env` | The cameras and sensors for Iris: `iris.FreeView`, `iris.AttachView`, `iris.GimbalView`, `iris.ElectroOpticSensor`, `iris.InfraredSensor` |
-| `fleet.control` | `fleetManager` (add and remove aircraft, weather, explosions), `commandManager` (orders in plain language), `cameraManager` (cameras for Iris) and `recordingManager` (record and play) |
+| `talos.control` | `fleetManager` (add and remove aircraft, weather, explosions), `commandManager` (orders in plain language), `cameraManager` (cameras for Iris) and `recordingManager` (record and play) |
 
-Every one of these buses can be changed in [config/fleet.yaml](config/fleet.yaml). See [Choosing the buses](docs/bus.md#choosing-the-buses).
+Every one of these buses can be changed in [config/talos.yaml](config/talos.yaml). See [Choosing the buses](docs/bus.md#choosing-the-buses).
 
 ## Another aircraft model
 
@@ -164,6 +167,8 @@ autopilot, and `build/tests/flight_tests` flies the model through everything tha
   folder `heights`: [how](docs/web-page.md#heights-without-internet). With neither it shows land, sea and borders from [Natural Earth](https://www.naturalearthdata.com/), or [your own 3D Tiles](docs/web-page.md#the-ground).
 
 ## License
+
+**More > About and licenses** in the program shows them too.
 
 [Apache License 2.0](LICENSE), like sen: use, change and share it, also commercially, and keep the notices. JSBSim (LGPL 2.1), some of its
 aircraft (GPL), the 3D models of Tacview (GPL 3), the RPR FOM and a few other parts are by others and keep their own license: [what is by others](THIRD-PARTY.md).

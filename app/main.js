@@ -1,4 +1,4 @@
-// The program with a window of its own: starts the fleet, shows its page, and stops all of it when the window closes.
+// The program with a window of its own: starts TALOS, shows its page, and stops all of it when the window closes.
 import { app, BrowserWindow, ipcMain, screen, session, shell, utilityProcess } from 'electron';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
@@ -9,9 +9,9 @@ import { released, root, startFleet } from './simulation.js';
 const here = dirname(fileURLToPath(import.meta.url)), speech = join(root, released ? 'speech' : '.speech');
 let window, starting, fleet, over = false;
 
-// What the programs say goes to the terminal, if there is one, and to a file. The last of it is shown when the fleet stops by itself.
+// What the programs say goes to the terminal, if there is one, and to a file. The last of it is shown when TALOS stops by itself.
 mkdirSync(app.getPath('userData'), { recursive: true });
-const logFile = join(app.getPath('userData'), 'fleet.log');
+const logFile = join(app.getPath('userData'), 'talos.log');
 let log, lately = '';
 process.stdout.on('error', () => {}); // the terminal may be gone
 function say(text) {
@@ -36,7 +36,7 @@ function lastPlace() {
 function openWindow() {
     const { maximized, ...place } = lastPlace();
     window = new BrowserWindow({
-        ...place, minWidth: 480, minHeight: 360, show: false, title: 'Fleet', icon: join(here, 'icon.png'), backgroundColor: '#111a22', autoHideMenuBar: true,
+        ...place, minWidth: 480, minHeight: 360, show: false, title: 'TALOS', icon: join(here, 'icon.png'), backgroundColor: '#111a22', autoHideMenuBar: true,
         // A scenario is flown by the page, so it goes on while the window is behind another one.
         webPreferences: { preload: join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false },
     });
@@ -103,7 +103,7 @@ function helper(file, folder, serviceName) {
         end: () => child?.kill(),
     };
 }
-const ears = helper('ears.js', speech, 'Fleet speech'), mouth = helper('mouth.js', join(speech, 'voice'), 'Fleet voice');
+const ears = helper('ears.js', speech, 'TALOS speech'), mouth = helper('mouth.js', join(speech, 'voice'), 'TALOS voice');
 
 // Each gets ready at a time of its own: loading both while somebody speaks takes the microphone its first words on a slow computer.
 ipcMain.handle('wake', (_, which) => { const it = { ears, mouth }[which]; if (it?.there) it.wake(); });
@@ -126,7 +126,7 @@ function quit() {
 if (!app.requestSingleInstanceLock()) {
     app.quit(); // the one that runs shows its window
 } else {
-    app.setAppUserModelId('sen-jsbsim.Fleet');
+    app.setAppUserModelId('TALOS');
     // Computers without a graphics card draw the view in software. Slow, but everything is there.
     app.commandLine.appendSwitch('enable-unsafe-swiftshader');
     app.commandLine.appendSwitch('enable-speech-dispatcher'); // the voices of Linux

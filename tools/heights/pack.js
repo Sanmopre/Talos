@@ -1,4 +1,4 @@
-// Packs heights into one file, which the fleet then shows without internet:
+// Packs heights into one file, which TALOS then shows without internet:
 //   npm ci --prefix tools/heights
 //   node tools/heights/pack.js spain-portugal                                  one of areas.json, into the folder heights
 //   node tools/heights/pack.js alps --area 5.5,43.5,16.5,48.5 [--world 6] [--detail 12]      west, south, east, north

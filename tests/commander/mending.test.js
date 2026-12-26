@@ -56,7 +56,7 @@ test('the silence around a voice is cut off, but not the pauses in it', () => {
 test('a heading that nobody would say like that is listened to twice', async () => {
     const heard = async (...answers) => {
         let asked = 0, result;
-        globalThis.fleetApp = { languages: ['en'], understand: async () => ({ text: answers[asked++] }) };
+        globalThis.talosApp = { languages: ['en'], understand: async () => ({ text: answers[asked++] }) };
         result = await understood(new Float32Array(16000).fill(0.1), 'en');
         return [result.text, asked];
     };

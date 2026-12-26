@@ -1,6 +1,8 @@
+<a href="../README.md"><img src="../app/icon.svg" alt="TALOS" width="56" align="right"></a>
+
 # The web page
 
-Start the fleet (see the [README](../README.md#build-and-run-linux)) and open <http://localhost:8080/fleet/>. The pictures
+Start TALOS (see the [README](../README.md#build-and-run-linux)) and open <http://localhost:8080/talos/>. The pictures
 here are of the aircraft that the configuration starts with, over the Alps, and of the Huelva scenario.
 
 ![The page with one F-16 selected](images/overview.jpg)
@@ -78,7 +80,7 @@ configuration.
 
 ### Heights without internet
 
-Download one of these and put it into the folder `heights` of the fleet. That is all: the page shows it within seconds, also while it runs, and **More > Ground**
+Download one of these and put it into the folder `heights` of TALOS. That is all: the page shows it within seconds, also while it runs, and **More > Ground**
 says which files it uses.
 
 | File | One height every | Size | From |
@@ -89,8 +91,8 @@ says which files it uses.
 - **Both cover** Spain and Portugal, with the Balearics, the Canaries, Ceuta, Melilla, Madeira and the Azores. For the Azores there is no finer open survey, so they are
   known every 30 m only, in both files. With both files in the folder, the finer one counts.
 - **The rest of the world** is coarse, about 2.5 km from one height to the next. With internet the page gets the details from there.
-- **A new version of the fleet** needs the file too: move it to the new folder, or let `folder` of `heightManager` in
-  [config/fleet.yaml](../config/fleet.yaml) point to one place for all versions.
+- **A new version of TALOS** needs the file too: move it to the new folder, or let `folder` of `heightManager` in
+  [config/talos.yaml](../config/talos.yaml) point to one place for all versions.
 - **Other areas** you can pack yourself, with Node and internet, in a copy of the repository. The file appears in `heights`:
 
 ```sh
@@ -102,7 +104,9 @@ node tools/heights/pack.js alps-15m --area=5.5,43.5,16.5,48.5 --from mapterhorn 
 Several files work together. Each is an archive of the open [PMTiles](https://github.com/protomaps/PMTiles) format, with directories that are not compressed. Land is rounded to
 1/8 m and the sea to 10 m.
 
-**Credits**, at the bottom right, names all who made the heights, the map and the models.
+**Credits**, at the bottom right, and **More > About and licenses** name all who made the heights, the map, the models and the rest, with their licenses.
+
+![About TALOS: its license, and what is by others](images/about.jpg)
 
 ### Good to know about the ground
 
@@ -383,7 +387,7 @@ A **sensor** is what a camera sees through, and several can share one. **Dayligh
 - **Look through** shows roughly what the camera sees, here on the page and without its sensor. Drag the view to leave it. Without Iris it
   does not know where a gimbal looks unless it holds angles.
 - **What Iris says** tells whether the camera is shown or what it waits for, and what its lens and gimbal do.
-- **Copy for the configuration** gives the lines for [config/fleet.yaml](../config/fleet.yaml) that bring the cameras back at every start.
+- **Copy for the configuration** gives the lines for [config/talos.yaml](../config/talos.yaml) that bring the cameras back at every start.
   Without them they are gone when the fleet stops.
 
 ![Looking through a camera behind the F-16](images/camera-through.jpg)
@@ -396,11 +400,11 @@ Where each camera goes in the window of Iris, and streaming its picture, are set
 
 ## Mountains
 
-With Iris running next to the fleet and `ether` switched on, the pilots know the ground of Iris, and the line at the top says
+With Iris running next to TALOS and `ether` switched on, the pilots know the ground of Iris, and the line at the top says
 **ground from Iris**. There is nothing to press. They climb in time for mountains in their way, stay about 1000 ft above them, and
 go back to the altitude that you gave them afterwards. The news say when that begins.
 
-![An F-16 that was told to fly at 6500 ft crosses the mountains north of Innsbruck at 9500 ft](images/mountains.jpg)
+![An F-16 that was told to fly at 6500 ft crosses the mountains north of Innsbruck at 9300 ft](images/mountains.jpg)
 
 Who cannot climb fast enough circles up in front of the mountains first. A light aircraft cannot get over the highest ones, and says so.
 
@@ -423,12 +427,14 @@ and are gone. The pilots look out for each other, so that is rare. Either way it
 next to the program, with the date and time as its name; the news say where. With all 23 aircraft
 of the Huelva scenario a minute takes about 30 MB.
 
-**More > Play recording** plays a recording of sen. Give the path of its folder on the computer where the fleet runs, or choose one that
+**More > Play recording** plays a recording of sen. Give the path of its folder on the computer where TALOS runs, or choose one that
 was made here. It can come from any program that uses sen: aircraft, vehicles and ships that are not of this fleet appear as those
 of [other programs](#aircraft-vehicles-and-ships-of-other-programs). Meanwhile the live fleet waits, and nobody can be given
 orders. When the recording is over, or with **Stop**, the fleet goes on from where it was.
 
 ![A recording of the mock fight over Huelva while it plays](images/recording.jpg)
+
+Recordings from before 0.1.0, when the program was called Fleet, still play. Their aircraft then appear as those of another program.
 
 ## The scenarios
 

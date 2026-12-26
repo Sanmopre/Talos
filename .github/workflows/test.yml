@@ -30,7 +30,7 @@ jobs:
         with: { submodules: true }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: cmake -S . -B build -DBUILD_FLEET=OFF
+      - run: cmake -S . -B build -DBUILD_TALOS=OFF
       - run: cmake --build build --config Release --parallel
       - run: npm ci --prefix commander
       - run: ctest --test-dir build -C Release --output-on-failure -j 4

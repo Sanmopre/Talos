@@ -47,15 +47,15 @@ export function voiceOf(samples) {
 // be worse: it then mishears the first word more often.
 const DOUBTFUL = /\bhundred and\b/i;
 export async function understood(samples, language) {
-    const first = await fleetApp.understand(samples, language);
+    const first = await talosApp.understand(samples, language);
     if (!DOUBTFUL.test(first.text)) return first;
-    const second = await fleetApp.understand(voiceOf(samples), language);
+    const second = await talosApp.understand(voiceOf(samples), language);
     return second.text && !DOUBTFUL.test(second.text) ? second : first;
 }
 
 export class Hearing {
     static patience = 20000; // ms: the model is loaded when the first order comes
-    static able = language => fleetApp.languages.includes(language.slice(0, 2));
+    static able = language => talosApp.languages.includes(language.slice(0, 2));
 
     names = []; // that are likely to be said
     #sound = [];
@@ -64,7 +64,7 @@ export class Hearing {
     #dropped = false;
 
     start() {
-        fleetApp.wakeEars();
+        talosApp.wakeEars();
         this.#opened = Hearing.able(this.lang) ? open() : Promise.reject(Object.assign(new Error(), { name: 'language' }));
         this.#opened.then(({ port }) => {
             port.onmessage = ({ data }) => {

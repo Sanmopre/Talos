@@ -17,7 +17,7 @@ const dead = (x = 0) => (Math.abs(x) < 0.08 ? 0 : limit(x));
 export const gamepad = () => [...(navigator.getGamepads?.() ?? [])].find(p => p?.connected && p.axes.length > 1);
 
 // How this person likes the stick. rudderAxis and throttleAxis are for joysticks, -1 for none.
-const KEPT = 'fleet.stick';
+const KEPT = 'talos.stick';
 export const taste = { invert: false, rudderAxis: -1, throttleAxis: -1 };
 try { Object.assign(taste, JSON.parse(localStorage.getItem(KEPT))); } catch { /* nothing kept */ }
 export function setTaste(values) {

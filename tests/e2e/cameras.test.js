@@ -14,7 +14,7 @@ const views = new Map(); // what is on ig.env, as the other program sees it: nam
 const problems = [];
 
 const setUp = async () => {
-    [sen, iris] = await Promise.all([startSen('config/fleet.yaml', { online: true }), startSen('tests/guests/iris.yaml')]);
+    [sen, iris] = await Promise.all([startSen('config/talos.yaml', { online: true }), startSen('tests/guests/iris.yaml')]);
     fleet = await sen.connect();
     await fleet.watchCameras();
     there = await talkTo(iris);
@@ -31,7 +31,7 @@ const setUp = async () => {
     page.on('pageerror', error => problems.push(error.message));
     await page.route(/amazonaws/, route => route.abort());
     await page.goto(sen.page);
-    await page.waitForFunction(() => document.querySelectorAll('#list button').length === 5 && fleetPage.fleet.iris).catch(() => { throw new Error('waited in vain'); });
+    await page.waitForFunction(() => document.querySelectorAll('#list button').length === 5 && talosPage.fleet.iris).catch(() => { throw new Error('waited in vain'); });
     box = page.locator('#cameras');
 };
 const tearDown = async () => {
@@ -139,7 +139,7 @@ test('a gimbal: functions, mechanics and steering', async () => {
         // The form stays while the fleet answers. If it were drawn again, whatever somebody chooses at that moment would be lost.
         await page.evaluate(() => { window.form = document.querySelector('#cameras form').firstChild; });
         await until(() => gimbal().function.type === `iris.${type}`);
-        await page.waitForFunction(type => fleetPage.fleet.cameras.get('camera_2').kind.value.function.type === type, `iris.${type}`);
+        await page.waitForFunction(type => talosPage.fleet.cameras.get('camera_2').kind.value.function.type === type, `iris.${type}`);
         assert.ok(await page.evaluate(() => window.form.isConnected), name);
     }
     await fill('Entity', 'herky');
@@ -162,7 +162,7 @@ test('a gimbal: functions, mechanics and steering', async () => {
     await until(() => gimbal().joystick.x === 1); // it may have let go for a moment if the page was too busy to tell
     await shot('camera-gimbal');
     await page.mouse.up();
-    await page.evaluate(() => fleetPage.fleet.steer('nobody', 0, 0)); // refused, but only after all that the page has sent before
+    await page.evaluate(() => talosPage.fleet.steer('nobody', 0, 0)); // refused, but only after all that the page has sent before
     await until(() => gimbal().joystick.x === 0);
     // Somebody who leaves with the stick held does not leave it turning.
     assert.ok((await fleet.steer('camera_2', 0, -1)).accepted);
@@ -184,7 +184,7 @@ test('a free camera on the ground, and looking through it', async () => {
     await until(() => views.get('camera_3').orientation.pitch < 0);
     await box.getByRole('button', { name: 'Look through' }).click();
     await sleep(0.5);
-    const eye = await page.evaluate(() => fleetPage.world.eye), { position, orientation } = views.get('camera_3');
+    const eye = await page.evaluate(() => talosPage.world.eye), { position, orientation } = views.get('camera_3');
     for (const [a, b] of [[eye.lat, position.lat], [eye.lon, position.lon], [eye.alt / 1e4, position.alt / 1e4], [eye.yaw, orientation.yaw], [eye.pitch, orientation.pitch]])
         assert.ok(Math.abs(a - b) < 1e-3, `${a} ${b}`);
     await shot('camera-free');
@@ -219,9 +219,9 @@ test('removing them', async () => {
 
 test('nothing went wrong on the page', () => assert.deepEqual(problems, []));
 
-test('the fleet starts with the cameras that were copied', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'fleet-')), file = join(folder, 'cameras.yaml');
-    writeFileSync(file, readFileSync(join(root, 'config/fleet.yaml'), 'utf8').replace(/ +startSensors: \[\]\n +startCameras: \[\]\n/, () => exported));
+test('TALOS starts with the cameras that were copied', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'talos-')), file = join(folder, 'cameras.yaml');
+    writeFileSync(file, readFileSync(join(root, 'config/talos.yaml'), 'utf8').replace(/ +startSensors: \[\]\n +startCameras: \[\]\n/, () => exported));
     let again, mine;
     try {
         again = await startSen(relative(root, file));

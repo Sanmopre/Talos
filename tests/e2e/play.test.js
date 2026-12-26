@@ -22,7 +22,7 @@ async function play(env = {}) {
     child.stdout.on('data', d => { it.output += d; });
     child.stderr.on('data', d => { it.output += d; });
     for (let i = 0; i < 300 && !it.page; ++i) {
-        it.page = /(?:is flying:|already running at) (http\S+)/.exec(it.output)?.[1];
+        it.page = /(?:is running:|already running at) (http\S+)/.exec(it.output)?.[1];
         await sleep(0.1);
     }
     assert.ok(it.page, it.output);
@@ -30,14 +30,15 @@ async function play(env = {}) {
 }
 
 const fly = async page => {
-    const fleet = await new Fleet(page.replace('http', 'ws').replace('/fleet/', '')).connect();
+    const fleet = await new Fleet(page.replace('http', 'ws').replace('/talos/', '')).connect();
     await fleet.until(() => fleet.aircraft.size === 5);
     return fleet;
 };
 
-test('it finds another port, starts the commander, and a second start uses the running fleet', async () => {
+test('it finds another port, starts the commander, and a second start uses the running fleet', async t => {
     const other = createServer((_, response) => response.end('somebody else'));
     await new Promise(resolve => other.listen(8080, '127.0.0.1', resolve));
+    t.after(() => { other.close(); other.closeAllConnections(); }); // or the test would never end after a failure
     const first = await play({ ANTHROPIC_API_KEY: 'stand-in' });
     assert.match(first.page, /:8081\//);
     const fleet = await fly(first.page);

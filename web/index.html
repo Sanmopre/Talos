@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fleet</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23f2b84b' d='M12 1l2 8 8 5v2l-8-2-1 6 3 2v1l-4-1-4 1v-1l3-2-1-6-8 2v-2l8-5z'/></svg>">
+<title>TALOS</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="js/app.js"></script>
 </head>
@@ -17,7 +17,7 @@
 <button id="give_back">Give it back to the pilot</button>
 
 <header>
-  <h1>Fleet</h1>
+  <h1><img src="logo.svg" alt="">TALOS</h1>
   <span id="link" role="status">Connecting</span>
   <div class="group" id="views" role="group" aria-label="View">
     <button data-view="map">Map</button>
@@ -48,6 +48,8 @@
   <hr>
   <button id="record">Record</button>
   <button id="replay">Play recording</button>
+  <hr>
+  <button id="about_talos">About and licenses</button>
 </div>
 
 <aside id="roster" aria-label="Aircraft">
@@ -186,7 +188,7 @@
     <h2>Play recording</h2>
     <label class="wide">Folder of the recording <input name="path" required list="recordings" spellcheck="false" autocomplete="off"></label>
     <datalist id="recordings"></datalist>
-    <p class="note">Any sen recording, on the computer where the fleet runs. The aircraft that are here now wait, and come back when it is over.</p>
+    <p class="note">Any sen recording, on the computer where TALOS runs. The aircraft that are here now wait, and come back when it is over.</p>
     <p id="replay_problem" role="alert"></p>
     <div class="row"><button type="button" id="replay_cancel" class="quiet">Cancel</button><button value="ok">Play</button></div>
   </form>
@@ -236,23 +238,41 @@
 <dialog id="camera_export">
   <form method="dialog">
     <h2>Cameras for the configuration</h2>
-    <p>To have these cameras each time the fleet starts, put this in <b>config/fleet.yaml</b> in place of the two lines startSensors and startCameras.</p>
+    <p>To have these cameras each time TALOS starts, put this in <b>config/talos.yaml</b> in place of the two lines startSensors and startCameras.</p>
     <textarea readonly rows="8" aria-label="Lines for the configuration" spellcheck="false"></textarea>
     <div class="row"><button>Close</button></div>
   </form>
 </dialog>
 <dialog id="credits">
   <form method="dialog">
-    <h2>Credits</h2>
+    <img src="logo.svg" alt="">
+    <h2>TALOS</h2>
+    <p>A tactical environment based on <a href="https://github.com/airbus/sen" target="_blank" rel="noopener">sen</a>.</p>
+    <p class="note">© 2026 Santiago Moliner. Open source, under the Apache License 2.0.</p>
     <div class="texts" tabindex="0">
-      <p>Globe: CesiumJS, Apache 2.0. Land and borders: Natural Earth. Airports, runways, frequencies and beacons: OurAirports, not for navigation. Symbols: milsymbol, MIT.
-      Aircraft: 3D models of Tacview by Frantz “Vyrtuoz” Raia and contributors, GPL 3.
-      Voice of Talos: Kokoro 82M by hexgrad, Apache 2.0. The rest, with all licenses:
-      <a href="https://github.com/Sanmopre/sen-jsbsim/blob/main/THIRD-PARTY.md" target="_blank" rel="noopener">what is by others</a>.</p>
+      <h3>By others, each under its own license</h3>
+      <dl>
+        <dt>sen</dt><dd>Apache 2.0</dd>
+        <dt>JSBSim, the flight model</dt><dd>LGPL 2.1, some aircraft GPL</dd>
+        <dt>3D models of Tacview, by Frantz “Vyrtuoz” Raia and contributors</dt><dd>GPL 3</dd>
+        <dt>RPR FOM 2.0</dt><dd>SISO, with permission</dd>
+        <dt>CesiumJS, the globe</dt><dd>Apache 2.0</dd>
+        <dt>three.js</dt><dd>MIT</dd>
+        <dt>milsymbol, the symbols</dt><dd>MIT</dd>
+        <dt>Manrope, the font</dt><dd>OFL 1.1</dd>
+        <dt>Electron, the window</dt><dd>MIT</dd>
+        <dt>sherpa-onnx, with ONNX Runtime</dt><dd>Apache 2.0, MIT</dd>
+        <dt>Canary 180M Flash by NVIDIA, which understands speech</dt><dd>CC BY 4.0</dd>
+        <dt>Kokoro 82M by hexgrad, the voice of Talos</dt><dd>Apache 2.0</dd>
+        <dt>Natural Earth, land and borders</dt><dd>Public domain</dd>
+        <dt>OurAirports, airports and beacons, not for navigation</dt><dd>Public domain</dd>
+      </dl>
+      <p><a href="https://github.com/Sanmopre/sen-jsbsim/blob/main/THIRD-PARTY.md" target="_blank" rel="noopener">The whole list</a> is also in THIRD-PARTY.md, next to the program.</p>
+      <h3>Heights</h3>
       <p id="credits_relief"></p>
       <div id="credits_files"></div>
     </div>
-    <div class="row"><button>Close</button></div>
+    <div class="row"><button autofocus>Close</button></div>
   </form>
 </dialog>
 <div id="reads" aria-label="Under the mouse"><span id="read_from"></span><span id="read_place"></span><span id="read_height"></span><span id="read_lines"></span><time id="read_clock"></time></div>

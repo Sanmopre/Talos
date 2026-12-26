@@ -1,0 +1,303 @@
+import "stl/talos/types.stl"
+
+package talos;
+
+// One aircraft with a pilot on board. Its rpr.Aircraft twin, with the same name, is on the entity bus.
+class SmartAircraft
+{
+  var model       : ModelInfo [static_no_config];
+  var team        : Team      [static_no_config];
+  var instruments : Instruments;
+  var mission     : Mission  [confirmed];
+  var parts       : PartList [confirmed];
+  // What is broken.
+  var troubles    : TroubleList [confirmed];
+
+  // Fly a heading. Also ends any other task, as do the commands below it.
+  // @param headingDeg true heading
+  // @param side which way round to turn
+  fn flyHeading(headingDeg : f64, side : Side) -> Reply;
+
+  // Change altitude, without ending the task.
+  fn setAltitude(altitudeFt : f64) -> Reply;
+
+  // Change speed, without ending the task.
+  fn setSpeed(speedKt : f64) -> Reply;
+
+  // Fly along waypoints. At the end the aircraft circles over the last one.
+  // @param repeat start again after the last one instead
+  fn flyRoute(route : Route, repeat : bool) -> Reply;
+
+  // Circle over a point.
+  fn orbit(latitudeDeg : f64, longitudeDeg : f64, radiusKm : f64, clockwise : bool) -> Reply;
+
+  // Join another aircraft and keep a place next to it. Circles over it instead if it is too slow, such as a ship.
+  // @param leader name of the other aircraft, or of a contact
+  // @param rightM metres to its right; negative is to its left
+  // @param behindM metres behind it
+  // @param aboveM metres above it; negative is below
+  fn joinFormation(leader : string, rightM : f64, behindM : f64, aboveM : f64) -> Reply;
+
+  // Turn tightly to a heading.
+  fn hardTurn(headingDeg : f64, side : Side, loadG : f64) -> Reply;
+
+  // Fly an aerobatic figure, then go on straight and level.
+  // @param side the side to roll to, where the figure has one
+  fn flyFigure(figure : Figure, side : Side) -> Reply;
+
+  // Fly up to twelve figures without a break. Refused if the height does not last for all of them.
+  fn flyFigures(figures : FigureList, side : Side) -> Reply;
+
+  // Fly something that test pilots do, then go on straight and level.
+  fn flyExercise(exercise : Exercise) -> Reply;
+
+  // Wait on a racetrack over a point, entering it the way that the rules say.
+  // @param inboundDeg true course of the leg towards the point
+  // @param side which way to turn
+  fn holdOver(latitudeDeg : f64, longitudeDeg : f64, inboundDeg : f64, legKm : f64, side : Side) -> Reply;
+
+  // Climb as fast as this model can: at full power and at its best speed for it.
+  fn climbBest(altitudeFt : f64) -> Reply;
+
+  // Be over a point at a given moment.
+  // @param seconds from now
+  fn arriveAt(latitudeDeg : f64, longitudeDeg : f64, seconds : f64) -> Reply;
+
+  // Look over an area, line by line.
+  // @param headingDeg of the first line
+  // @param sizeKm how wide the area is
+  // @param spacingKm from one line to the next
+  fn searchArea(pattern : SearchPattern, latitudeDeg : f64, longitudeDeg : f64, headingDeg : f64, sizeKm : f64, spacingKm : f64) -> Reply;
+
+  // Follow a smooth line through these points in space, each with its altitude, as well as the model can. The speeds do not count.
+  fn flyLine(points : Route) -> Reply;
+
+  // Move the stick yourself. Has to come at least once a second; otherwise, or when it gets too low, the pilot takes over.
+  // @param roll -1 left .. 1 right
+  // @param pull -1 push .. 1 pull
+  // @param rudder -1 left .. 1 right
+  // @param throttle 0 .. 1
+  // @param brakes speed brakes out, if the model has them
+  fn takeStick(roll : f64, pull : f64, rudder : f64, throttle : f64, brakes : bool) -> Reply;
+
+  // Fly one particular way against a rival, or meet it.
+  // @param rival name of the other aircraft, or of a contact
+  fn useTactic(tactic : Tactic, rival : string) -> Reply;
+
+  // Do something together with others. Give the same order to every member.
+  fn flyTogether(order : TeamOrder) -> Reply;
+
+  // Make smoke, or stop it.
+  fn setSmoke(smoke : Smoke) -> Reply;
+
+  // Tow a glider. It appears behind this aircraft, with the rope on, as soon as that flies straight and slowly enough.
+  // Only light aircraft can.
+  fn towGlider() -> Reply;
+
+  // Let go of the rope, from either end.
+  fn releaseRope() -> Reply;
+
+  // Get behind another aircraft and stay there, whatever it does. Circles over it instead if it is too slow.
+  // @param target name of the other aircraft, or of a contact
+  // @param distanceM how far behind it
+  fn chase(target : string, distanceM : f64) -> Reply;
+
+  // Shake off these aircraft when they come up from behind.
+  fn evade(rivals : NameList) -> Reply;
+
+  // Chase one of the rivals, and shake off the ones that get behind. A contest of flying: nobody fires.
+  // Rivals that are too slow to stay behind, such as vehicles and ships, get low passes.
+  fn mockFight(rivals : NameList) -> Reply;
+
+  // Let go of burning flares, four a second. They only look good: nothing is fooled by them.
+  // @param count 1 to 20
+  fn dropFlares(count : u32) -> Reply;
+
+  // Fire a missile as in a video game: it goes straight at the target, at one speed, and explodes there. It is only there to
+  // be seen: the target flies on.
+  // @param target name of another aircraft, or of a contact
+  fn fireMissile(target : string) -> Reply;
+
+  // Fire bullets straight ahead, ten a second. They are only there to be seen too.
+  // @param count 1 to 50
+  fn fireBullets(count : u32) -> Reply;
+
+  // Let something break. The pilot notices it, says so and copes with it as well as the aircraft can. Its flight model feels it, and
+  // the rpr.Aircraft shows fire, smoke and damage.
+  // @param failure one of the failures of its model
+  // @param engine which one, from 1; 0 for the first one that runs. Only counts for failures of engines
+  fn fail(failure : Failure, engine : u32) -> Reply;
+
+  // Make everything work again, with the fuel that leaked out.
+  fn repair() -> Reply;
+
+  // Drop the task and fly straight and level.
+  fn levelOff() -> Reply;
+
+  // Something worth telling: a waypoint passed, a figure finished, an aircraft avoided.
+  event news(text : string) [confirmed];
+}
+
+// A platform that another program simulates and publishes on the platform bus. Our aircraft can follow it, chase it and fly with
+// it like with each other. It has the same name here as on that bus, and that name goes wherever a command takes the name of another aircraft.
+class Contact
+{
+  var kind       : ContactKind [static_no_config];
+  // The program that publishes it.
+  var source     : string      [static_no_config];
+  var team       : Team   [confirmed];
+  // The DIS type, such as "1.1.225.1.1.3.0".
+  var entityType : string [confirmed];
+  var marking    : string [confirmed];
+  var track      : ContactTrack;
+}
+
+// Runs the simulation: makes and removes aircraft and sets the weather.
+class FleetManager
+{
+  // Folder with the aircraft models of this repository.
+  var modelFolder   : string [static];
+  // Folder of JSBSim, the one with aircraft/ and engine/ in it.
+  var jsbsimFolder  : string [static];
+  // Publishes the aircraft here as talos.SmartAircraft.
+  var aircraftBus   : string [static];
+  // Publishes the platforms of other programs here as talos.Contact.
+  var contactBus    : string [static];
+  // Publishes the aircraft here as rpr.Aircraft.
+  var entityBus     : string [static];
+  // Publishes flares here as rpr.Expendables, and missiles and bullets as rpr.Munition.
+  var effectBus     : string [static];
+  // Publishes detonationManager here, whose events are the explosions.
+  var detonationBus : string [static];
+  // Receives the platforms of other programs from here.
+  var platformBus   : string [static];
+  // Finds the RequestManager of Iris here, which knows the height of the ground.
+  var terrainBus    : string [static];
+  // The most questions about the ground that Iris gets in a second, from all aircraft together. 0 for none: the ground is the sea level.
+  var terrainQuestionsPerSecond : f64 [static];
+  // Publishes recordingManager here.
+  var recordingBus  : string [static];
+  // What a recording holds: everything on these buses.
+  var recordedBuses : NameList [static];
+  // Where recordings go.
+  var recordingFolder : string [static];
+  // Where sen's web server listens. It has to see the fleet leave before a recording plays.
+  var controlBus    : string [static];
+  // The aircraft to begin with.
+  var scenario      : StartList [static];
+
+  var models  : ModelList [static_no_config];
+  var weather : Weather [confirmed];
+  var terrain : TerrainStatus [confirmed];
+
+  fn spawn(start : Start) -> Reply;
+  fn remove(name : string) -> Reply;
+  fn setWeather(weather : Weather) -> Reply;
+
+  // Show an explosion somewhere. It is only there to be seen: no aircraft is harmed.
+  fn detonate(latitudeDeg : f64, longitudeDeg : f64, altitudeFt : f64, size : BlastSize) -> Reply;
+
+  // Something exploded: aircraft that hit each other or the ground, a missile or a bullet, or a call of detonate. The
+  // detonation bus has the same as a munitionDetonation of detonationManager. The text is empty for bullets, since
+  // there can be many.
+  event detonated(latitudeDeg : f64, longitudeDeg : f64, altitudeFt : f64, size : BlastSize, text : string) [confirmed];
+}
+
+// Records what happens, and plays recordings of sen, also those of other programs. While one plays, the fleet is off its buses and
+// waits; afterwards it goes on from where it was.
+class RecordingManager
+{
+  var state      : RecordingState [confirmed];
+  // The recording that is being made or played, or else the last one. A folder, as with every recording of sen.
+  var path       : string [confirmed];
+  // How far it is.
+  var seconds    : f64;
+  // How long the one that plays is.
+  var length     : f64 [confirmed];
+  // The ones in the folder for recordings, the newest first.
+  var recordings : NameList [confirmed];
+
+  // Start a recording. It gets the date and time as its name.
+  fn record() -> Reply;
+
+  // Play a recording.
+  // @param path its folder, on the computer where this program runs
+  fn play(path : string) -> Reply;
+
+  // Stop recording or playing.
+  fn stop() -> Reply;
+
+  // A recording was made, or one came to its end.
+  event news(text : string) [confirmed];
+}
+
+// Where orders in plain language go in and answers come out. The program that understands them, the commander, connects
+// from outside; see commander/.
+class CommandPost
+{
+  // Whether a commander is listening, and which model it uses.
+  var online       : bool [confirmed];
+  var commander    : string [confirmed];
+  var conversation : Conversation [confirmed];
+
+  // Give an order. The answer arrives in the conversation.
+  // @return the number of the order
+  fn giveOrder(text : string) -> u32;
+
+  // Put an order in the conversation that somebody carries out without the commander, such as the web page.
+  // @return the number of the order
+  fn noteOrder(text : string) -> u32;
+  // Say what a pilot answers by radio.
+  // @param from name of the aircraft
+  fn radio(order : u32, from : string, text : string, finished : bool);
+
+  // For the commander: an order has come in.
+  event ordered(order : u32, text : string) [confirmed];
+  // For the commander: say something about an order.
+  fn answer(order : u32, text : string, finished : bool);
+  // For the commander: tell that it is there. To be repeated every few seconds.
+  fn report(commander : string);
+
+  // For the commander: ask the page that an order came from to do something, such as: show viper1. The page answers with pageAnswered.
+  fn askPage(order : u32, request : string);
+  event pageAsked(order : u32, request : string) [confirmed];
+  // For the page: tell what came of it.
+  fn answerPage(order : u32, text : string);
+  event pageAnswered(order : u32, text : string) [confirmed];
+}
+
+// Gives the page the heights of the ground from files on this computer, so that it does not need the internet for them. The pilots do
+// not use them: they ask Iris.
+class HeightManager
+{
+  // Every .pmtiles file in this folder is used, also one that comes later. It need not exist.
+  var folder : string   [static];
+  // The files that are used now.
+  var files  : NameList [confirmed];
+
+  // One square of the map, in the numbering of web maps.
+  // @return the picture with the heights (terrarium), as base64. Empty if it is in none of the files.
+  fn square(level : u32, x : u32, y : u32) -> string;
+
+  // What a file says of itself, such as who has to be credited for it.
+  // @return JSON, or nothing if there is no such file
+  fn about(file : string) -> string;
+}
+
+// Puts the files of a folder on the web server of sen's jsonrpc component.
+class WebFolder
+{
+  var folder     : string [static];
+  // Where the page appears, such as "/talos".
+  var path       : string [static];
+  // Bus of the web server. Must be the controlBusName of the jsonrpc component.
+  var controlBus : string [static];
+  // Where the page finds the talos.FleetManager, which knows the other buses.
+  var fleetBus   : string [static];
+  // Where the page finds the talos.CommandPost.
+  var commandBus : string [static];
+  // Where the page finds the talos.CameraManager.
+  var cameraBus  : string [static];
+  // Where the page finds the talos.HeightManager.
+  var heightBus  : string [static];
+}

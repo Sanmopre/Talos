@@ -2,13 +2,13 @@
 // The program with its own window has no speech recognition in its browser engine, and brings its own.
 import { Hearing } from './hearing.js';
 
-const inProgram = Boolean(globalThis.fleetApp);
+const inProgram = Boolean(globalThis.talosApp);
 import { inWords } from './saying.js';
 
 const Recognition = inProgram ? Hearing : globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
 
 const WHY = {
-    'not-allowed': inProgram ? 'Fleet may not use the microphone. Allow it in the settings of your computer.' : 'The browser may not use the microphone. Allow it next to the address of the page.',
+    'not-allowed': inProgram ? 'TALOS may not use the microphone. Allow it in the settings of your computer.' : 'The browser may not use the microphone. Allow it next to the address of the page.',
     'service-not-allowed': 'The browser does not allow speech recognition here.',
     'audio-capture': 'There is no microphone.',
     network: 'The browser does not reach its service for speech. Try "Understand speech on this computer" in the settings of the radio.',
@@ -129,10 +129,10 @@ export class Mouth {
     static get voices() { return globalThis.speechSynthesis?.getVoices() ?? []; }
 
     // Whether the program around the page has voices.
-    static get own() { return Boolean(globalThis.fleetApp?.speak); }
+    static get own() { return Boolean(globalThis.talosApp?.speak); }
 
     // Gets the voices of the program ready, before there is something to say.
-    wake() { globalThis.fleetApp?.wakeMouth?.(); }
+    wake() { globalThis.talosApp?.wakeMouth?.(); }
 
     // from: who speaks. Each has always the same voice. important: goes before the others and may push them out of the queue, but is never pushed out itself.
     // alarm: is said even if the person talks in between.
@@ -210,7 +210,7 @@ export class Mouth {
 
     // The sound of a text, from the program around the page: { samples, rate }, or nothing if that does not work.
     #make(it, own) {
-        if (this.#ahead?.it !== it) this.#ahead = { it, sound: fleetApp.speak(inWords(it.text), own, it.assistant ? 1.05 : 1.2).then(made => (made.error ? null : made), () => null) };
+        if (this.#ahead?.it !== it) this.#ahead = { it, sound: talosApp.speak(inWords(it.text), own, it.assistant ? 1.05 : 1.2).then(made => (made.error ? null : made), () => null) };
         return this.#ahead.sound;
     }
 

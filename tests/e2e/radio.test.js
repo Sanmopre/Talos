@@ -58,7 +58,7 @@ before(async () => {
     await page.addInitScript(standIns);
     await page.route(/amazonaws/, route => route.abort());
     await page.goto(sen.page);
-    await page.waitForFunction(() => globalThis.fleetPage?.fleet.connected && document.querySelectorAll('#list button').length === 5);
+    await page.waitForFunction(() => globalThis.talosPage?.fleet.connected && document.querySelectorAll('#list button').length === 5);
     page.setDefaultTimeout(10000);
 });
 after(async () => {
@@ -124,8 +124,8 @@ test('the settings: language, on this computer, and silence', async () => {
     await page.getByLabel('You speak').selectOption('es-ES');
     await page.getByRole('button', { name: 'Close' }).last().click();
     await page.reload();
-    await page.waitForFunction(() => globalThis.fleetPage?.fleet.connected);
-    assert.equal(await page.evaluate(() => fleetPage.radio.settings.language), 'es-ES');
+    await page.waitForFunction(() => globalThis.talosPage?.fleet.connected);
+    assert.equal(await page.evaluate(() => talosPage.radio.settings.language), 'es-ES');
     await hears(['viper1 radio check']);
     await holdKey();
     await isSaid('viper one, loud and clear');

@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { startSen } from './harness.js';
 import { dice, readStl, valueOf } from './stl.js';
 
-const { types, classes } = readStl('fleet/stl/fleet/types.stl', 'fleet/stl/fleet/cameras.stl',
+const { types, classes } = readStl('talos/stl/talos/types.stl', 'talos/stl/talos/cameras.stl',
     ...['common', 'view', 'gimbal', 'sensors/sensor', 'sensors/eo', 'sensors/ir'].map(name => `iris/stl/iris/${name}.stl`));
 const PUBLISHED = {
-    'fleet.FreeCamera': 'iris.FreeView', 'fleet.AttachedCamera': 'iris.AttachView', 'fleet.GimbalCamera': 'iris.GimbalView',
-    'fleet.ElectroOptic': 'iris.ElectroOpticSensor', 'fleet.Infrared': 'iris.InfraredSensor',
+    'talos.FreeCamera': 'iris.FreeView', 'talos.AttachedCamera': 'iris.AttachView', 'talos.GimbalCamera': 'iris.GimbalView',
+    'talos.ElectroOptic': 'iris.ElectroOpticSensor', 'talos.Infrared': 'iris.InfraredSensor',
 };
 let sen, fleet;
 const views = new Map(); // on ig.env, by name: { type, ...settings }
@@ -75,7 +75,7 @@ async function check(kind, item) {
     await fleet.until(there, 5).catch(() => assert.deepEqual({ shown: shown(), known: known() }, { shown: { type: PUBLISHED[type], ...wanted }, known: item }, 'is not what was asked for'));
 }
 
-for (const [kind, union, names, count] of [['camera', 'fleet.CameraKind', ['one', 'two', 'three'], 150], ['sensor', 'fleet.SensorKind', ['eye', 'heat'], 60]]) {
+for (const [kind, union, names, count] of [['camera', 'talos.CameraKind', ['one', 'two', 'three'], 150], ['sensor', 'talos.SensorKind', ['eye', 'heat'], 60]]) {
     test(`${count} ${kind}s with settings of all sorts reach the bus as they are`, { timeout: 200000 }, async () => {
         const seen = new Set();
         const note = ({ type, value }) => {
@@ -85,7 +85,7 @@ for (const [kind, union, names, count] of [['camera', 'fleet.CameraKind', ['one'
         for (let seed = 1; seed <= count; ++seed) {
             const { random, make } = settings(seed);
             // One after the other on a few names, so that kinds take each other's place as well.
-            const item = mend({ ...make(kind === 'camera' ? 'fleet.Camera' : 'fleet.Sensor', { entity: 'viper1', profile: 'Any "profile" of señor Iris' }), name: random.pick(names) });
+            const item = mend({ ...make(kind === 'camera' ? 'talos.Camera' : 'talos.Sensor', { entity: 'viper1', profile: 'Any "profile" of señor Iris' }), name: random.pick(names) });
             await check(kind, item);
             note(item.kind);
         }
@@ -99,14 +99,14 @@ test('nothing that Iris can be told is left out', () => {
     // The joystick is not a setting: steer() moves it.
     for (const [ours, theirs] of Object.entries(PUBLISHED)) {
         const mine = new Set(types.get(ours).fields.map(f => f.name));
-        if (!/Sensor$/.test(theirs)) for (const { name } of types.get('fleet.Camera').fields) mine.add(name);
+        if (!/Sensor$/.test(theirs)) for (const { name } of types.get('talos.Camera').fields) mine.add(name);
         for (const { name } of classes.get(theirs).properties) if (name !== 'joystick') assert.ok(mine.has(name), `${ours} lacks ${name}`);
     }
 });
 
 test('settings beyond their limits are refused and change nothing', async () => {
     const { make } = settings(1);
-    const free = { name: 'one', fov: null, clip: null, mirror: 'none', sensorObject: '', kind: { type: 'fleet.FreeCamera', value: { position: { lat: 47, lon: 11, alt: 3000 }, orientation: { yaw: 0, pitch: 0, roll: 0 } } } };
+    const free = { name: 'one', fov: null, clip: null, mirror: 'none', sensorObject: '', kind: { type: 'talos.FreeCamera', value: { position: { lat: 47, lon: 11, alt: 3000 }, orientation: { yaw: 0, pitch: 0, roll: 0 } } } };
     await check('camera', free);
     const wrong = [];
     // Every number that has limits, just outside of them, wherever it is in a camera or sensor.
@@ -121,8 +121,8 @@ test('settings beyond their limits are refused and change nothing', async () => 
             visit(known.element, inner, change);
         }
     };
-    for (const type of types.get('fleet.CameraKind').options) visit(type, make(type, { entity: 'viper1' }), value => ({ ...free, kind: { type, value } }));
-    visit('fleet.Camera', free, camera => camera);
+    for (const type of types.get('talos.CameraKind').options) visit(type, make(type, { entity: 'viper1' }), value => ({ ...free, kind: { type, value } }));
+    visit('talos.Camera', free, camera => camera);
     assert.ok(wrong.length > 30, `${wrong.length} cases`);
     const refused = async (what, promise) => {
         const reply = await promise.catch(error => ({ accepted: false, message: error.message }));
@@ -143,13 +143,13 @@ test('many cameras come and go', { timeout: 60000 }, async () => {
     for (const name of [...fleet.cameras.keys()]) assert.ok((await fleet.removeCamera(name)).accepted);
     for (const name of [...fleet.sensors.keys()]) assert.ok((await fleet.removeSensor(name)).accepted);
     await fleet.until(() => views.size === 0, 5);
-    const camera = name => ({ name, fov: null, clip: null, mirror: 'none', sensorObject: '', kind: { type: 'fleet.AttachedCamera', value: { entity: 'viper1', situation: { position: { x: 0, y: 0, z: 0 }, orientation: { yaw: 0, pitch: 0, roll: 0 } } } } });
+    const camera = name => ({ name, fov: null, clip: null, mirror: 'none', sensorObject: '', kind: { type: 'talos.AttachedCamera', value: { entity: 'viper1', situation: { position: { x: 0, y: 0, z: 0 }, orientation: { yaw: 0, pitch: 0, roll: 0 } } } } });
     const names = Array.from({ length: 50 }, (_, i) => `camera_${i}`);
     for (const reply of await Promise.all(names.map(name => fleet.setCamera(camera(name))))) assert.ok(reply.accepted, reply.message);
     await fleet.until(() => views.size === 50 && fleet.cameras.size === 50, 5);
     // Made, changed to another kind and removed without waiting in between.
     await Promise.all(names.flatMap(name => [
-        fleet.setCamera({ ...camera(name), kind: { type: 'fleet.FreeCamera', value: { position: { lat: 0, lon: 0, alt: 0 }, orientation: { yaw: 0, pitch: 0, roll: 0 } } } }),
+        fleet.setCamera({ ...camera(name), kind: { type: 'talos.FreeCamera', value: { position: { lat: 0, lon: 0, alt: 0 }, orientation: { yaw: 0, pitch: 0, roll: 0 } } } }),
         fleet.setCamera(camera(name)), fleet.removeCamera(name),
     ]));
     await fleet.until(() => views.size === 0 && fleet.cameras.size === 0, 5);

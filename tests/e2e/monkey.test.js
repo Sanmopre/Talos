@@ -14,8 +14,8 @@ const problems = [], done = [], used = new Set();
 let sen, fleet, browser, page;
 
 before(async () => {
-    const config = join(folder, 'fleet.yaml');
-    writeFileSync(config, readFileSync(join(root, 'config/fleet.yaml'), 'utf8').replace('recordingFolder: recordings', () => `recordingFolder: '${join(folder, 'recordings')}'`));
+    const config = join(folder, 'talos.yaml');
+    writeFileSync(config, readFileSync(join(root, 'config/talos.yaml'), 'utf8').replace('recordingFolder: recordings', () => `recordingFolder: '${join(folder, 'recordings')}'`));
     sen = await startSen(config);
     fleet = await sen.connect();
     browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

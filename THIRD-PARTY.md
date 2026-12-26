@@ -1,12 +1,12 @@
 # What is by others
 
-sen-jsbsim itself is under the [Apache License 2.0](LICENSE), the license of sen. These parts are by others and keep their own license.
+TALOS itself is under the [Apache License 2.0](LICENSE), the license of sen. These parts are by others and keep their own license.
 
 ## In this repository
 
 | Files | From | License |
 |---|---|---|
-| `fleet/sen_replayer/` | [sen](https://github.com/airbus/sen) 0.7.2, with one change, see its `source.txt` | Apache 2.0 |
+| `talos/sen_replayer/` | [sen](https://github.com/airbus/sen) 0.7.2, with one change, see its `source.txt` | Apache 2.0 |
 | `fom/rpr/` | RPR FOM 2.0 by [SISO](https://www.sisostandards.org/), unmodified | SISO's own, in each file. Reprinted with permission from SISO Inc. |
 | `models/jsbsim/f16/` | The F-16 of [JSBSim](https://github.com/JSBSim-Team/jsbsim) 1.3.1, with the change that `f16.xml` describes | GPL, as `f16.xml` says: [version 2](licenses/GPL-2.0.txt) or any other |
 | `models/jsbsim/C130/` | The C-130 of JSBSim 1.3.1, with the change that `C130.xml` describes | LGPL 2.1, the license of JSBSim: the file names none of its own |
@@ -36,7 +36,7 @@ The folder `licenses` of a release has the texts.
 | What | License |
 |---|---|
 | sen and the libraries inside it | Apache 2.0, and those in `licenses/sen` |
-| JSBSim, built into the `fleet` library, with its aircraft, engines and systems | As above |
+| JSBSim, built into the `talos` library, with its aircraft, engines and systems | As above |
 | [Electron](https://www.electronjs.org/) with Chromium, the window | MIT, and those in `app/LICENSES.chromium.html` |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with ONNX Runtime, which understand speech and speak | Apache 2.0, and MIT (`licenses/speech.txt`) |
 | `speech/`: the model [Canary 180M Flash](https://huggingface.co/nvidia/canary-180m-flash) by NVIDIA, converted to ONNX by the makers of sherpa-onnx | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

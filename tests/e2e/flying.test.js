@@ -34,7 +34,7 @@ after(async () => {
 const shot = async name => { if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) }); };
 const seen = name => fleet.aircraft.get(name).instruments;
 const task = name => fleet.aircraft.get(name)?.mission.task ?? '';
-const flown = () => page.evaluate(() => fleetPage.app.flying.name);
+const flown = () => page.evaluate(() => talosPage.app.flying.name);
 const pad = change => page.evaluate(({ axes, buttons = {}, ...rest }) => {
     Object.assign(globalThis.pad, rest);
     if (axes) globalThis.pad.axes = axes;
@@ -94,35 +94,35 @@ test('flares, bullets, a missile, and looking around', async () => {
     await fleet.until(() => [...fleet.shots.values()].some(s => !s.missile), 5);
     await pad({ buttons: { 0: 0 } });
     // A blue aircraft among neutral ones and friends has nobody to fire at, until the person picks somebody.
-    await page.evaluate(() => fleetPage.app.flying.aim('mustang'));
+    await page.evaluate(() => talosPage.app.flying.aim('mustang'));
     await press(2);
     await fleet.until(() => [...fleet.shots.values()].some(s => s.missile), 5);
-    const ahead = await page.evaluate(() => fleetPage.world.eye.yaw);
+    const ahead = await page.evaluate(() => talosPage.world.eye.yaw);
     await pad({ axes: [0, 0, 0.6, 0] });
     await sleep(2);
-    const aside = await page.evaluate(() => fleetPage.world.eye.yaw);
+    const aside = await page.evaluate(() => talosPage.world.eye.yaw);
     assert.ok(Math.abs(((aside - ahead + 540) % 360) - 180) > 30, `the head turned from ${ahead} to ${aside}`);
     await shot('aside');
     await pad({ axes: [0, 0, 0, 0] });
     await sleep(1.5);
     // The mouse turns the view, also with the right button, which otherwise takes it off the aircraft. The Back button puts it straight.
-    const middle = () => page.evaluate(() => { const { at } = fleetPage.world.where('viper1'), { x, y } = fleetPage.world.project(at); return [x / innerWidth, y / innerHeight]; });
+    const middle = () => page.evaluate(() => { const { at } = talosPage.world.where('viper1'), { x, y } = talosPage.world.project(at); return [x / innerWidth, y / innerHeight]; });
     await page.mouse.move(600, 500);
     await page.mouse.down({ button: 'right' });
     await page.mouse.move(900, 500, { steps: 5 });
     await page.mouse.up({ button: 'right' });
     await sleep(1);
-    const dragged = await page.evaluate(() => fleetPage.world.eye.yaw), [x, y] = await middle();
+    const dragged = await page.evaluate(() => talosPage.world.eye.yaw), [x, y] = await middle();
     assert.ok(Math.abs(((dragged - ahead + 540) % 360) - 180) > 60, `the mouse turned it from ${ahead} to ${dragged}`);
     assert.ok(Math.abs(x - 0.5) < 0.05 && y > 0.5 && y < 0.8, `it is still there, at ${x}, ${y}`);
     await press(8);
     await sleep(1.5);
-    const straight = await page.evaluate(() => fleetPage.world.eye.yaw);
+    const straight = await page.evaluate(() => talosPage.world.eye.yaw);
     assert.ok(Math.abs(((straight - ahead + 540) % 360) - 180) < 20, `it is behind again: ${straight}`);
     // Held down, the right stick keeps the rival in view.
     await pad({ buttons: { 11: 1 } });
     await sleep(2);
-    const rival = await page.evaluate(() => { const { at } = fleetPage.world.where('mustang'), p = fleetPage.world.project(at); return { ...p, w: innerWidth, h: innerHeight }; });
+    const rival = await page.evaluate(() => { const { at } = talosPage.world.where('mustang'), p = talosPage.world.project(at); return { ...p, w: innerWidth, h: innerHeight }; });
     assert.ok(rival.front && rival.x > 0 && rival.x < rival.w && rival.y > 0 && rival.y < rival.h, JSON.stringify(rival));
     await shot('watching');
     await pad({ buttons: { 11: 0 } });
@@ -157,8 +157,8 @@ test('near the ground the pilot takes the stick, and gives it back', async () =>
     const start = { name: 'low', model: 'f16', team: 'blue', latitudeDeg: 47.2, longitudeDeg: 11.3, altitudeFt: 5000, headingDeg: 90, speedKt: 350 };
     assert.ok((await fleet.spawn(start)).accepted);
     await fleet.until(() => fleet.aircraft.has('low'), 5);
-    await page.waitForFunction(() => fleetPage.fleet.aircraft.has('low'));
-    await page.evaluate(() => { fleetPage.app.fly('low'); });
+    await page.waitForFunction(() => talosPage.fleet.aircraft.has('low'));
+    await page.evaluate(() => { talosPage.app.fly('low'); });
     const news = [];
     fleet.addEventListener('news', ({ detail }) => { if (detail.name === 'low') news.push(detail.text); });
     await page.keyboard.down('ArrowUp');
@@ -175,7 +175,7 @@ test('near the ground the pilot takes the stick, and gives it back', async () =>
 
 test('an aircraft that goes away ends it, and nothing else begins', async () => {
     await fleet.remove('low');
-    await page.waitForFunction(() => !fleetPage.app.flying.name);
+    await page.waitForFunction(() => !talosPage.app.flying.name);
     await page.locator('#hint', { hasText: /low is gone/ }).waitFor({ timeout: 6000 });
     assert.equal(await page.locator('#fly').isVisible(), false);
     assert.ok(await page.locator('header').isVisible());
@@ -185,16 +185,16 @@ test('whoever stays behind the other wins the round', async () => {
     const at = { model: 'f16', latitudeDeg: 47.6, altitudeFt: 15000, headingDeg: 90, speedKt: 330 };
     assert.ok((await fleet.spawn({ ...at, name: 'ahead', team: 'red', longitudeDeg: 11 })).accepted);
     assert.ok((await fleet.spawn({ ...at, name: 'after', team: 'blue', longitudeDeg: 10.99 })).accepted); // 750 m behind
-    await page.waitForFunction(() => ['ahead', 'after'].every(n => fleetPage.fleet.aircraft.has(n)));
+    await page.waitForFunction(() => ['ahead', 'after'].every(n => talosPage.fleet.aircraft.has(n)));
     await page.evaluate(() => {
         globalThis.said = [];
-        const { flying } = fleetPage.app, say = flying.say.bind(flying);
+        const { flying } = talosPage.app, say = flying.say.bind(flying);
         flying.say = (text, ...rest) => { globalThis.said.push(text); say(text, ...rest); };
     });
     // Its pilot was in a mock fight, so whoever takes over is in it too.
     assert.ok((await fleet.order('after', 'mockFight', ['ahead'])).accepted);
-    await page.waitForFunction(() => fleetPage.fleet.aircraft.get('after').mission.task === 'mock fight');
-    await page.evaluate(() => fleetPage.app.fly('after'));
+    await page.waitForFunction(() => talosPage.fleet.aircraft.get('after').mission.task === 'mock fight');
+    await page.evaluate(() => talosPage.app.fly('after'));
     // Its pilot hurried after the other one. Without less throttle it would fly past.
     await page.keyboard.down('s');
     await fleet.until(() => seen('after').throttle < 0.45, 10);
@@ -206,7 +206,7 @@ test('whoever stays behind the other wins the round', async () => {
     await page.keyboard.press('Escape');
     await fleet.until(() => task('after') === 'mock fight', 5);
     assert.ok((await fleet.order('ahead', 'levelOff')).accepted);
-    await page.evaluate(() => fleetPage.app.fly('ahead'));
+    await page.evaluate(() => talosPage.app.fly('ahead'));
     await page.waitForFunction(() => globalThis.said.includes('This round is theirs'), null, { timeout: 60000 });
     await page.keyboard.press('Escape');
 });
@@ -217,11 +217,11 @@ test('every model can be taken over, also while flying another one', { timeout: 
         assert.ok(reply.accepted, reply.message);
     }
     const all = fleet.models.map(({ id }) => `one_${id}`);
-    await page.waitForFunction(all => all.every(n => fleetPage.fleet.aircraft.has(n)), all);
+    await page.waitForFunction(all => all.every(n => talosPage.fleet.aircraft.has(n)), all);
     for (const [i, name] of all.entries()) {
-        await page.evaluate(name => fleetPage.app.fly(name), name);
+        await page.evaluate(name => talosPage.app.fly(name), name);
         await fleet.until(() => task(name) === 'flown by hand', 5);
-        assert.equal(await page.evaluate(() => fleetPage.world.view), 'behind', name);
+        assert.equal(await page.evaluate(() => talosPage.world.view), 'behind', name);
         if (i) await fleet.until(() => task(all[i - 1]) !== 'flown by hand', 5);
     }
     await page.keyboard.press('Escape');
@@ -234,18 +234,18 @@ const during = (what, met, seconds) => fleet.until(met, seconds).catch(error => 
 });
 
 test('a seat in the mock fight over Huelva, while the scenario goes on', { timeout: 150000 }, async () => {
-    await page.evaluate(() => { fleetPage.playScenario({ fightSeconds: 60 }); });
+    await page.evaluate(() => { talosPage.playScenario({ fightSeconds: 60 }); });
     await during('everybody is there', () => fleet.aircraft.size === 23 && fleet.aircraft.has('lince4'), 60);
-    await page.waitForFunction(() => fleetPage.fleet.aircraft.size === 23);
+    await page.waitForFunction(() => talosPage.fleet.aircraft.size === 23);
     const before = names();
     // Well behind the diamond first: nobody holds the stick here, and the others are only 60 m away.
     assert.ok((await fleet.order('lince4', 'joinFormation', 'lince1', 0, 600, 100)).accepted);
     await sleep(8);
-    await page.evaluate(() => fleetPage.app.fly('lince4'));
+    await page.evaluate(() => talosPage.app.fly('lince4'));
     await during('taking lince4', () => task('lince4') === 'flown by hand', 5);
     // T still reaches the radio, so that one can talk while flying.
     assert.deepEqual(await page.evaluate(() => {
-        const { radio } = fleetPage, talk = radio.talk, heard = [];
+        const { radio } = talosPage, talk = radio.talk, heard = [];
         radio.talk = on => heard.push(on);
         for (const type of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(type, { code: 'KeyT', key: 't', bubbles: true, cancelable: true }));
         radio.talk = talk;
@@ -257,10 +257,10 @@ test('a seat in the mock fight over Huelva, while the scenario goes on', { timeo
     await shot('huelva');
     assert.equal(await flown(), 'lince4');
     assert.equal(task('lince4'), 'flown by hand');
-    assert.equal(await page.evaluate(() => fleetPage.world.view), 'behind');
+    assert.equal(await page.evaluate(() => talosPage.world.view), 'behind');
     assert.deepEqual(names(), before, 'nobody came or went');
     // Another one in the middle of it.
-    await page.evaluate(() => fleetPage.app.fly('zorro3'));
+    await page.evaluate(() => talosPage.app.fly('zorro3'));
     await during('taking zorro3', () => task('zorro3') === 'flown by hand' && task('lince4') === 'mock fight', 5);
     await page.keyboard.press('Escape');
     await during('giving zorro3 back', () => task('zorro3') === 'mock fight', 5);

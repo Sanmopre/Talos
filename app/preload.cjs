@@ -1,7 +1,7 @@
-// What the page gets from the program around it. In a browser there is no `fleetApp`.
+// What the page gets from the program around it. In a browser there is no `talosApp`.
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('fleetApp', {
+contextBridge.exposeInMainWorld('talosApp', {
     languages: ['en', 'es', 'de', 'fr'], // that ears.js understands
     // Load what they need, so that the first time does not take longer.
     wakeEars: () => ipcRenderer.invoke('wake', 'ears'),

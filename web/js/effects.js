@@ -11,7 +11,7 @@ export const EFFECTS = {
     dive: 'Flight down from space', lock: 'Target lock', windows: 'Live cameras', feed: 'Events on the map', sounds: 'Sounds',
     terrain: 'Hologram of the land', sweep: 'Radar sweep', paths: 'Predicted paths',
 };
-const KEPT = 'fleet.effects';
+const KEPT = 'talos.effects';
 
 const INKS = { alarm: '#ff6b5c', notice: '#ffc55c', info: '#7fe3f0' };
 const CYAN = '#7fe3f0', RED = '#ff6b5c', FONT = 'Manrope, system-ui, sans-serif', RAD = Math.PI / 180;

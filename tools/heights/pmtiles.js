@@ -1,5 +1,5 @@
 // Writes map squares into one file: PMTiles, version 3 (https://github.com/protomaps/PMTiles), with directories that are not compressed,
-// as the fleet reads them (fleet/src/height_file.cpp).
+// as TALOS reads them (talos/src/height_file.cpp).
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, openSync, closeSync, rmSync, writeSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';

@@ -2,7 +2,7 @@
     "name": "heights",
     "private": true,
     "type": "module",
-    "description": "Packs the heights of an area into one file for the fleet",
+    "description": "Packs the heights of an area into one file for TALOS",
     "scripts": {
         "pack": "node pack.js"
     },

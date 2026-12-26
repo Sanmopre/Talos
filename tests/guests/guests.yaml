@@ -1,4 +1,4 @@
-# Another program with platforms over the Alps, near the aircraft of config/fleet.yaml. It talks over the network, like any other.
+# Another program with platforms over the Alps, near the aircraft of config/talos.yaml. It talks over the network, like any other.
 load:
   - name: ether
     group: 2

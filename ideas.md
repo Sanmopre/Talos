@@ -1,3 +1,5 @@
+<a href="README.md"><img src="app/icon.svg" alt="TALOS" width="56" align="right"></a>
+
 # Ideas
 
 What could be added to the fleet. Nothing here is decided. Part of it has been built since, such as most manoeuvres and tactics, the
@@ -302,7 +304,7 @@ These have no picture in Iris. They make the fleet useful to other simulations, 
 | P31 | Weather | Iris does not read any yet, but NETN has classes for wind, clouds and precipitation. Their files would have to be added here | M |
 | P32 | Time of day | `ig_interface.CelestialSphere`, so that all programs share one sun. Iris has the class and does not read it yet | S |
 | P33 | Data link | Every aircraft of a team shares what it sees, as tracks. Shows the difference between what is true and what is known | L |
-| P34 | Flight plan and intent | A `fleet.` class with the path of the next minute, for the page and for avoiding each other | S |
+| P34 | Flight plan and intent | A `talos.` class with the path of the next minute, for the page and for avoiding each other | S |
 | P35 | More instruments | Engine temperatures, fuel in each tank, g history, what the autopilot wants. Useful for S1 to S9 | S |
 
 ## 11. Effects

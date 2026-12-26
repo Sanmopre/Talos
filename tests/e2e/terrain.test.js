@@ -16,7 +16,7 @@ const height = a => a.instruments.altitudeFt * 0.3048 - ground(a.instruments);
 
 before(async () => {
     if (options.skip) return;
-    sen = await startSen('config/fleet.yaml', { online: true });
+    sen = await startSen('config/talos.yaml', { online: true });
     fleet = await sen.connect();
 });
 after(async () => {

@@ -7,7 +7,7 @@ import { bearingTo, distanceBetween } from './fleet.js';
 const RAD = Math.PI / 180, FOOT = 0.3048, MILE = 1852;
 
 export const LAYERS = { grid: 'Grid', heights: 'Height lines', peaks: 'Highest points', airports: 'Airports', beacons: 'Radio beacons', towns: 'Towns', rings: 'Range rings' };
-const KEPT = 'fleet.layers';
+const KEPT = 'talos.layers';
 export const layers = Object.fromEntries(Object.keys(LAYERS).map(key => [key, true]));
 try { Object.assign(layers, JSON.parse(localStorage.getItem(KEPT))); } catch { /* nothing kept */ }
 export function setLayer(key, on) {

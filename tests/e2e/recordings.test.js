@@ -21,8 +21,8 @@ function configure(name, text) {
 }
 
 before(async () => {
-    const config = readFileSync(join(root, 'config/fleet.yaml'), 'utf8');
-    sen = await startSen(configure('fleet.yaml', config.replace('recordingFolder: recordings', () => `recordingFolder: '${join(folder, 'mine')}'`)));
+    const config = readFileSync(join(root, 'config/talos.yaml'), 'utf8');
+    sen = await startSen(configure('talos.yaml', config.replace('recordingFolder: recordings', () => `recordingFolder: '${join(folder, 'mine')}'`)));
     fleet = await sen.connect({ rateHz: 60 });
     fleet.addEventListener('news', ({ detail: { name, text } }) => heard.news.push(`${name}: ${text}`));
     fleet.addEventListener('detonated', ({ detail }) => heard.detonated.push(detail));

@@ -7,7 +7,7 @@ import { sleep, startSen } from './harness.js';
 import { dice, oddValuesOf, readStl, valueOf } from './stl.js';
 
 const IRIS = ['common', 'view', 'gimbal', 'sensors/sensor', 'sensors/eo', 'sensors/ir'].map(name => `iris/stl/iris/${name}.stl`);
-const { types, classes } = readStl(...['types', 'fleet', 'cameras'].map(name => `fleet/stl/fleet/${name}.stl`), ...IRIS);
+const { types, classes } = readStl(...['types', 'talos', 'cameras'].map(name => `talos/stl/talos/${name}.stl`), ...IRIS);
 let sen, fleet;
 const news = [];
 
@@ -40,7 +40,7 @@ function checkReply(reply, call) {
     assert.ok(reply.message.length > 1, `${call} says nothing`);
 }
 
-const isReply = method => method.result === 'fleet.Reply';
+const isReply = method => method.result === 'talos.Reply';
 // Sensible values, for the arguments that are not being tried.
 const random = dice(1);
 const sensible = type => valueOf(types, type, random, { string: () => 'viper2', number: (least = 0, most = least + 100) => Math.min(most, Math.max(least, 10)) });
@@ -69,15 +69,15 @@ async function tryAll(interest, object, name, { skip = [], afterwards = async ()
 }
 
 test('the interface files are read as they should be', () => {
-    assert.ok(classes.get('fleet.SmartAircraft').methods.length >= 15);
-    assert.deepEqual(classes.get('fleet.FleetManager').methods.find(m => m.name === 'detonate').parameters.map(p => p.type), ['f64', 'f64', 'f64', 'fleet.BlastSize']);
-    assert.ok(types.get('fleet.CameraKind').options.length === 3 && types.get('iris.LatitudeDeg').max === 90);
+    assert.ok(classes.get('talos.SmartAircraft').methods.length >= 15);
+    assert.deepEqual(classes.get('talos.FleetManager').methods.find(m => m.name === 'detonate').parameters.map(p => p.type), ['f64', 'f64', 'f64', 'talos.BlastSize']);
+    assert.ok(types.get('talos.CameraKind').options.length === 3 && types.get('iris.LatitudeDeg').max === 90);
 });
 
 test('an aircraft stays itself whatever it is told', { timeout: 300000 }, async t => {
     const task = () => fleet.aircraft.get('viper1').mission.task;
     let refused = 0;
-    const tried = await tryAll('aircraft', 'viper1', 'fleet.SmartAircraft', {
+    const tried = await tryAll('aircraft', 'viper1', 'talos.SmartAircraft', {
         afterwards: async (reply, text) => {
             const { instruments } = fleet.aircraft.get('viper1') ?? assert.fail(`${text}: it is gone`);
             for (const [key, value] of Object.entries(instruments)) assert.notEqual(value, null, `${text}: ${key} is no number`);
@@ -122,9 +122,9 @@ test('the fleet manager keeps its fleet', { timeout: 120000 }, async () => {
         await sleep(0.05);
         for (const name of fleet.aircraft.keys()) if (!known.has(name)) await fleet.remove(name);
     };
-    await tryAll('fleet', 'fleetManager', 'fleet.FleetManager', { afterwards: tidy });
+    await tryAll('fleet', 'fleetManager', 'talos.FleetManager', { afterwards: tidy });
     const start = { name: 'extra', model: 'f16', latitudeDeg: 47, longitudeDeg: 12, altitudeFt: 15000, headingDeg: 0, speedKt: 0, team: 'red' };
-    for (const { name: field, type } of types.get('fleet.Start').fields) {
+    for (const { name: field, type } of types.get('talos.Start').fields) {
         for (const [what, json] of oddValuesOf(types, type)) {
             const text = JSON.stringify([{ ...start, [field]: '?' }]).replace('"?"', json);
             checkReply(await call('fleet', 'fleetManager', 'spawn', text), `spawn with ${what} as ${field}`);
@@ -137,15 +137,15 @@ test('the fleet manager keeps its fleet', { timeout: 120000 }, async () => {
 });
 
 test('the other managers survive too', { timeout: 120000 }, async () => {
-    await tryAll('cameras', 'cameraManager', 'fleet.CameraManager');
+    await tryAll('cameras', 'cameraManager', 'talos.CameraManager');
     for (const name of [...fleet.cameras.keys()]) await fleet.removeCamera(name);
     for (const name of [...fleet.sensors.keys()]) await fleet.removeSensor(name);
     // A recording in between would only be in the way of the others.
-    await tryAll('recordings', 'recordingManager', 'fleet.RecordingManager', { afterwards: () => fleet.stopRecorder() });
-    await tryAll('command', 'commandManager', 'fleet.CommandPost');
+    await tryAll('recordings', 'recordingManager', 'talos.RecordingManager', { afterwards: () => fleet.stopRecorder() });
+    await tryAll('command', 'commandManager', 'talos.CommandPost');
     assert.equal(fleet.recorder.state, 'idle');
-    await fleet.sen.watch('heights', 'SELECT fleet.HeightManager FROM fleet.control', {});
-    await tryAll('heights', 'heightManager', 'fleet.HeightManager');
+    await fleet.sen.watch('heights', 'SELECT talos.HeightManager FROM talos.control', {});
+    await tryAll('heights', 'heightManager', 'talos.HeightManager');
 });
 
 test('objects and methods that are not there', async () => {

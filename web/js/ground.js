@@ -12,7 +12,7 @@ const AROUND = 2 * Math.PI * 6378137;
 const mercator = lat => 0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI);
 
 // Where the ground comes from: source is relief, tiles or online; tiles the address of a tileset.json; token one of Cesium ion. Kept by the browser.
-const KEPT = 'fleet.map';
+const KEPT = 'talos.map';
 export const choice = { source: 'relief', tiles: '', token: '' };
 try { Object.assign(choice, JSON.parse(localStorage.getItem(KEPT))); } catch { /* nothing kept */ }
 export function setChoice(values) {

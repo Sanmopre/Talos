@@ -1,6 +1,6 @@
 // Connects the commander to a running fleet. The language model behind it is the one that config/commander.json says:
 //   node main.js [--use service] [--model id] [--url address] [--effort low|medium|high] [--context tokens]
-//                [--sen ws://127.0.0.1:8080] [--page http://127.0.0.1:8080/fleet/] [--config file]
+//                [--sen ws://127.0.0.1:8080] [--page http://127.0.0.1:8080/talos/] [--config file]
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { Fleet } from '../web/js/fleet.js';
@@ -11,7 +11,7 @@ const text = { type: 'string' };
 const { values: { sen, page, config, context, ...given } } = parseArgs({
     options: {
         sen: { ...text, default: 'ws://127.0.0.1:8080' },
-        page: text, // only needed if the page is not at /fleet/
+        page: text, // only needed if the page is not at /talos/
         config: { ...text, default: fileURLToPath(new URL('../config/commander.json', import.meta.url)) },
         use: text, api: text, url: text, model: text, effort: text, context: text,
     },

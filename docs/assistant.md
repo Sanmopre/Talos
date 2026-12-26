@@ -1,3 +1,5 @@
+<a href="../README.md"><img src="../app/icon.svg" alt="TALOS" width="56" align="right"></a>
+
 # Talos, the voice of the room
 
 Talos watches the aircraft, answers your questions, does what you ask on the page, passes your orders on to the pilots, and tells you when

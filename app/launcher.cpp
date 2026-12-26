@@ -58,10 +58,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR options, int)
   std::wstring folder(32768, L'\0');
   folder.resize(GetModuleFileNameW(nullptr, folder.data(), static_cast<DWORD>(folder.size())));
   folder.resize(folder.find_last_of(L'\\') + 1);
-  const std::wstring program = folder + L"app\\Fleet.exe";
+  const std::wstring program = folder + L"app\\TALOS.exe";
   if (GetFileAttributesW(program.c_str()) == INVALID_FILE_ATTRIBUTES)
   {
-    MessageBoxW(nullptr, L"Please extract the whole zip first, then start Fleet from the extracted folder.", L"Fleet", MB_ICONINFORMATION);
+    MessageBoxW(nullptr, L"Please extract the whole zip first, then start TALOS from the extracted folder.", L"TALOS", MB_ICONINFORMATION);
     return 1;
   }
   std::wstring line = L"\"" + program + L"\" " + options;
@@ -71,7 +71,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR options, int)
   PROCESS_INFORMATION process {};
   if (!CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, folder.c_str(), &start, &process))
   {
-    MessageBoxW(nullptr, L"Fleet could not be started. A virus scanner may have removed a part of it: extract the zip again.", L"Fleet", MB_ICONERROR);
+    MessageBoxW(nullptr, L"TALOS could not be started. A virus scanner may have removed a part of it: extract the zip again.", L"TALOS", MB_ICONERROR);
     return 1;
   }
   CloseHandle(process.hThread);
@@ -133,12 +133,12 @@ int main(int count, char** given)
   const ssize_t length = readlink("/proc/self/exe", self, sizeof(self));
   if (length <= 0 || length == static_cast<ssize_t>(sizeof(self)))
   {
-    std::perror("fleet");
+    std::perror("talos");
     return 1;
   }
   std::string folder(self, static_cast<size_t>(length));
   folder.resize(folder.rfind('/') + 1);
-  const std::string program = folder + "app/fleet";
+  const std::string program = folder + "app/talos";
 
   std::vector<const char*> options {program.c_str()};
   if (!canSandbox())
