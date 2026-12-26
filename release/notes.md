@@ -23,6 +23,7 @@ their own fly them. Everything is inside: sen 0.7.2, JSBSim, the window and all 
   still works. Put either into the folder `heights`.
 - **Explosions** are fire and smoke instead of a flat ball.
 - **Better understood:** spoken headings such as "two seven zero" are heard more reliably, and speech answers faster on slow computers.
+- **Fixed:** a language model now also knows what broke in the last half second before an order.
 - **Licenses:** **More > About and licenses** shows everything by others and its license. The texts are in the folder `licenses`.
 
 ## Coming from an earlier version
