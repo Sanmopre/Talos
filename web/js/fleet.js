@@ -117,6 +117,15 @@ export class Fleet extends EventTarget {
                 this.#tell('detonated', [lat, lon, alt / 0.3048, size, '']);
             },
         });
+        // The first shot of a burst, and each missile, of whoever is on the bus.
+        await this.sen.watch('fire', `SELECT rpr.Aircraft FROM ${this.buses.entityBus}`, {
+            properties: false,
+            event: (name, event, args) => {
+                if (event !== 'weaponFire') return;
+                const [, , , location, from, , , missile, , , , target] = args;
+                this.#tell('fired', { from: from || name, target, missile, at: placeOf(location) });
+            },
+        });
         this.connected = true;
         this.#tell('connected');
         return this;
@@ -244,6 +253,21 @@ export class Fleet extends EventTarget {
         return this.sen.invoke('command', 'commandManager', 'answer', order, text, finished);
     }
 
+    // Asks the page where an order was given to do something, such as "show viper1". Resolves to what it says about it.
+    askPage(order, request, seconds = 8) {
+        return new Promise((resolve, reject) => {
+            const end = (act, value) => { clearTimeout(timer); this.removeEventListener('pageAnswered', heard); act(value); };
+            const heard = ({ detail: [number, text] }) => { if (number === order) end(resolve, text); };
+            const timer = setTimeout(() => end(reject, new Error('no page answers')), seconds * 1000);
+            this.addEventListener('pageAnswered', heard);
+            this.sen.invoke('command', 'commandManager', 'askPage', order, request).catch(error => end(reject, error));
+        });
+    }
+
+    answerPage(order, text) {
+        return this.sen.invoke('command', 'commandManager', 'answerPage', order, text);
+    }
+
     report(commander) {
         return this.sen.invoke('command', 'commandManager', 'report', commander);
     }
@@ -299,6 +323,7 @@ export class Fleet extends EventTarget {
         if (!a) return;
         Object.assign(a, values);
         if (values.mission) this.#tell('mission', name);
+        if (values.troubles) this.#tell('troubles', name);
         if (values.instruments) this.#sample(a, values.instruments, time);
     }
 

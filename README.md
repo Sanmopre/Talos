@@ -25,12 +25,18 @@ published on [sen](https://github.com/airbus/sen) as an `rpr.Aircraft` with all 
 - **Mountains:** with Iris running, the pilots know its terrain and [stay above it](docs/web-page.md#mountains).
 - **Web page:** the whole fleet in 3D on a Cesium globe, or on a [2D map with NATO symbols](docs/web-page.md#the-2d-map), with instruments, trails and orders
   for one or many. It is a dark [chart](docs/web-page.md#the-chart) with height lines, airports, runways and radio beacons. The [ground](docs/web-page.md#the-ground) is open relief, your own 3D Tiles, or the maps of Cesium ion.
+- **[Effects](docs/web-page.md#effects)** like in the operations room of a film, each showing something real: a flight down from space, target locks, live camera pictures, events that pulse on the map,
+  land that rises as a hologram, predicted paths, and aircraft that come apart as lines of light. One switch turns them off.
 - **Cameras for Iris:** free ones, attached ones and ones on a gimbal, with daylight and infrared sensors, made on the web page.
 - **Recordings:** record what happens with one button, and play any recording of sen, also those of other programs.
 - **Radio:** hold a key and say the order. The pilots answer aloud. Short orders are understood at once, without any language model.
+- **Talos**, [the voice of the room](docs/assistant.md): ask it for a status report, who is lowest on fuel or to show you somebody, by voice or in writing. It passes
+  orders on to the pilots, and says by itself when an engine burns or a missile is on its way. It answers to Jarvis too.
 - **Commander:** a program that turns orders in plain language into commands, with the help of a language model: one that runs on
   your computer, such as in Ollama, or Claude.
 - **Two scenarios over Huelva, Spain:** fourteen aircraft against five in a mock fight with missiles and bullets that harm nobody, and a display team of seven with smoke.
+
+![From the whole earth down to the fight over Huelva, and an F-16 that comes apart as a hologram](docs/images/effects.gif)
 
 ![The web page: an F-16 over the Alps with its instruments and the menu with its orders](docs/images/menu.jpg)
 
@@ -39,6 +45,7 @@ published on [sen](https://github.com/airbus/sen) as an `rpr.Aircraft` with all 
 ## Documentation
 
 - [The web page](docs/web-page.md): every view, order and dialog, with pictures.
+- [Talos](docs/assistant.md): the voice of the room, what it understands and what it tells.
 - [The commander](docs/commander.md): orders in plain language, and choosing the language model, also one on your computer.
 - [On the sen bus](docs/bus.md): what is published, how to show it in Iris, and how to command it from another program.
 - [Plan and design](planning.md): how it works inside, what is where, the decisions, and how it is tested.
@@ -83,7 +90,7 @@ and start `TALOS.exe` in it.
 ```sh
 npm ci --omit=dev --prefix commander
 npm ci --prefix app && npm run pack --prefix app      # the window
-tools/get-speech.sh                                   # what it needs to understand speech, 150 MB
+tools/get-speech.sh                                   # what it needs to understand speech and to speak, 280 MB
 cmake --install build --prefix <folder>      # everything in one folder
 cpack --config build/CPackConfig.cmake       # the zip or tar.gz
 ```
@@ -100,6 +107,13 @@ Hold `T`, say "Viper one, turn left heading two seven zero, climb to 25,000 feet
 that are short like this need nothing else: [what you can say](docs/web-page.md#talking-to-the-pilots).
 
 ![Three orders by radio at the bottom left, with the answers of the pilots](docs/images/radio.jpg)
+
+## Talk to Talos
+
+Say "Talos, status report", "Jarvis, show me viper two" or "Talos, tell the blue team to climb to 25,000 feet". It answers in a calm British voice
+that needs no internet: [all it understands](docs/assistant.md).
+
+![Talos answers above its sign](docs/images/assistant.jpg)
 
 ## Commander
 

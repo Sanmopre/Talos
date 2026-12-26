@@ -4,9 +4,11 @@ import { Fleet } from './fleet.js';
 import { World } from './world.js';
 import { LAYERS, layers, setLayer } from './chart.js';
 import { kindOf, troublesOf } from './catalog.js';
+import { EFFECTS, Effects } from './effects.js';
 import { Flying } from './flying.js';
 import { choice, setChoice } from './ground.js';
 import { gamepad, setTaste, taste } from './hand.js';
+import { Happenings } from './happenings.js';
 import { Menu } from './menu.js';
 import { parts } from './orders.js';
 import { flyPicture, picture } from './picture.js';
@@ -24,7 +26,7 @@ const selected = world.selected;
 const rows = new Map();
 
 const app = {
-    fleet, world, selected,
+    fleet, world, selected, happenings: new Happenings(fleet),
     names: () => [...selected],
     target: '',  // the contact that was picked last, proposed for orders that need somebody
     // Gives an order to every selected aircraft. `args` may be a function of the name and its place in the selection.
@@ -83,7 +85,17 @@ const app = {
     },
 };
 
+// What the assistant can do too.
+Object.assign(app, {
+    select: names => select(names),
+    setView: (view, name) => setView(view, name),
+    playScenario: id => playScenario(SCENARIOS[id]),
+    stopScenario: () => { const plays = Boolean(stopScenario); stopScenario?.(); return plays; },
+    addAircraft: (model, count, team) => addAircraft({ model, count, team }),
+});
+
 app.flying = new Flying(app, $('hud'));
+app.effects = new Effects(app, { canvas: $('effects'), feed: $('events'), lives: $('lives'), hologram: $('hologram') });
 const menu = new Menu(app, $);
 
 // ---- selection ----
@@ -93,12 +105,26 @@ function select(names, add = false) {
     for (const name of names) if (add && names.length === 1 && selected.has(name)) selected.delete(name); else selected.add(name);
     app.stopPlacing();
     if (!selected.has(app.flying.name)) app.flying.leave(); // whoever picks another aircraft lets go of this one
+    app.effects.mark(names.length && selected.size === 1 ? [...selected][0] : null);
     showSelection();
+}
+app.choose = names => select(names);
+app.lookAt = name => {
+    if (world.fromAbove && world.view === 'map') return setView('around', name);
+    if (touring) setView('around', name);
+    fly(name);
+};
+
+// The camera goes to somebody, and closer if it is far away.
+function fly(name) {
+    world.glide(1.8);
+    world.follow(name, world.soft ? 700 : Infinity);
 }
 
 function showSelection() {
     for (const [name, row] of rows) row.setAttribute('aria-pressed', selected.has(name));
     const names = [...selected];
+    $('hologram_open').hidden = names.length !== 1;
     $('nobody').hidden = names.length > 0;
     $('picked').hidden = names.length === 0;
     menu.refresh();
@@ -114,7 +140,8 @@ function pickContact(name) {
     app.target = name;
     for (const [other, row] of contactRows) row.setAttribute('aria-pressed', other === name);
     if (touring) setView('around', name);
-    if (!world.fromAbove) world.follow(name);
+    if (!world.fromAbove) fly(name);
+    app.effects.mark(name);
     app.flash(selected.size ? `Right-click ${name} to send the chosen aircraft after it.` : `${name} belongs to another program. Choose aircraft of yours to send after it.`);
 }
 
@@ -123,7 +150,7 @@ world.onPick = (name, add) => {
     if (name && !fleet.aircraft.has(name)) return pickContact(name);
     if (touring) setView('around', name);
     if (name) select([name], add);
-    if (name && !add && !world.fromAbove) world.follow(name);
+    if (name && !add && !world.fromAbove) fly(name);
 };
 
 // ---- the menu ----
@@ -156,6 +183,8 @@ $('menu_open').onclick = () => {
     menu.open(left - 340, top);
 };
 $('menu_fly').onclick = () => { const [name] = selected; menu.close(); app.fly(name); };
+$('menu_hologram').onclick = () => { const [name] = selected; menu.close(); app.effects.hologram(name); };
+$('hologram_open').onclick = () => app.effects.hologram([...selected][0]);
 $('menu_look').onclick = () => { const name = menu.contact ?? [...selected][0]; menu.close(); setView('around', name); };
 
 $('remove').onclick = async () => {
@@ -296,6 +325,7 @@ function write(element, text) {
 
 function setView(view, name = [...selected][0]) {
     touring = view === 'tour';
+    world.glide(1.6);
     if (touring) tour();
     else world.look(view, name);
     for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.view === (touring ? 'tour' : world.view));
@@ -309,8 +339,9 @@ function tour() {
     const best = [...fleet.aircraft.values()].sort((a, b) => thrill(b) - thrill(a))[0];
     if (best) {
         visited = best.name;
+        world.glide(2.4);
         world.look(++visits % 2 ? 'behind' : 'around', visited);
-        if (visits % 2 === 0) world.camera = { turn: 360 * Math.random(), tilt: 5 + 30 * Math.random(), away: best.model.category === 'transport' ? 500 : 260 };
+        if (visits % 2 === 0) world.seen = { turn: 360 * Math.random(), tilt: 5 + 30 * Math.random(), away: best.model.category === 'transport' ? 500 : 260 };
         select([visited]);
     }
 }
@@ -326,6 +357,7 @@ for (const button of document.querySelectorAll('[data-open]')) {
         if (dialog.id === 'spawn') aboutModel();
         if (dialog.id === 'ground') prepareGround();
         if (dialog.id === 'fly') prepareFlight();
+        if (dialog.id === 'effects_choice') showEffects();
         if (dialog.id === 'scenario') $('play_stop').disabled = !stopScenario;
         dialog.returnValue = '';
         dialog.showModal();
@@ -348,25 +380,33 @@ function aboutModel() {
 }
 spawnForm.model.onchange = aboutModel;
 
-$('spawn').onclose = async () => {
+$('spawn').onclose = () => {
     if ($('spawn').returnValue !== 'ok') return;
-    const count = Number(spawnForm.count.value), heading = Number(spawnForm.heading.value), at = world.centre, names = [];
-    for (let i = 0; i < count; ++i) {
+    addAircraft({ model: spawnForm.model.value, name: spawnForm.name.value, count: Number(spawnForm.count.value), team: spawnForm.team.value, heading: Number(spawnForm.heading.value), altitude: Number(spawnForm.altitude.value) });
+};
+
+// Puts aircraft in the middle of the view and picks them. Without a name they get the next free ones of their model. Resolves to their names.
+async function addAircraft({ model, name, count = 1, team = 'neutral', heading = 90, altitude = fleet.models.find(m => m.id === model).cruiseAltitudeFt }) {
+    const at = world.centre, names = [], numbered = !name || count > 1, stem = (name ?? model).replace(/_\d+$/, '');
+    let number = Number(name?.match(/_(\d+)$/)?.[1] ?? 1);
+    for (let i = 0; i < count; ++i, ++number) {
+        while (!name && fleet.aircraft.has(`${stem}_${number}`)) ++number;
+        const its = numbered ? `${stem}_${number}` : name;
         // Several of them start side by side.
-        let name = spawnForm.name.value;
-        if (count > 1) name = `${name.replace(/_\d+$/, '')}_${Number(name.match(/_(\d+)$/)?.[1] ?? 1) + i}`;
         const metres = i * 250, angle = ((heading + 90) * Math.PI) / 180;
         const reply = await fleet.spawn({
-            name, model: spawnForm.model.value, team: spawnForm.team.value, headingDeg: heading, altitudeFt: Number(spawnForm.altitude.value),
+            name: its, model, team, headingDeg: heading, altitudeFt: altitude,
             latitudeDeg: at.lat + (Math.cos(angle) * metres) / 111320,
             longitudeDeg: at.lon + (Math.sin(angle) * metres) / (111320 * Math.cos((at.lat * Math.PI) / 180)),
         });
-        if (reply.accepted) names.push(name);
+        if (reply.accepted) names.push(its);
         else tell('TALOS', reply.message);
     }
     await fleet.until(() => names.every(n => fleet.aircraft.has(n)), 5).catch(() => {});
-    select(names.filter(n => fleet.aircraft.has(n)));
-};
+    const there = names.filter(n => fleet.aircraft.has(n));
+    select(there);
+    return there;
+}
 
 $('weather').onclose = async () => {
     if ($('weather').returnValue !== 'ok') return;
@@ -411,6 +451,19 @@ $('layers').append(...Object.entries(LAYERS).map(([key, text]) => {
     label.append(text, ' ', box);
     return label;
 }));
+
+// ---- effects ----
+
+for (const key of ['on', ...Object.keys(EFFECTS)]) {
+    const label = document.createElement('label'), box = Object.assign(document.createElement('input'), { type: 'checkbox', name: `effect_${key}` });
+    box.onchange = () => { app.effects.set({ [key]: box.checked }); showEffects(); };
+    label.append(EFFECTS[key] ?? 'Effects', ' ', box);
+    $(key === 'on' ? 'effects_on' : 'effects_list').append(label);
+}
+function showEffects() {
+    for (const box of $('effects_choice').querySelectorAll('input')) box.checked = app.effects.has(box.name.slice(7));
+    $('effects_list').inert = !app.effects.on;
+}
 
 function prepareGround() {
     for (const key of ['source', 'tiles', 'token']) groundForm[key].value = choice[key];
@@ -485,7 +538,15 @@ async function playScenario(scenario, options) {
     const stop = stopScenario = () => { stopped = true; clearTimeout(timer); app.hint(); if (stopScenario === stop) stopScenario = null; };
     // After a stop the promise never settles, so the scenario just ends there.
     const pause = seconds => new Promise(resolve => { if (!stopped) timer = setTimeout(resolve, seconds * 1000); });
-    const teams = () => { if (!touring && !app.flying.name) world.frame([...fleet.aircraft.values()].filter(a => a.team !== 'neutral').map(a => a.name), 35); };
+    let first = true;
+    const teams = () => {
+        if (touring || app.flying.name || stopped) return;
+        const names = [...fleet.aircraft.values()].filter(a => a.team !== 'neutral').map(a => a.name);
+        if (!first) world.glide(2.5);
+        world.frame(names, 35);
+        if (first && names.length) app.effects.dive();
+        first = first && !names.length;
+    };
     const say = text => {
         if (stopped) return;
         app.hint(text);
@@ -662,6 +723,8 @@ function append(list, item, most) {
     if (end) list.scrollTop = list.scrollHeight;
 }
 
+const NOTES = / \((?:picked on the page|your name): [^()]*\)$/; // that the commander gets with an order
+
 function showTalk() {
     write($('commander'), fleet.online ? fleet.commander : 'short orders only');
     const lines = fleet.conversation, key = JSON.stringify(lines);
@@ -681,7 +744,7 @@ function showTalk() {
             who.textContent = `${line.from} `;
             item.append(who);
         }
-        item.append(line.text);
+        item.append(line.from === 'you' ? line.text.replace(NOTES, '') : line.text);
         if (open.has(line.order) && !lines.slice(i + 1).some(l => l.order === line.order)) item.classList.add('busy');
         return item;
     }));
@@ -710,7 +773,7 @@ fleet.addEventListener('added', ({ detail: name }) => {
     if (fleet.aircraft.size === 1) {
         begin(fleet.aircraft.get(name));
         // The others follow at once; wait for them before pointing the camera.
-        setTimeout(() => { if (!stopScenario && !app.flying.name) { world.frame([...fleet.aircraft.keys()]); setView(world.view, null); } }, 300);
+        setTimeout(() => { if (!stopScenario && !app.flying.name) { world.frame([...fleet.aircraft.keys()]); setView(world.view, null); app.effects.dive(); } }, 300);
     }
     if (contactRows.has(name)) showContacts();
     else world.add(name);

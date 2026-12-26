@@ -3,8 +3,7 @@
 # The web page
 
 Start the fleet (see the [README](../README.md#build-and-run-linux)) and open <http://localhost:8080/fleet/>. The pictures
-here are of the aircraft that the configuration starts with, over the Alps, and of the Huelva scenario. Some still show the land in colours and a blue sky, as it was before it became
-[a chart](#the-chart).
+here are of the aircraft that the configuration starts with, over the Alps, and of the Huelva scenario.
 
 ![The page with one F-16 selected](images/overview.jpg)
 
@@ -14,7 +13,7 @@ here are of the aircraft that the configuration starts with, over the Alps, and 
 - **Bottom left:** the news, such as figures finished and waypoints passed, or the radio, for orders in plain language. A dot
   shows that there is something new in the other one.
 - **Right-click an aircraft** for everything it can do: see [Orders](#orders).
-- **More**, at the top right: aircraft to add, scenarios, cameras, weather, recordings, and what [ground](#the-ground) to show.
+- **More**, at the top right: aircraft to add, scenarios, cameras, weather, recordings, [effects](#effects), and what [ground](#the-ground) to show.
 
 ![What is under More](images/more.jpg)
 
@@ -132,6 +131,42 @@ The strip at the bottom right tells the place and height of the ground under the
 
 Airports and beacons are open data of [OurAirports](https://ourairports.com/data/), made by volunteers: good for a simulation, **not for real
 navigation**. They work without internet. `node tools/navdata.js` in the repository gets the newest. Airspaces, airways and waypoints are not in it.
+
+## Effects
+
+The page moves like the operations room of a film, but everything that it shows is real: positions, events and systems of the simulation.
+
+![From the whole earth down to Huelva, a target lock, a fight with missiles, and an aircraft that comes apart](images/effects.gif)
+
+**More > Effects** has one switch for all of it, and one for each. The browser remembers them.
+
+| Effect | What it does |
+|---|---|
+| **Flight down from space** | When the page opens and when a scenario begins, the camera falls from the whole earth down to the aircraft, and the chart draws itself in. A click or the wheel ends it. All other changes of the view are flights too |
+| **Target lock** | Brackets close around the aircraft that you choose, the camera goes there, and a card beside it types in what it is and does |
+| **Live cameras** | Two small pictures, in black and white or infrared. One follows the chosen aircraft, the other goes to whoever something has just happened to. **TV** and **IR** change the look, and a click on the picture goes there |
+| **Events on the map** | Missiles, impacts, failures, contacts and losses appear beside the list, and their place on the map pulses. An arrow at the edge shows the way if it is out of sight |
+| **Sounds** | A short, quiet one for each event. Browsers allow them after your first click |
+| **Hologram of the land** | Seen from the side, the land rises from the sea as a net of light, brighter with its height |
+| **Radar sweep** | A beam goes round the chosen aircraft, and whoever it passes lights up |
+| **Predicted paths** | A ribbon ahead of each aircraft shows its next 45 seconds, if it goes on as it does now, up to the heading and height that its pilot wants. A missile has a line to its target, and the seconds to the impact |
+
+![Falling towards Huelva while the chart draws itself in](images/dive.jpg)
+
+![A target lock, with the live cameras at the bottom](images/lock.jpg)
+
+![Missiles in the fight over Huelva: the events, and the seconds to the impact](images/events.jpg)
+
+The effects do not change the simulation. A computer without a graphics card leaves out what moves by itself, and so does the page if your system asks for less motion.
+
+### The hologram
+
+**Hologram**, over the instruments or in the menu of an aircraft, shows it as lines of light. It comes apart by itself, and each part says what it is doing now: thrust, fuel,
+flaps, rudder, landing gear. What is [broken](#failures) turns red. Drag to turn it. **Put together** closes it up again, and `Escape` ends it.
+
+![The hologram of an F-16 with its engine on fire](images/hologram.jpg)
+
+The shapes are the 3D models of Tacview, cut into parts. These show the outside only, so engine, tank and landing gear are simple shapes, not drawings of the real ones.
 
 ## Choosing aircraft
 
@@ -425,6 +460,8 @@ A heading or a figure can go with a height and a speed: "Viper one, turn north, 
 understand to the last word goes to the [commander](commander.md), which also takes several steps, places by name and other
 languages: "blue team, climb to 25,000 ft and circle over Huelva".
 
+Questions about everybody, and what the page itself can do, are for [Talos](assistant.md), the voice of the room: "Talos, who is lowest on fuel?"
+
 If it cannot be done, the pilot says why: "Herky, unable, this aircraft is not built for aerobatics". When several are called, the first one
 answers for all who can.
 
@@ -435,6 +472,7 @@ They open with **Settings** at the bottom left:
 ![The settings of the radio](images/radio-settings.jpg)
 
 - **Voices** switches the voices of the pilots off and on.
+- **The assistant speaks, It tells by itself, Its name, It calls you:** see [Talos](assistant.md#its-settings).
 - **You speak:** the language that you speak. The window of a release understands English, Spanish, German and French. The short orders are English; the commander takes the others.
 - **Understand speech on this computer:** the window of a release always does, and nothing leaves your computer. In a browser, without it, the browser sends what you say to its own speech service, Google's for Chrome. With it,
   nothing leaves your computer. The browser downloads the language the first time. Where it cannot do that, the setting is grey.
@@ -447,4 +485,4 @@ They open with **Settings** at the bottom left:
 - A grey **Hold to talk** means that this browser does not understand speech. Chrome and Edge do. Writing works everywhere.
 - The microphone only works on `localhost` and `https` addresses, so not on the page of another computer.
 - Names are hard for speech recognition. One that is nearly right counts, and names like Viper, Falcon or Eagle work better than codes.
-- If pilots only answer in writing, the browser has no voices: the settings then say so. On Linux it may need a package such as `speech-dispatcher`.
+- If all answers are only in writing, the browser has no voices: the settings then say so. The window of a release has its own. On Linux a browser may need a package such as `speech-dispatcher`.
