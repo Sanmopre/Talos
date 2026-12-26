@@ -87,6 +87,9 @@ install(DIRECTORY ${sen_root}/foss_licenses/ DESTINATION licenses/sen)
 install(FILES ${root}/submodules/jsbsim/COPYING DESTINATION licenses RENAME JSBSim.txt)
 install(FILES ${NODE_LICENSE} DESTINATION licenses RENAME Node.txt)
 install(FILES ${root}/licenses/speech.txt DESTINATION licenses)
+if(NOT WIN32)
+  install(FILES ${root}/licenses/GCC.txt DESTINATION licenses) # of libstdc++ and libgcc
+endif()
 
 if(WIN32)
   set(START_HINT "Double-click TALOS.exe. If Windows warns about an unknown publisher: More info > Run anyway.")
