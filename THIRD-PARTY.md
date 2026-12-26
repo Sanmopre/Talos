@@ -43,7 +43,7 @@ The folder `licenses` of a release has the texts.
 | `speech/voice/`: the voices of [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad with its British dictionary, converted to ONNX by the makers of sherpa-onnx | Apache 2.0 (`LICENSE`) |
 | Node.js, inside Electron | MIT, and those in `licenses/Node.txt` |
 | The npm packages of the commander | In `commander/node_modules`, each with its own |
-| The runtime libraries of the compiler | GCC: GPL 3 with the GCC Runtime Library Exception. Windows: Microsoft's terms for redistributable files |
+| The runtime libraries of the compiler | GCC, on Linux: [GPL 3 with the GCC Runtime Library Exception](licenses/GCC.txt). Windows: Microsoft's terms for redistributable files |
 
 JSBSim's LGPL lets you use the releases with a JSBSim that you changed. Each release is built from the tag of its version in
 [this repository](https://github.com/Sanmopre/sen-jsbsim), which also names the exact JSBSim: change the one in `submodules/jsbsim`

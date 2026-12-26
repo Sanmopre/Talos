@@ -46,6 +46,7 @@ class StandInFleet extends EventTarget {
         return { accepted: true, message: `${start.name} is flying` };
     }
     async until(test) { assert.ok(test()); }
+    async fresh() { this.news?.(); }
     async radio(order, from, text) { this.calls.push([order, from, text]); }
     async answer(...answer) {
         this.answers.push(answer);
@@ -224,6 +225,21 @@ test('what a small model writes a little wrong is put right', () => {
         { aircraft: ['viper1', 'viper2'], points: [{ latitude: 37, longitude: -7 }], repeat: true });
     assert.equal(wrong(schema, tidy(schema, { aircraft: ['viper1'], points: [{ latitude: 'north' }] })), 'latitude must be of type number');
     assert.match(wrong(schema, tidy(schema, null)), /must be of type object/);
+});
+
+test('the model knows what broke just before the order', async () => {
+    const fleet = new StandInFleet(), client = standInClient(says('It leaks.'));
+    new Commander(fleet, new AnthropicService({}, client));
+    // The news of it comes a moment after the order.
+    fleet.news = () => {
+        fleet.aircraft.get('viper1').troubles = [{ failure: 'fuelLeak', engine: 0, part: '' }];
+        fleet.dispatchEvent(new CustomEvent('troubles', { detail: 'viper1' }));
+    };
+    fleet.give(1, 'what is wrong with viper1?');
+    await fleet.answersTo(1);
+    const said = JSON.stringify(client.requests[0].messages);
+    assert.match(said, /Lately:\\n0 s ago: viper1: Fuel leak/);
+    assert.match(said, /broken/);
 });
 
 test('a new order cuts a wait short', async () => {
