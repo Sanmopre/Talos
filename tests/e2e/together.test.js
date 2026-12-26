@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Sen } from '../../web/js/sen.js';
-import { root, sleep, startSen, startTogether, tryCamera } from './harness.js';
+import { root, sleep, startSen, startTogether, talkTo, tryCamera } from './harness.js';
 
 const folder = mkdtempSync(join(tmpdir(), 'together-'));
 let sen, guests, iris, fleet, there;
@@ -19,7 +18,7 @@ const setUp = async () => {
     [sen, guests, iris] = await Promise.all([startSen(config, { online: true }), startSen('tests/guests/guests.yaml'), startSen('tests/guests/iris.yaml')]);
     fleet = await sen.connect();
     await fleet.watchCameras();
-    there = await new Sen(iris.socket).open();
+    there = await talkTo(iris);
     await there.watch('entities', 'SELECT * FROM ig.result', {
         properties: ['spatial'],
         added: (name, _, type) => seen.set(name, type),

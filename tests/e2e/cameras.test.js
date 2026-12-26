@@ -5,8 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { Sen } from '../../web/js/sen.js';
-import { root, sleep, startSen, startTogether, tryCamera } from './harness.js';
+import { root, sleep, startSen, startTogether, talkTo, tryCamera } from './harness.js';
 import { more } from './page.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -18,7 +17,7 @@ const setUp = async () => {
     [sen, iris] = await Promise.all([startSen('config/talos.yaml', { online: true }), startSen('tests/guests/iris.yaml')]);
     fleet = await sen.connect();
     await fleet.watchCameras();
-    there = await new Sen(iris.socket).open();
+    there = await talkTo(iris);
     await there.watch('views', 'SELECT * FROM ig.env', {
         added: (name, values, type) => views.set(name, { type, ...values }),
         changed: (name, values) => Object.assign(views.get(name) ?? {}, values),

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Fleet } from '../../web/js/fleet.js';
+import { Sen } from '../../web/js/sen.js';
 
 const windows = process.platform === 'win32';
 
@@ -49,6 +50,19 @@ export const metres = (a, b) => {
     const x = (b.longitudeDeg - a.longitudeDeg) * 111320 * Math.cos((a.latitudeDeg * Math.PI) / 180), y = (b.latitudeDeg - a.latitudeDeg) * 111320;
     return Math.hypot(x, y, (b.altitudeFt - a.altitudeFt) * 0.3048);
 };
+
+// Talks to a program that is not the fleet. One that stands still never answers, which must not hold up a test for ever:
+// startTogether then starts it once more.
+export async function talkTo({ socket }) {
+    const inTime = answer => {
+        let timer;
+        const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`waited in vain for an answer from ${socket}`)), 60000); });
+        return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+    };
+    const sen = new Sen(socket), call = sen.call.bind(sen);
+    sen.call = (...it) => inTime(call(...it));
+    return inTime(sen.open());
+}
 
 // Starts several programs that have to find each other. On Windows sen 0.7.2 loses some of what they tell each other in about
 // one of 25 starts, for good: one program then never sees the objects of another, although others do. It is not the network, as

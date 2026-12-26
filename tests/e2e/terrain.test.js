@@ -1,8 +1,7 @@
 // The ground from Iris: a stand-in in a program of its own knows a mountain, the fleet asks it over the network, and the pilots stay above.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Sen } from '../../web/js/sen.js';
-import { sleep, startSen, startTogether, withoutGuests } from './harness.js';
+import { sleep, startSen, startTogether, talkTo, withoutGuests } from './harness.js';
 
 const options = { skip: withoutGuests && 'there is no stand-in for Iris in a release' };
 let sen, iris, fleet, there;
@@ -37,11 +36,11 @@ test('without Iris the ground is the sea level', options, async () => {
 test('with Iris there, a low aircraft climbs over the mountain in its way and comes down behind it', options, async () => {
     await startTogether(async () => {
         iris = await startSen('tests/guests/iris.yaml');
-        there = await new Sen(iris.socket).open();
+        there = await talkTo(iris);
         const count = (_, values) => { asked = values.questions ?? asked; };
         await there.watch('iris', 'SELECT guests.IrisStandIn FROM local.guests', { added: count, changed: count });
         await fleet.until(() => fleet.terrain.connected && fleet.terrain.places > 0, 15);
-    }, () => { there.close(); return iris.stop(); });
+    }, () => { there?.close(); return iris?.stop(); });
 
     const start = { name: 'low', model: 'f16', latitudeDeg: 47.10, longitudeDeg: 11.1, altitudeFt: 8000, headingDeg: 90 };
     const reply = await fleet.spawn(start);

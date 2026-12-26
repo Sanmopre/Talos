@@ -3,9 +3,8 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { Sen } from '../../web/js/sen.js';
 import { distanceBetween } from '../../web/js/fleet.js';
-import { sleep, startSen, startTogether } from './harness.js';
+import { sleep, startSen, startTogether, talkTo } from './harness.js';
 import { choose, openMenu, pick } from './page.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -15,7 +14,7 @@ const truth = new Map(); // what the other program publishes, by name
 const setUp = async () => {
     [sen, guests] = await Promise.all([startSen('config/talos.yaml', { online: true }), startSen('tests/guests/guests.yaml')]);
     fleet = await sen.connect();
-    other = await new Sen(guests.socket).open();
+    other = await talkTo(guests);
     await other.watch('host', 'SELECT guests.GuestHost FROM local.guests');
     await other.watch('platforms', 'SELECT rpr.Platform FROM ig.result', {
         properties: ['spatial'], events: false,
