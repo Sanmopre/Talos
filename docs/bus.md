@@ -82,7 +82,10 @@ metres. So all aircraft send in every cycle, together: what is left is the same 
 A second program that dead reckons like Iris, at 50 frames a second, sees a wingman 25 m from its leader about 1 mm out of place in straight flight and 3 cm at
 most in a turn. Before, it was 1 m, and up to 5 m.
 
-- With `freqHz: 120` for `simulation` in `config/talos.yaml` the aircraft send twice as often. That helps an image generator whose frames drift against the
+- One thing no sender can prevent: sen sends each aircraft in a message of its own, about 0.06 ms from the first to the last with two and 0.13 ms with
+  twenty. A frame that begins in between sees some aircraft a cycle behind. That is rare, but if the frames keep in step with the cycles, it can happen again
+  and again for a while. Then the wingman stands off by half a metre at 50 frames a second, and by up to a whole cycle, 3.5 m at 210 m/s, at 60.
+- With `freqHz: 120` for `simulation` in `config/talos.yaml` the aircraft send twice as often. That halves such an offset, and helps an image generator whose frames drift against the
   60 Hz, for half as much processor time again and larger recordings.
 - Flares and missiles do the same. A bullet flies straight on, so it sends its position once.
 

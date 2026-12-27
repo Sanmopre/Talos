@@ -8,7 +8,7 @@ load:
 
 build:
   - name: pictures
-    freqHz: 50 # not that of the fleet, as for any screen
+    freqHz: 49 # Not in step with the 60 of the fleet: at 50 every fifth frame begins at the same moment of a cycle, good or bad.
     imports: [rpr_fom, guests]
     group: 3
     objects:
