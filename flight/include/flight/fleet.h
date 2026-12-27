@@ -34,6 +34,9 @@ public:
     const Pilot& pilot() const { return pilot_; }
     Airframe& airframe() { return airframe_; }
     const Airframe& airframe() const { return airframe_; }
+    // The moving parts as others see them, in the order of Model::parts. They follow those of the airframe within about 0.2 s, without
+    // their trembling in rough air and without jumps, and rest exactly where those rest.
+    std::vector<double> parts() const;
     Traffic seenByOthers() const;
     double span() const { return span_; } // m
 
@@ -65,7 +68,13 @@ public:
     const Systems& systems() const { return systems_; }
 
 private:
+    // A moving part on its way to where the airframe has it, as if on a spring that does not swing.
+    struct ShownPart {
+        double value = 0, speed = 0; // speed per second
+    };
+
     void adapt(); // tells the pilot what the aircraft can still do
+    void showParts();
 
     std::string name_;
     Model model_;
@@ -78,6 +87,7 @@ private:
     Controls controls_;
     double span_ = 0;
     double shown_ = 0; // s since it appeared
+    std::vector<ShownPart> shownParts_;
     void feelGround(const Terrain* terrain);
     double ground_ = 0;            // m above sea level
     bool clear_ = false, wasClear_ = false; // above the ground now, and in the step before

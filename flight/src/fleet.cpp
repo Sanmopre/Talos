@@ -9,6 +9,8 @@ namespace flight {
 namespace {
 
 constexpr double kSettleTime = 20; // s flown before the aircraft is shown to anybody
+constexpr double kPartQuickness = 10; // 1/s, of the moving parts that others see: less is smoother, but later than the aircraft moves
+constexpr double kPartRest = 1e-5;    // rad or part of the way, and the same per second: as good as there
 
 // A rope as gliders are towed with: it gives a little, and breaks before anything else does.
 constexpr double kRope = 50;            // m
@@ -189,7 +191,30 @@ void Aircraft::step(const std::vector<Traffic>& traffic, Terrain* terrain)
     for (std::string& text : systems_.takeNews()) pilot_.tell(std::move(text));
     airframe_.step(systems_.pass(controls_, Airframe::kStep));
     feelGround(terrain);
+    showParts();
     shown_ += Airframe::kStep;
+}
+
+void Aircraft::showParts()
+{
+    const std::vector<double> real = airframe_.parts();
+    if (shownParts_.empty())
+        for (const double value : real) shownParts_.push_back({value, 0});
+    for (std::size_t i = 0; i < real.size(); ++i) {
+        ShownPart& part = shownParts_[i];
+        const double off = real[i] - part.value;
+        part.speed += (off * kPartQuickness - 2 * part.speed) * kPartQuickness * Airframe::kStep;
+        part.value += part.speed * Airframe::kStep;
+        if (std::abs(off) < kPartRest && std::abs(part.speed) < kPartRest) part = {real[i], 0};
+    }
+}
+
+std::vector<double> Aircraft::parts() const
+{
+    std::vector<double> values;
+    values.reserve(shownParts_.size());
+    for (const ShownPart& part : shownParts_) values.push_back(part.value);
+    return values;
 }
 
 Traffic Aircraft::seenByOthers() const
@@ -197,8 +222,15 @@ Traffic Aircraft::seenByOthers() const
     const State& s = airframe_.state();
     const Vec3 ahead = normalized(s.velocity, s.forward);
     const Vec3 spin = cross(ahead, s.acceleration) * (1 / std::max(30.0, norm(s.velocity))) + ahead * (s.rates.x * std::cos(s.alpha) + s.rates.z * std::sin(s.alpha));
+    // What its followers hear on the radio: "turning now". In a figure or by hand there is no telling. Whoever follows somebody too would
+    // pass on its own small corrections, larger each time.
+    std::optional<Vec3> intends;
+    if (!demand_.rollByRate && !demand_.hands && pilot_.leader().empty()) {
+        const Vec3 path = normalized(s.airVelocity, s.forward);
+        intends = across(demand_.lift + Vec3{0, 0, kGravity}, path) + path * dot(s.acceleration, path);
+    }
     return {name_, pilot_.leader(), pilot_.chasing(), pilot_.circling(), s.position, s.velocity, s.acceleration, pilot_.settled(), false,
-            pilot_.group(), pilot_.asks(), model_.turnRate(), pilot_.lowFuel(), -s.down, spin, pilot_.figure(), pilot_.shift(), pilot_.onRope()};
+            pilot_.group(), pilot_.asks(), model_.turnRate(), pilot_.lowFuel(), -s.down, spin, pilot_.figure(), pilot_.shift(), pilot_.onRope(), intends, pilot_.place()};
 }
 
 Fleet::Fleet(const std::filesystem::path& models, std::string jsbsimRoot)

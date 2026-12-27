@@ -1,8 +1,9 @@
 #include "convert.h"
 
-#include "sen/util/dr/settable_dead_reckoner.h"
+#include "sen/util/dr/dead_reckoner.h"
 
 #include <cmath>
+#include <utility>
 
 namespace talos {
 
@@ -167,17 +168,25 @@ Mission readMission(const flight::Pilot& pilot)
 
 Reply toReply(const flight::Reply& reply) { return {reply.accepted, reply.message}; }
 
-sen::util::GeodeticSituation situationOf(const flight::State& s, sen::TimeStamp time)
+rpr::SpatialVariantStruct spatialOf(const Motion& m, double late)
 {
-    sen::util::GeodeticSituation g;
-    g.timeStamp = time;
-    g.worldLocation = {s.position.lat, s.position.lon, s.position.alt};
-    g.orientation = {static_cast<f32>(s.heading), static_cast<f32>(s.pitch), static_cast<f32>(s.roll)};
-    g.velocityVector = {static_cast<f32>(s.velocity.x), static_cast<f32>(s.velocity.y), static_cast<f32>(s.velocity.z)};
-    g.angularVelocity = {static_cast<f32>(s.rates.x), static_cast<f32>(s.rates.y), static_cast<f32>(s.rates.z)};
-    g.accelerationVector = {static_cast<f32>(s.acceleration.x), static_cast<f32>(s.acceleration.y),
-                            static_cast<f32>(s.acceleration.z)};
-    return g;
+    namespace dr = sen::util;
+    dr::GeodeticSituation g;
+    g.worldLocation = {m.position.lat, m.position.lon, m.position.alt};
+    g.orientation = {static_cast<f32>(m.heading), static_cast<f32>(m.pitch), static_cast<f32>(m.roll)};
+    g.velocityVector = {static_cast<f32>(m.velocity.x), static_cast<f32>(m.velocity.y), static_cast<f32>(m.velocity.z)};
+    g.angularVelocity = {static_cast<f32>(m.rates.x), static_cast<f32>(m.rates.y), static_cast<f32>(m.rates.z)};
+    g.accelerationVector = {static_cast<f32>(m.acceleration.x), static_cast<f32>(m.acceleration.y), static_cast<f32>(m.acceleration.z)};
+    const dr::Situation then = dr::impl::toSituation(g);
+    const dr::Situation now = dr::drRvw(then, then.timeStamp + sen::Duration(std::chrono::nanoseconds(std::llround(late * 1e9))));
+
+    rpr::SpatialRVStruct s;
+    s.worldLocation = dr::impl::toRpr<rpr::WorldLocationStruct>(now.worldLocation);
+    s.orientation = dr::impl::toRpr<rpr::OrientationStruct>(now.orientation);
+    s.velocityVector = velocityOf(m.velocity + m.acceleration * late, m.position); // drRvw leaves it as it was
+    s.accelerationVector = dr::impl::toRpr<rpr::AccelerationVectorStruct>(now.accelerationVector);
+    s.angularVelocity = dr::impl::toRpr<rpr::AngularVelocityVectorStruct>(now.angularVelocity);
+    return rpr::SpatialVariantStruct {std::in_place_index<static_cast<std::size_t>(dr::SpatialAlgorithm::drRVW)>, s};
 }
 
 rpr::WorldLocationStruct locationOf(const flight::GeoPoint& position)

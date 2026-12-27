@@ -33,6 +33,8 @@ struct Traffic {
     enum class Figure { none, together, alone } figure = Figure::none; // whether it flies one, and if a formation can follow
     int shift = 0;           // which step of changing places in a formation it is at, 0 if none
     bool onRope = false;     // towed by its leader
+    std::optional<Vec3> intends; // m/s^2, NED: the acceleration that its pilot asks for, a moment before it is there, if known
+    std::optional<Vec3> place; // m, its place in the formation: right of, behind and above its leader. Not while it is on the way there
 };
 
 struct Waypoint {
@@ -143,6 +145,7 @@ public:
     // The rope is off, at either end. `news` is what it says about it.
     void unhook(const std::string& news);
     bool onRope() const;
+    std::optional<Vec3> place() const; // see Traffic
     // Smoke for a display.
     void setSmoke(bool on) { smoke_ = on; }
     bool smoke() const { return smoke_; }

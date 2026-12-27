@@ -812,6 +812,137 @@ void formation(const std::string& leader, const std::string& wingman)
     check(sky.heard("lead is gone") && two.pilot().leader().empty(), "did not notice that the leader is gone");
 }
 
+// Close together, where it shows. The leader flies on, turns and climbs, and the wingman hardly moves from its place.
+void closeFormation(const std::string& model, double side, double turning, double climbing)
+{
+    Sky sky;
+    const double altitude = model == "c172" ? 1500 : 4000, space = std::abs(side);
+    Aircraft& one = sky.add("lead", model, {}, 0, 0, altitude);
+    Aircraft& two = sky.add("wing", model, {-space, side, 0}, 0, 0, altitude);
+    accept(two.pilot().joinFormation("lead", side, space, 0));
+    sky.fly(20);
+    const auto worst = [&](double seconds) {
+        double off = 0;
+        sky.fly(seconds, [&] {
+            const State& s = one.state();
+            const Vec3 ahead = normalized({s.velocity.x, s.velocity.y, 0});
+            const Vec3 slot = ahead * -space + Vec3{-ahead.y, ahead.x, 0} * side;
+            return off = std::max(off, norm(offsetNed(s.position, two.state().position) - slot)), false;
+        });
+        return off;
+    };
+    measure("off its place, m", worst(20), 0, 1);
+    accept(one.pilot().setHeading(90 * kDeg, Side::right));
+    measure("off its place in a turn, m", worst(60), 0, turning);
+    accept(one.pilot().setAltitude(altitude + 400));
+    measure("off its place in a climb, m", worst(50), 0, climbing);
+}
+
+// The nearest that any two of them come to each other.
+struct Apart {
+    double nearest = 1e9;
+    std::string who;
+    void look(const Sky& sky)
+    {
+        const auto& all = sky.fleet.aircraft();
+        for (auto a = all.begin(); a != all.end(); ++a)
+            for (auto b = all.begin(); b != a; ++b) {
+                const double d = norm(offsetNed(a->second->state().position, b->second->state().position));
+                if (d < nearest) nearest = d, who = b->first + " and " + a->first + " at " + str(sky.time) + " s";
+            }
+    }
+    void check(double least) const { measure("nearest to each other, m (" + who + ")", nearest, least, 1e9); }
+};
+
+// As the display team flies it: seven change from an arrow to a diamond and roll together, and the leader turns away hard while the
+// last ones are still settling, far behind. Nobody swings into somebody else.
+void diamondTurn()
+{
+    Sky sky;
+    Aircraft& lead = sky.add("lead", "f16", {}, 0, 0, 2100);
+    const double arrow[][2] = {{-50, 50}, {50, 50}, {-100, 100}, {100, 100}, {0, 80}, {0, 145}}; // right, behind
+    const double diamond[][2] = {{-50, 50}, {50, 50}, {0, 100}, {50, 200}, {-50, 200}, {100, 250}};
+    for (int i = 0; i < 6; ++i) {
+        const auto [right, behind] = arrow[i];
+        accept(sky.add("a" + str(i), "f16", {-behind, right, 0}, 0, 0, 2100).pilot().joinFormation("lead", right, behind, 0));
+    }
+    sky.fly(20);
+    for (int i = 0; i < 6; ++i) accept(sky.fleet.find("a" + str(i))->pilot().joinFormation("lead", diamond[i][0], diamond[i][1], 0));
+    sky.fly(35);
+    accept(lead.pilot().flyFigure(Figure::barrelRoll, true));
+    sky.fly(90, [&] { return sky.heard("barrel roll finished"); });
+    sky.fly(9);
+    accept(lead.pilot().orbit(moved(lead.state().position, {-19400, -1300, 0}), 16700, true));
+    accept(lead.pilot().setAltitude(3600));
+    Apart apart;
+    sky.fly(30, [&] { return apart.look(sky), false; });
+    apart.check(25);
+}
+
+// What others see of the moving parts: where they are, without trembling in rough air and without jumps when something fails.
+void smoothParts(const std::string& model)
+{
+    Sky sky;
+    Aircraft& a = sky.add("one", model);
+    const std::vector<Part>& parts = a.model().parts;
+    // Of a propeller it is how fast it turns, not where it is.
+    const auto surface = [&](std::size_t i) { return parts[i].metric != "rotationRate"; };
+    sky.fly(10);
+    double off = 0;
+    for (std::size_t i = 0; i < parts.size(); ++i)
+        if (surface(i)) off = std::max(off, std::abs(a.parts()[i] - a.airframe().parts()[i]));
+    measure("off in calm air", off, 0, 1e-3);
+
+    // Per part: how it turns back, by more than 0.2 degrees, and its largest step in a frame of 1/60 s.
+    struct Seen {
+        double last = 0, edge = 0, step = 0;
+        int way = 0, turns = 0;
+    };
+    const auto follow = [&](double seconds) {
+        std::vector<Seen> seen(parts.size());
+        for (std::size_t i = 0; i < parts.size(); ++i) seen[i].last = seen[i].edge = a.parts()[i];
+        for (int frame = 0; frame < int(seconds * 60); ++frame) {
+            sky.fly(1.5 * Airframe::kStep);
+            const std::vector<double> now = a.parts();
+            for (std::size_t i = 0; i < parts.size(); ++i) {
+                if (!surface(i)) continue;
+                Seen& s = seen[i];
+                s.step = std::max(s.step, std::abs(now[i] - s.last));
+                s.last = now[i];
+                if (s.way * (now[i] - s.edge) >= 0 && s.way) s.edge = now[i];
+                else if (std::abs(now[i] - s.edge) > 0.2 * kDeg) {
+                    s.turns += s.way != 0;
+                    s.way = now[i] > s.edge ? 1 : -1;
+                    s.edge = now[i];
+                }
+            }
+        }
+        return seen;
+    };
+    sky.fleet.setWeather({{5, -8, 0}, 3});
+    accept(a.pilot().setHeading(wrap2Pi(a.state().heading + 120 * kDeg), Side::right));
+    double turns = 0, step = 0;
+    const std::vector<Seen> rough = follow(40);
+    if (verbose)
+        for (std::size_t i = 0; i < parts.size(); ++i)
+            std::printf("      %s turns %.1f per s, step %.2f deg\n", parts[i].type.c_str(), rough[i].turns / 40.0, degrees(rough[i].step));
+    for (const Seen& s : rough) turns = std::max(turns, s.turns / 40.0), step = std::max(step, s.step);
+    // The rudder of the F-16 really swings to and fro in such air: its flight control system does that.
+    measure("turning back in rough air, per s", turns, 0, model == "f16" ? 6 : 3.5);
+    measure("largest step in rough air, deg", degrees(step), 0, model == "f16" ? 2.5 : 1);
+
+    sky.fleet.setWeather({});
+    sky.fly(20);
+    step = 0;
+    for (const Failure failure : {Failure::rudderStuck, Failure::flapsStuck, Failure::aileronsStuck}) {
+        if (!a.fail(failure).accepted) continue; // not every model has all of them
+        for (const Seen& s : follow(3)) step = std::max(step, s.step);
+        accept(a.repair());
+        for (const Seen& s : follow(3)) step = std::max(step, s.step);
+    }
+    measure("largest step when stuck and repaired, deg", degrees(step), 0.01, 2.5);
+}
+
 // An agile aircraft gets behind a transport that tries to shake it off, and stays there.
 void chase()
 {
@@ -981,22 +1112,6 @@ void circling(const std::string& model)
         measure(who + ": height after a command, m", two.state().position.alt - slow.altitude, 1450, 1550);
     }
 }
-
-// The nearest that any two of them come to each other.
-struct Apart {
-    double nearest = 1e9;
-    std::string who;
-    void look(const Sky& sky)
-    {
-        const auto& all = sky.fleet.aircraft();
-        for (auto a = all.begin(); a != all.end(); ++a)
-            for (auto b = all.begin(); b != a; ++b) {
-                const double d = norm(offsetNed(a->second->state().position, b->second->state().position));
-                if (d < nearest) nearest = d, who = b->first + " and " + a->first + " at " + str(sky.time) + " s";
-            }
-    }
-    void check(double least) const { measure("nearest to each other, m (" + who + ")", nearest, least, 1e9); }
-};
 
 double angle(const Vec3& a, const Vec3& b) { return std::acos(clamp(dot(normalized(a), normalized(b)), -1, 1)); }
 
@@ -1965,6 +2080,12 @@ int main(int argc, char** argv)
              {"f16", "f16"}, {"f15", "f16"}, {"t38", "t38"}, {"a4", "a4"}, {"p51d", "p51d"}, {"c130", "p51d"}, {"b737", "a320"},
              {"c130", "c130"}, {"c172", "c172"}, {"c310", "c310"}})
         cases.emplace_back("formation/" + w + "-on-" + l, [l = l, w = w] { formation(l, w); });
+    for (const auto& [m, side, turning, climbing] : std::vector<std::tuple<std::string, double, double, double>>{
+             {"f16", 18, 6, 4}, {"f16", -18, 8, 4}, {"f15", 25, 6, 4}, {"t38", 18, 4, 4}, {"p51d", 18, 4, 12}, {"c172", 25, 8, 5}})
+        cases.emplace_back("close-formation/" + m + (side < 0 ? "-left" : "-right"), [m = m, side = side, t = turning, c = climbing] { closeFormation(m, side, t, c); });
+    cases.emplace_back("close-formation/diamond", diamondTurn);
+    for (const std::string id : {"f16", "f15", "t38", "a4", "p51d", "c172", "c310", "c130", "a320"})
+        cases.emplace_back("smooth-parts/" + id, [id] { smoothParts(id); });
     for (const std::string id : {"a320", "b737"}) cases.emplace_back("high/" + id, [id] { highUp(id); });
     for (const std::string id : {"a4", "f15", "f16", "p51d", "t38"}) cases.emplace_back("dive/" + id, [id] { pullUpFromDive(id); });
     for (const std::string id : {"c172", "c130", "a320", "f16"})

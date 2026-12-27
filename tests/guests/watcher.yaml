@@ -1,0 +1,20 @@
+# Looks at a formation the way Iris does, in a program of its own.
+load:
+  - name: ether
+    group: 2
+  - name: jsonrpc
+    address: 127.0.0.1
+    port: 8084
+
+build:
+  - name: pictures
+    freqHz: 50 # not that of the fleet, as for any screen
+    imports: [rpr_fom, guests]
+    group: 3
+    objects:
+      - class: guests.FormationWatcherImpl
+        name: watcher
+        bus: local.guests
+        platformBus: ig.result
+        leader: lead
+        wingman: wing

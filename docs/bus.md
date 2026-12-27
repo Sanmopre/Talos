@@ -65,13 +65,35 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | `entityIdentifier` | Site 1, application 1, and a number that counts up |
 | `marking` | The name, up to 11 characters |
 | `forceIdentifier` | `friendly` for blue, `opposing` for red, `neutral` for the others |
-| `spatial` | Position, attitude, velocity, acceleration and rotation. A new one is sent only when a receiver that extrapolates would be more than 2 cm or 0.06 degrees off |
-| `articulatedParametersArray` | Every moving part: rudder, ailerons, flaps, gear, propellers... |
+| `spatial` | Position, attitude, velocity, acceleration and rotation, always as `SpatialRVW`. A new one for every aircraft in every cycle, 60 times a second: see [Smooth in the picture](#smooth-in-the-picture) |
+| `articulatedParametersArray` | Every moving part: rudder, ailerons, flaps, gear, propellers... Smoothed: see [Moving parts](#moving-parts) |
 | `propulsionSystemsData`, `powerPlantOn`, `afterburnerOn` | The engines |
 | `flamesPresent`, `smokePlumePresent` | While an engine burns |
 | `damageState` | `moderateDamage` while something burns, `slightDamage` with a failed engine or a damaged wing, else `noDamage` |
 | `trailingEffectsCode` | `smallTrail` while fuel leaks out |
 | `navigationLightsOn`, `antiCollisionLightsOn`, `formationLightsOn`, `landingLightsOn` | The lights. The landing lights go on with the gear |
+
+### Smooth in the picture
+
+An image generator such as Iris extrapolates each position from the moment that it notices it, as it cannot know when it was sent. That is up to a frame
+later, or 4 m at 250 m/s. With a position now and then, each aircraft has such an error of its own, which stays until its next one, and wingmen drift about by
+metres. So all aircraft send in every cycle, together: what is left is the same for all of them, and the smoothing of the receiver takes the rest away.
+
+A second program that dead reckons like Iris, at 50 frames a second, sees a wingman 25 m from its leader about 1 mm out of place in straight flight and 3 cm at
+most in a turn. Before, it was 1 m, and up to 5 m.
+
+- With `freqHz: 120` for `simulation` in `config/talos.yaml` the aircraft send twice as often. That helps an image generator whose frames drift against the
+  60 Hz, for half as much processor time again and larger recordings.
+- Flares and missiles do the same. A bullet flies straight on, so it sends its position once.
+
+### Moving parts
+
+In rough air the pilots and flight control systems correct up to 30 times a second, and a stuck surface or the flaps of an F-16 move at once. An image
+generator shows that as trembling and jumps. So what is sent follows the real position as if on a soft spring that does not swing: about 0.2 s behind,
+with quick corrections evened out, and exact as soon as the part rests. Rolling in, pulling and slower corrections still show.
+
+- Only what is seen is smoothed. The aircraft fly with the real positions.
+- The rudder of the F-16 still swings to and fro in strong turbulence, two to three times a second. JSBSim's model of its flight control system flies it so.
 
 ## Recordings
 
