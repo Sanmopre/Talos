@@ -115,6 +115,9 @@ Several files work together. Each is an archive of the open [PMTiles](https://gi
   the aircraft and Iris do, and over Spain the sea is about 50 m above it. The relief from open data counts from the sea.
 - **It needs a graphics card.** On a computer without one, the page draws simpler and less sharply by itself, to stay usable. The panels are
   then dark and plain instead of glass. So they are when the system asks for less transparency.
+- **What is small or out of sight is drawn with less work.** Close up, an aircraft is drawn exactly as its 3D model is. Farther away it gets
+  lighter versions, in which no corner is off by more than half a pixel. If the page has made the view simpler because the computer was slow
+  for a while, it goes back to full quality once the computer is fast again.
 
 ## The chart
 
