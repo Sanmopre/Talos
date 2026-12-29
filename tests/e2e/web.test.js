@@ -132,6 +132,42 @@ test('a route marked on the ground', async () => {
     assert.ok(a.latitudeDeg > b.latitudeDeg && a.longitudeDeg < b.longitudeDeg);
 });
 
+test('from one runway to another', async () => {
+    // Over Innsbruck, whose runway is the first in the list.
+    await more('Add aircraft');
+    const dialog = page.locator('#spawn');
+    await dialog.getByLabel('Model').selectOption('c172');
+    await dialog.getByLabel('Name').fill('cessna');
+    await dialog.locator('[name=where]').selectOption('runway');
+    await page.waitForFunction(() => document.querySelector('#spawn [name=airport]').options.length > 3);
+    assert.ok(!await dialog.getByLabel('Heading, °').isVisible());
+    await dialog.locator('[name=airport]').selectOption('LOWI');
+    await dialog.locator('[name=runway]').selectOption('26');
+    await shot('add-on-runway');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await fleet.until(() => fleet.aircraft.get('cessna')?.mission?.runway === 'LOWI 26', 8);
+    await page.waitForFunction(() => /cessna/.test(document.querySelector('#who').textContent));
+    await sleep(1);
+    await choose('Runway', 'Take off');
+    await press('Take off');
+    await closed();
+    await fleet.until(() => /take|taking/i.test(`${mission('cessna').task} ${mission('cessna').phase}`), 5);
+    await shot('take-off');
+    await fleet.until(() => !mission('cessna').onGround, 60);
+    // What is up already cannot take off, but land.
+    await choose('Runway', 'Land');
+    await page.waitForFunction(() => document.querySelector('#orders [name=airport]').options.length > 3);
+    assert.match(await page.locator('#choices').getByLabel('Runway', { exact: true }).textContent(), /Take off \(none stands on a runway\)/);
+    await shot('land');
+    await page.locator('#orders [name=airport]').selectOption('LOWI');
+    await page.locator('#orders [name=runway]').selectOption('08');
+    await press('Touch and go');
+    await closed();
+    await fleet.until(() => mission('cessna').runway === 'LOWI 08' || fleet.aircraft.get('cessna'), 5);
+    await fleet.remove('cessna');
+    await pick('viper1');
+});
+
 test('adding a group, a mock fight against another team, and removing it', async () => {
     await more('Add aircraft');
     const dialog = page.locator('#spawn');
@@ -306,7 +342,7 @@ test('the menu opens with a right click in the view, and only without a drag', a
     await sleep(0.5);
     await page.mouse.click(at.x, at.y, { button: 'right' });
     assert.equal(await page.locator('#menu_who').textContent(), 'viper1');
-    assert.deepEqual(await page.locator('#choices label').evaluateAll(all => all.map(l => l.firstChild.textContent)), ['Fly', 'Go to', 'Aerobatics', 'Formation', 'Chase, fight', 'Team', 'Failures', 'Display']);
+    assert.deepEqual(await page.locator('#choices label').evaluateAll(all => all.map(l => l.firstChild.textContent)), ['Fly', 'Go to', 'Runway', 'Aerobatics', 'Formation', 'Chase, fight', 'Team', 'Failures', 'Display']);
     // A second order takes the place of the first one.
     await choose('Fly', 'Speed');
     await choose('Formation', 'Vic');

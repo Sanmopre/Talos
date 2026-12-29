@@ -446,6 +446,11 @@ export class Chart {
         this.#pen.globalAlpha = 1;
     }
 
+    // The code of the airport whose card is open, or ''.
+    get airport() {
+        return this.#chosen?.kind === 'airport' ? this.#chosen.code : '';
+    }
+
     // Opens the card of the airport or beacon at this point of the window, or closes the one that is open.
     pick(x, y) {
         const near = this.#marks.map(m => [Math.hypot(m.x - x, m.y - y), m.what]).filter(([d]) => d < 14).sort((a, b) => a[0] - b[0])[0]?.[1];

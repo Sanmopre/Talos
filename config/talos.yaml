@@ -31,8 +31,9 @@ build:
         contactBus: local.contacts # the platforms of other programs, as the fleet sees them
         # What it receives: every platform of another program on this bus can be followed and chased.
         platformBus: ig.result
-        terrainBus: iris.control # where Iris answers how high the ground is: the publishBus of its configuration
+        terrainBus: iris.control # where Iris answers how high the ground is and where runways are: the publishBus of its configuration
         terrainQuestionsPerSecond: 20 # at most, for all aircraft together. 0 to take the sea level as the ground.
+        runwayFile: web/data/runways.txt # the runways of the world, for when Iris is not there to tell about them
         recordingBus: talos.control # recordingManager, which records and plays
         recordedBuses: [ig.result, talos.aircraft] # what a recording holds
         recordingFolder: recordings

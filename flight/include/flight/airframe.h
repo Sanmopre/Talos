@@ -68,6 +68,7 @@ struct Start {
     GeoPoint position;
     double heading = 0;     // rad
     double calibrated = 100; // m/s
+    bool toLand = false;    // on its way down to a runway, so it may be lower than others
     bool standing = false;  // on its wheels at this place, where the altitude is that of the ground
 };
 

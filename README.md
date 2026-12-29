@@ -161,8 +161,8 @@ autopilot, and `build/tests/flight_tests` flies the model through everything tha
 
 ## Know before you fly
 
-- Aircraft start in the air. There is no take-off or landing. Only a glider, or an aircraft whose engines have all failed, comes
-  down gently, and is gone then.
+- Aircraft take off from and land on the [runways](docs/orders.md#runway) of the world, but do not taxi. A glider, or an aircraft whose engines
+  have all failed, comes down gently wherever it is, and is gone then.
 - Aircraft that touch each other or the ground explode and are gone. The pilots look out for each other, so
   this is rare.
 - The pilots know the ground only from Iris: they ask it, and climb over mountains or circle up in front of them. See

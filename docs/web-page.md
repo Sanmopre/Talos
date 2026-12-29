@@ -45,7 +45,7 @@ Click on one, in the list or in the view. With ++ctrl++ or ++shift++ you add mor
 | **Record**, **Play recording** | [Keeping what happened](scenarios.md#recording-and-playing) |
 | **About and licenses** | Who made what |
 
-![The dialog to add aircraft](images/add.jpg "A new aircraft begins in the air. There are no runways to take off from.")
+![The dialog to add aircraft](images/add.jpg "A new aircraft begins in the air, on a runway, or just before one.")
 
 ## The instruments
 

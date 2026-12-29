@@ -35,6 +35,10 @@ export function orders(app) {
             route: { title: 'Route', show: route }, circle: { title: 'Circle a point', show: circle }, hold: { title: 'Holding pattern', show: holding },
             search: { title: 'Search an area', show: search }, arrive: { title: 'Be there on time', show: appointment }, line: { title: 'Line in the sky', show: drawnLine },
         } },
+        Runway: { '': {
+            takeOff: { title: 'Take off', off: aircraft.some(a => a.mission?.onGround) ? '' : 'none stands on a runway', show: takeOff },
+            land: { title: 'Land', off: aircraft.some(a => !a.mission?.onGround && a.model.category !== 'glider') ? '' : 'none can do it now', show: land },
+        } },
         Aerobatics: {
             '': {
                 ...each(FIGURES, (id, title) => ({ title, off: able || GENTLE.includes(id) ? '' : 'not with this model', show: (app, box) => figure(app, box, id) })),
@@ -108,6 +112,40 @@ function flares(app, box) {
 
 function bullets(app, box) {
     form(box, '<div class="row"><label>How many <input name="v" type="number" min="1" max="50" value="20" required></label><button>Fire bullets</button></div>', e => app.order('fireBullets', [number(e.v)]));
+}
+
+function takeOff(app, box) {
+    form(box, `<div class="row"><label>Then climb to, ft <input name="v" type="number" step="500" min="500" max="60000" placeholder="3000 above it"></label><button>Take off</button></div>
+        <p class="note">Whatever you order while it rolls, it does once it is up.</p>`, e => app.order('takeOff', [number(e.v)]));
+}
+
+function land(app, box) {
+    const f = form(box, `<div class="row"><label>Airport <select name="airport"><option value="">The nearest one</option></select></label>
+            <label>Runway <select name="runway"><option value="">Into the wind</option></select></label></div>
+        <label>Another one <input name="code" placeholder="Code or name" autocomplete="off"></label>
+        <div class="row"><button>Land</button><button value="again" title="Touch down and take off again at once">Touch and go</button></div>`,
+    (e, button) => app.order('land', [e.code.value.trim() || e.airport.value, e.code.value.trim() ? '' : e.runway.value, button?.value === 'again']));
+    chooseAirport(app, f.elements, () => {
+        const { latitudeDeg, longitudeDeg } = first(app).instruments;
+        return { lat: latitudeDeg, lon: longitudeDeg };
+    });
+}
+
+// Fills the lists of airports and runways of a form with what is near a place. The airport whose card is open on the chart is the first choice.
+export async function chooseAirport(app, { airport, runway }, place) {
+    const at = place(), card = app.world.chart?.airport, start = airport.options[0], best = runway.options[0];
+    const near = await app.fleet.findAirports(at, 300, 400).catch(() => []);
+    // One that is far away can only come from the chart.
+    const list = card && !near.some(a => a.code === card) ? [{ code: card, name: '', runways: [] }, ...near] : near;
+    airport.replaceChildren(...(start?.value === '' ? [start] : []), ...list.map(a => new Option([a.code, a.name.replace(/ (International )?Airport$/, ''), a.distanceKm !== undefined && `${Math.round(a.distanceKm)} km`].filter(Boolean).join(', '), a.code)));
+    if (card) airport.value = card;
+    const runways = () => {
+        const all = list.find(a => a.code === airport.value)?.runways ?? [];
+        runway.replaceChildren(best, ...all.map(r => new Option(`${r.name}, ${Math.round(r.lengthM).toLocaleString('en')} m${r.paved ? '' : ', not paved'}`, r.name)));
+        best.selected = true;
+    };
+    airport.onchange = runways;
+    runways();
 }
 
 function route(app, box) {

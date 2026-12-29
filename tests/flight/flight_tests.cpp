@@ -5,6 +5,7 @@
 //   flight_tests --list
 #include "surveyor.h"
 
+#include "flight/airports.h"
 #include "flight/fleet.h"
 
 #include <cstdio>
@@ -311,6 +312,69 @@ void runwayRefusals()
     const double before = small.state().position.alt;
     brief.fly(8, {});
     measure("lifted with the runway, m", small.state().position.alt - before, 0.8, 1.2);
+}
+
+// The airports as they are published, and the choice of a runway.
+void airports()
+{
+    AirportBook book;
+    book.load(RUNWAY_FILE);
+    measure("airports", double(book.size()), 5000, 20000);
+    check(!book.find("nowhere") && !book.find(""), "found an airport that is not there");
+    const Airport* seville = book.find("svq");
+    check(seville && seville == book.find("LEZL") && seville->runways.size() == 2, "Seville is not in the book");
+    if (!seville) return;
+    const Runway& r = *choose(*seville, "9", {}, 0);
+    check(r.name == "09" && r.label() == "LEZL 09" && r.paved && !choose(*seville, "18", {}, 0), "wrong runway");
+    measure("length, m", r.length(), 3300, 3420);
+    measure("heading, deg", r.heading() * 180 / kPi, 88, 92);
+    // The lowest that anybody starts to land, at the sea.
+    Fleet fleet{MODEL_FOLDER, JSBSIM_FOLDER};
+    for (const Model& m : fleet.models())
+        if (!m.glider) fleet.spawn(m.id, m.id, onFinal(m, r));
+    // Into the wind, which here blows from the west and then from the east.
+    check(choose(*seville, "", {0, 10, 0}, 2000)->name == "27" && choose(*seville, "", {0, -10, 0}, 2000)->name == "09", "with the wind from behind");
+    // By name, near where one is or anywhere, and the nearest that is long enough.
+    const GeoPoint huelva{37.25, -6.95, 1000};
+    check(book.search("Seville", huelva, 2000) == seville && book.search("the airport sevilla", {}, 2000) == seville, "does not find Seville by its name");
+    check(book.search("", huelva, 2500) && distance(book.search("", huelva, 2500)->position(), huelva) < 110000, "no airport near Huelva");
+    check(!book.search("no such place", huelva, 0) && !book.search("", {}, 0), "found an airport that nobody asked for");
+    const auto near = book.near(seville->position(), 100000, 2000, 5);
+    check(near.size() >= 3 && near.front() == seville, "wrong airports near Seville");
+    // A short one into the wind and a long one across: a short run takes the first, a long one the other. A meadow comes last.
+    const auto strip = [](const char* name, double lat, double lon, bool paved) {
+        Runway s;
+        s.airport = "X", s.name = name, s.end = {lat, lon, 0}, s.paved = paved;
+        return s;
+    };
+    const Airport field{"X", "", "", "", {strip("36L", 0.01, 0, true), strip("09", 0, 0.03, true), strip("36R", 0.02, 0, false)}};
+    check(choose(field, "", {-8, 0, 0}, 800)->name == "36L" && choose(field, "", {-8, 0, 0}, 1800)->name == "09", "a runway that does not fit");
+    check(choose(field, "36 right", {}, 0)->name == "36R" && !choose({}, "", {}, 0), "wrong side");
+}
+
+// The air carries an aircraft along from its first moment, wherever the wind comes from.
+void windAtTheStart()
+{
+    for (const std::string id : {"f16", "a320", "c172"}) {
+        Fleet fleet{MODEL_FOLDER, JSBSIM_FOLDER};
+        const Vec3 wind{12, -15, 0};
+        fleet.setWeather({wind, 0});
+        Start start;
+        start.position = {47.3, 11.4, 3000};
+        start.calibrated = fleet.findModel(id)->cruiseSpeed;
+        const Aircraft& a = fleet.spawn("a", id, start);
+        const auto look = [&](const std::string& when) {
+            const State& s = a.state();
+            measure(id + " calibrated, m/s, " + when, s.calibrated, 0.93 * start.calibrated, 1.07 * start.calibrated);
+            measure(id + " sideslip, deg, " + when, s.beta * 180 / kPi, -3, 3);
+            const Vec3 air = s.velocity - wind;
+            measure(id + " sideways through the air, m/s, " + when, -std::sin(s.heading) * air.x + std::cos(s.heading) * air.y, -8, 8);
+        };
+        look("at once");
+        measure(id + " from the start, m", norm(offsetNed(start.position, a.state().position)), 0, 60);
+        for (int i = 0; i < 5; ++i) fleet.advance(1);
+        look("after 5 s");
+    }
 }
 
 // ---------------------------------------------------------------------------------------------- one aircraft, any model
@@ -2269,6 +2333,8 @@ int main(int argc, char** argv)
     cases.emplace_back("runway-orders/touch-and-go", touchAndGo);
     cases.emplace_back("runway-orders/go-around", goesAround);
     cases.emplace_back("runway-orders/refusals", runwayRefusals);
+    cases.emplace_back("airports/book", airports);
+    cases.emplace_back("runway-wind/at-the-start", windAtTheStart);
     for (const char* id : {"f16", "t38", "p51d"}) {
         cases.emplace_back(std::string("together/loop/") + id, [id] { figureTogether(id, Figure::loop); });
         cases.emplace_back(std::string("together/barrel-roll/") + id, [id] { figureTogether(id, Figure::barrelRoll); });

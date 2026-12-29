@@ -10,7 +10,7 @@ import { choice, setChoice } from './ground.js';
 import { gamepad, setTaste, taste } from './hand.js';
 import { Happenings } from './happenings.js';
 import { Menu } from './menu.js';
-import { parts } from './orders.js';
+import { chooseAirport, parts } from './orders.js';
 import { flyPicture, picture } from './picture.js';
 import { drawHorizon } from './horizon.js';
 import { Radio } from './radio.js';
@@ -91,7 +91,7 @@ Object.assign(app, {
     setView: (view, name) => setView(view, name),
     playScenario: id => playScenario(SCENARIOS[id]),
     stopScenario: () => { const plays = Boolean(stopScenario); stopScenario?.(); return plays; },
-    addAircraft: (model, count, team) => addAircraft({ model, count, team }),
+    addAircraft: (model, count, team, where = {}) => addAircraft({ model, count, team, ...where }),
 });
 
 app.flying = new Flying(app, $('hud'));
@@ -354,7 +354,7 @@ for (const button of document.querySelectorAll('[data-open]')) {
     button.onclick = () => {
         const dialog = $(button.dataset.open);
         if (dialog.id === 'weather') for (const [key, value] of Object.entries(fleet.weather)) dialog.querySelector(`[name=${key}]`).value = value;
-        if (dialog.id === 'spawn') aboutModel();
+        if (dialog.id === 'spawn') prepareSpawn();
         if (dialog.id === 'ground') prepareGround();
         if (dialog.id === 'fly') prepareFlight();
         if (dialog.id === 'effects_choice') showEffects();
@@ -380,13 +380,25 @@ function aboutModel() {
 }
 spawnForm.model.onchange = aboutModel;
 
-$('spawn').onclose = () => {
-    if ($('spawn').returnValue !== 'ok') return;
-    addAircraft({ model: spawnForm.model.value, name: spawnForm.name.value, count: Number(spawnForm.count.value), team: spawnForm.team.value, heading: Number(spawnForm.heading.value), altitude: Number(spawnForm.altitude.value) });
+function prepareSpawn() {
+    aboutModel();
+    // With the card of an airport open, that is probably where.
+    spawnForm.where.value = world.chart.airport ? 'runway' : 'air';
+    spawnForm.where.onchange();
+    chooseAirport(app, spawnForm, () => world.centre);
+}
+spawnForm.where.onchange = () => {
+    for (const part of $('spawn').querySelectorAll('[data-where]')) part.hidden = !part.dataset.where.split(' ').includes(spawnForm.where.value);
 };
 
-// Puts aircraft in the middle of the view and picks them. Without a name they get the next free ones of their model. Resolves to their names.
-async function addAircraft({ model, name, count = 1, team = 'neutral', heading = 90, altitude = fleet.models.find(m => m.id === model).cruiseAltitudeFt }) {
+$('spawn').onclose = () => {
+    if ($('spawn').returnValue !== 'ok') return;
+    addAircraft({ model: spawnForm.model.value, name: spawnForm.name.value, count: Number(spawnForm.count.value), team: spawnForm.team.value, heading: Number(spawnForm.heading.value), altitude: Number(spawnForm.altitude.value),
+        airport: spawnForm.where.value === 'air' ? '' : spawnForm.airport.value || 'none', runway: spawnForm.runway.value, onFinal: spawnForm.where.value === 'final' });
+};
+
+// Puts aircraft in the middle of the view, or at an airport, and picks them. Without a name they get the next free ones of their model. Resolves to their names.
+async function addAircraft({ model, name, count = 1, team = 'neutral', heading = 90, altitude = fleet.models.find(m => m.id === model).cruiseAltitudeFt, airport = '', runway = '', onFinal = false }) {
     const at = world.centre, names = [], numbered = !name || count > 1, stem = (name ?? model).replace(/_\d+$/, '');
     let number = Number(name?.match(/_(\d+)$/)?.[1] ?? 1);
     for (let i = 0; i < count; ++i, ++number) {
@@ -394,7 +406,7 @@ async function addAircraft({ model, name, count = 1, team = 'neutral', heading =
         const its = numbered ? `${stem}_${number}` : name;
         // Several of them start side by side.
         const metres = i * 250, angle = ((heading + 90) * Math.PI) / 180;
-        const reply = await fleet.spawn({
+        const reply = airport ? await fleet.spawnAtAirport({ name: its, model, team, airport, runway, onFinal }) : await fleet.spawn({
             name: its, model, team, headingDeg: heading, altitudeFt: altitude,
             latitudeDeg: at.lat + (Math.cos(angle) * metres) / 111320,
             longitudeDeg: at.lon + (Math.sin(angle) * metres) / (111320 * Math.cos((at.lat * Math.PI) / 180)),

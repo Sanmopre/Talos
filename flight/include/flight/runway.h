@@ -13,6 +13,7 @@ struct Runway {
     GeoPoint start, end;       // the middle of both ends, on the ground
     double width = 45;         // m
     double displaced = 0;      // m from the start to where landing aircraft may touch down
+    bool paved = true;
     std::vector<double> profile; // m, heights evenly spaced from start to end, or empty if it is a plain slope
 
     std::string label() const { return airport + " " + name; }

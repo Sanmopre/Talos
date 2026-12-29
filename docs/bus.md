@@ -37,7 +37,7 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | | `detonationBus` | out | `detonationManager` | `ig.result` |
 | | `contactBus` | out | `talos.Contact` | `local.contacts` |
 | | `platformBus` | in | The platforms of other programs | `ig.result` |
-| | `terrainBus` | in | The `RequestManager` of Iris, which knows the ground: the `publishBus` of its configuration | `iris.control` |
+| | `terrainBus` | in | The `RequestManager` and the `AirportManager` of Iris, which know the ground and the runways: the `publishBus` of its configuration | `iris.control` |
 | | `recordingBus` | out | `recordingManager` | `talos.control` |
 | | `recordedBuses` | in | What a recording holds: everything on these buses | `[ig.result, talos.aircraft]` |
 | | `controlBus` | in | sen's web server, the `controlBusName` of `jsonrpc`, which has to see the fleet leave before a recording plays | `local.jsonrpc_control` |
@@ -221,6 +221,21 @@ What the pilots do with it, with [pictures](iris.md#mountains):
 Iris only knows the ground that it has loaded for its cameras. Where it knows nothing the ground is the sea level. Its heights are
 above the WGS84 ellipsoid, like the positions of the aircraft, so over Spain its sea is at about 50 m.
 
+### The runways, from Iris
+
+Who starts on a runway or lands on one has to know exactly where it is and how high. Iris publishes the airports of the world as
+`airport_manager` (`ig_interface.AirportManager`) on the same `terrainBus`, with the heights of the runways measured on the terrain
+that it shows. An older Iris (interface 1.1) does not have it; [its documentation](https://sanmopre.github.io/Iris/features/airports/) says what else
+it can answer, and any other program can ask it too.
+
+- **An aircraft that starts at an airport** comes as soon as Iris has answered `getAirport`, which takes a moment. If Iris is not there,
+  or silent for 2 seconds, the runway is taken from `runwayFile` of `fleetManager`: the published runways of 6600 airports, with
+  heights above the sea.
+- **One that lands** sets off at once, by that file.
+- **While somebody uses a runway**, within 40 km, Iris is asked about it again every 3 seconds, once for all aircraft there. Its terrain
+  gets finer when a camera comes closer, and the wheels follow what it shows, gently.
+- `runway` and `onGround` of the `mission` tell which runway an aircraft uses, and whether it is on its wheels.
+
 ## Flying with other programs
 
 Whatever is an `rpr.Platform` on the `platformBus` and comes from another program is a **contact**: `Aircraft`, `GroundVehicle`,
@@ -303,13 +318,18 @@ A refused command changes nothing.
 | `fireBullets` | 1 to 50 bullets straight ahead, ten a second, only for the picture |
 | `fail` | Breaks something: `engineFailure`, `flameOut`, `engineFire`, `fuelLeak`, `flapsStuck`, `gearStuck`, `rudderStuck`, `aileronsStuck`, `hydraulics` or `wingDamage`. The second argument is the engine, from 1; 0 is the first that runs. `failures` of the model says what it can have |
 | `repair` | Makes everything work again. What is broken now is in the property `troubles` |
+| `takeOff` | From the runway that it stands on. What it is told until it is up it does afterwards |
+| `land` | At an airport by its code or name, or at the nearest; on a runway, or on the best one in this wind; with a stop or as a touch-and-go |
 | `levelOff` | Drops the task |
 
 | On `fleetManager` | What |
 |---|---|
 | `spawn`, `remove` | Adds an aircraft in the air, or takes one away |
+| `spawnAtAirport` | Adds an aircraft that stands on a runway, or that is about to land on it |
+| `findAirports` | The airports around a place, with their runways |
 | `setWeather` | Wind and turbulence |
 | `detonate` | Shows an explosion |
+| `news` | An event: something worth telling that is not about one aircraft, such as why one could not come |
 
 | On `commandManager` | What |
 |---|---|

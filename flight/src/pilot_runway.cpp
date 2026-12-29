@@ -51,6 +51,7 @@ Start onFinal(const Model& model, const Runway& runway)
     start.position = runway.at(-away);
     start.position.alt = runway.height(0) + gateHeight(model);
     start.heading = runway.heading();
+    start.toLand = true;
     start.calibrated = std::max(1.3 * model.approachSpeed, 1.2 * model.minSpeed);
     return start;
 }

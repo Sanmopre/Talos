@@ -2,6 +2,7 @@
 
 #include "stl/talos/talos.stl.h"
 
+#include "flight/airports.h"
 #include "flight/fleet.h"
 
 #include "rpr/rpr-physical_v2.0.xml.h"
@@ -30,6 +31,7 @@ flight::Weather toFlight(const Weather& weather);
 flight::Start toFlight(const Start& start, const flight::Model& model);
 
 ModelInfo describe(const flight::Model& model);
+AirportInfo describe(const flight::Airport& airport, const flight::GeoPoint& from);
 Instruments readInstruments(const flight::Aircraft& aircraft);
 TroubleList readTroubles(const flight::Systems& systems);
 Mission readMission(const flight::Pilot& pilot);

@@ -1,5 +1,6 @@
 #include "stl/guests/guests.stl.h"
 
+#include "ig_interface/airports.stl.h"
 #include "ig_interface/request_manager.stl.h"
 #include "iris/feedback.stl.h"
 #include "iris/iris.stl.h"
@@ -7,6 +8,7 @@
 
 #include "sen/kernel/component_api.h"
 
+#include <array>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -59,6 +61,47 @@ protected:
                                                                        const ig_interface::CoordinateSystemType&) override { return {}; }
 };
 
+// Seville, 100 m higher than it is, and an airfield of its own that nobody else knows. Each answer has the ground at its latest height.
+class Airports final : public ig_interface::AirportManagerBase {
+    SEN_NOCOPY_NOMOVE(Airports)
+
+public:
+    Airports() : AirportManagerBase("airport_manager", 2, "a stand-in") {}
+    ~Airports() override = default;
+
+protected:
+    ig_interface::MaybeAirport getAirportImpl(const std::string& code) override
+    {
+        if (code == "LEZL") return airport(code, "09", "27", {37.4179, -5.91208}, {37.417999, -5.8741}, 130);
+        if (code == "ZZTEST") return airport(code, "18", "36", {37.62, -5.90}, {37.60, -5.90}, 210);
+        return {};
+    }
+    ig_interface::AirportSummaryList findAirportsImpl(const ig_interface::AirportQuery&) override { return {}; }
+    ig_interface::MaybeAirportStart getTakeOffStartImpl(const std::string&, const std::string&, ig_interface::RunwayMeters) override { return {}; }
+    ig_interface::MaybeAirportStart getApproachStartImpl(const std::string&, const std::string&, ig_interface::RunwayMeters, ig_interface::GlideAngleDeg) override { return {}; }
+
+private:
+    static ig_interface::Airport airport(const std::string& code, const char* one, const char* other, std::array<double, 2> from, std::array<double, 2> to, double height)
+    {
+        ig_interface::Runway r;
+        const auto direction = [&](const char* name, std::array<double, 2> at) {
+            ig_interface::RunwayDirection d;
+            d.name = name;
+            d.start.lat = at[0], d.start.lon = at[1], d.start.alt = height;
+            return d;
+        };
+        r.first = direction(one, from);
+        r.second = direction(other, to);
+        r.width = 45;
+        r.paved = r.measured = true;
+        for (int i = 0; i <= 20; ++i) r.profile.push_back(height);
+        ig_interface::Airport a;
+        a.code = a.name = code;
+        a.runways.push_back(r);
+        return a;
+    }
+};
+
 class Feedback final : public iris::ViewFeedbackBase {
     SEN_NOCOPY_NOMOVE(Feedback)
 
@@ -83,6 +126,8 @@ public:
         bus_->add(control_);
         requests_ = std::make_shared<Requests>(getPublishBus());
         bus_->add(requests_);
+        airports_ = std::make_shared<Airports>();
+        bus_->add(airports_);
         views_ = api.selectAllFrom<iris::BaseViewInterface>(getViewBus());
         sensors_ = api.selectAllFrom<iris::BaseSensorInterface>(getViewBus());
     }
@@ -143,6 +188,7 @@ private:
     std::shared_ptr<sen::ObjectSource> bus_;
     std::shared_ptr<Control> control_;
     std::shared_ptr<Requests> requests_;
+    std::shared_ptr<Airports> airports_;
     std::shared_ptr<sen::Subscription<iris::BaseViewInterface>> views_;
     std::shared_ptr<sen::Subscription<iris::BaseSensorInterface>> sensors_;
     std::map<std::string, std::shared_ptr<Feedback>> feedback_;

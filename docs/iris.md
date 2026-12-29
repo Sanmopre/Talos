@@ -55,6 +55,12 @@ An aircraft that cannot climb fast enough circles up in front of the mountains f
 
 In these two pictures a stand-in for Iris answers, with the heights that the page draws. How often the pilots ask, and how to limit it, is in [the ground, from Iris](bus.md#the-ground-from-iris).
 
+## Runways
+
+An aircraft on a runway should stand on it, not in it. Iris knows the airports of the world and how high its own terrain is there, so the pilots ask it, and touch down on what you see. An Iris that does not know them yet (interface 1.1), or none at all, does no harm: the pilots then use the published heights, which can be some metres off, and about 50 m over Spain, where Iris counts from another level.
+
+What goes back and forth is in [the runways, from Iris](bus.md#the-runways-from-iris).
+
 ## Smooth pictures
 
 Close formations are hard to show. At 250 m/s, a position that is one frame old is already four metres off, and a wingman that jumps by four metres looks drunk.

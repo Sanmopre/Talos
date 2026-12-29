@@ -17,6 +17,7 @@ Say **who**, then **what**. If you leave out who, it goes to those who are chose
 | Who | "Viper one", "Vipers", "Blue team", "Viper one and Herky", "Everybody" |
 | Where to | "turn left heading two seven zero", "turn right 30 degrees", "break left", "go north", "orbit" |
 | Height, speed | "climb to 25,000 feet", "descend to flight level one five zero", "climb to angels 20", "speed 350 knots" |
+| Runways | "cleared for take-off", "take off and climb to 5,000 feet", "land", "land at Seville, runway two seven", "touch and go at lima echo zulu lima" |
 | Figures | "do a barrel roll to the left", "Immelmann", "fly a zoom climb" |
 | With others | "join on Viper two", "follow Herky", "high yo-yo on Toro one", "attack the red team", "shake off Toro one", "fox two on Toro one" |
 | For show | "drop six flares", "smoke on", "guns" |

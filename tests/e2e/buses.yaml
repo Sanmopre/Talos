@@ -24,6 +24,7 @@ build:
         platformBus: their.platforms
         terrainBus: their.iris
         terrainQuestionsPerSecond: 20
+        runwayFile: web/data/runways.txt
         recordingBus: my.recordings
         recordedBuses: [my.entities, my.aircraft]
         recordingFolder: build/recordings

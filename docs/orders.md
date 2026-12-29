@@ -36,6 +36,20 @@ Turn, climb, descend, go faster or slower. A new altitude or speed does not end 
 
 ![Drawing a line in the sky](images/line.jpg "The little graph on the right is the height along the line.")
 
+## Runway
+
+**Take off** is for whoever stands on a runway. The pilot waits until nobody is in the way, opens the throttle, lifts the nose at the right speed and climbs straight ahead, 3000 ft unless you say otherwise. What you order in the meantime comes after that.
+
+**Land** brings an aircraft down at the nearest airport with a runway that is long enough, or at the one that you choose: from the list, by its code, or by its name. Click an airport on the map first, and it is already filled in. Unless you name a runway, the pilot takes the one into the wind.
+
+![An order to land](images/land.jpg "Any airport will do. The pilot finds the way.")
+
+It joins the approach a good 15 km out and comes down at three degrees. If somebody is on the runway, or the wind pushes it off, it goes around and tries again, up to three times. After landing it stops on the runway, ready to take off once more. **Touch and go** does not stop.
+
+There are no taxiways: aircraft stay on the runway, where they are in the way of others. A glider cannot do any of this, and a pilot refuses a runway that is too short, or too much wind from behind or from the side.
+
+To put a new one on a runway, or in the air before it, press **More > Add aircraft** and choose **Where**.
+
 ## Formation
 
 Pick a shape, the leader and the spacing, and press **Join up**. There are fourteen shapes: vic, echelon to either side, line abreast, trail, diamond, finger four, fluid four, box, wall, combat spread, arrow, a big V of nine, and a stack.

@@ -47,7 +47,7 @@ export class Fleet extends EventTarget {
         const control = {
             added: (name, values) => this.#control(name, values),
             changed: (name, values) => this.#control(name, values),
-            event: (name, event, args) => this.#tell(event, args),
+            event: (name, event, args) => this.#tell(event, event === 'news' ? { name: 'Fleet', text: args[0] } : args),
         };
         await this.sen.watch('fleet', `SELECT talos.FleetManager FROM ${fleetBus}`, control);
         await this.sen.watch('command', `SELECT talos.CommandPost FROM ${commandBus}`, control);
@@ -153,6 +153,16 @@ export class Fleet extends EventTarget {
     // start: { name, model, latitudeDeg, longitudeDeg, altitudeFt, headingDeg, speedKt, team }
     spawn(start) {
         return this.sen.invoke('fleet', 'fleetManager', 'spawn', { altitudeFt: 10000, headingDeg: 0, speedKt: 0, team: 'neutral', ...start });
+    }
+
+    // start: { name, model, airport, runway ('' for the best one in this wind), onFinal, team }. It may come a moment after the answer.
+    spawnAtAirport(start) {
+        return this.sen.invoke('fleet', 'fleetManager', 'spawnAtAirport', { runway: '', onFinal: false, team: 'neutral', ...start });
+    }
+
+    // The nearest first: [{ code, name, latitudeDeg, longitudeDeg, elevationFt, distanceKm, runways: [{ name, headingDeg, lengthM, paved }] }]
+    findAirports({ lat, lon }, rangeKm = 200, runwayM = 0) {
+        return this.sen.invoke('fleet', 'fleetManager', 'findAirports', lat, lon, rangeKm, runwayM);
     }
 
     remove(name) {

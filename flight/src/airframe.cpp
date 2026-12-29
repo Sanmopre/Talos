@@ -150,8 +150,6 @@ void Airframe::start(const Start& start, const Weather& weather)
     firm_ = start.standing;
     ic->SetAltitudeASLFtIC((start.position.alt + (start.standing ? wheels : 0)) / kFoot);
     ic->SetPsiDegIC(start.heading / kDeg);
-    // Starting makes JSBSim forget every other wind.
-    if (!start.standing) ic->SetWindNEDFpsIC(weather.wind.x / kFoot, weather.wind.y / kFoot, weather.wind.z / kFoot);
     if (start.standing) ic->SetVgroundFpsIC(0);
     else ic->SetVcalibratedKtsIC(start.calibrated / kKnot);
     if (start.standing) fdm.GetPropagate()->SetTerrainElevation(ground_ / kFoot);
@@ -169,8 +167,13 @@ void Airframe::start(const Start& start, const Weather& weather)
     for (const auto& [name, value] : impl_->model.setup) impl_->set(name, value);
     impl_->set("atmosphere/randomseed", impl_->seed);
     exposed_ = start.standing ? 0 : 1;
-    setWeather(weather);
     if (!fdm.RunIC()) throw std::runtime_error("JSBSim cannot start " + impl_->model.jsbsim);
+    // Starting makes JSBSim forget the wind. The air carries the aircraft along from the first moment.
+    setWeather(weather);
+    if (!start.standing) {
+        auto& propagate = *fdm.GetPropagate();
+        propagate.SetInertialVelocity(propagate.GetInertialVelocity() + propagate.GetTl2i() * JSBSim::FGColumnVector3(weather.wind.x / kFoot, weather.wind.y / kFoot, weather.wind.z / kFoot));
+    }
     startEngines();
     // The wheels are where they belong from the first moment, not on their way.
     if (auto pos = impl_->node("gear/gear-pos-norm")) pos->setDoubleValue(start.standing);

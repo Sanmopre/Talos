@@ -24,9 +24,13 @@ Yes, if you [allow it](start.md#in-your-browser-instead). There is no password, 
 
 It tells you: too little height, the wrong aircraft, something broken. The answer is in the menu, in the radio and in your ears.
 
-**Why do they not take off or land?**
+**Can they take off and land?**
 
-That is not built. Aircraft begin in the air. Only a glider, or an aircraft whose engines have all failed, comes down gently, and is gone then.
+Yes, at the airports of the world: see [Runway](orders.md#runway). They do not taxi. A glider, or an aircraft whose engines have all failed, comes down gently wherever it is, and is gone then.
+
+**Why does it not want to take off again after landing?**
+
+The rest of the runway is too short, and it cannot turn round on the ground. Remove it and add another one at the beginning of the runway.
 
 **An aircraft flew through a mountain.**
 

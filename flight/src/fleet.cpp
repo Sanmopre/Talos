@@ -34,11 +34,10 @@ constexpr double kHardest = 5;       // m/s, the hardest touchdown on a runway t
 constexpr double kRunwayMoves = 0.3; // m/s, how fast the ground below the wheels follows a better known height
 
 // So far behind the wanted position that the aircraft gets there just when it has settled.
-Start before(const Start& start, double trueSpeed)
+Start before(const Start& start, const Vec3& velocity)
 {
     Start s = start;
-    const double back = -trueSpeed * kSettleTime;
-    s.position = moved(start.position, {back * std::cos(start.heading), back * std::sin(start.heading), 0});
+    s.position = moved(start.position, Vec3{velocity.x, velocity.y, 0} * -kSettleTime);
     return s;
 }
 
@@ -49,7 +48,7 @@ Aircraft::Aircraft(std::string name, const Model& model, const std::string& jsbs
     : name_(std::move(name)), model_(model), airframe_(model, jsbsimRoot, seed), autopilot_(model), pilot_(model), systems_(model)
 {
     airframe_.start(start, weather);
-    Start early = before(start, norm(airframe_.state().velocity));
+    Start early = before(start, airframe_.state().velocity);
     // Without an engine it goes down and slows meanwhile: see where that leads, and start again from the right place.
     for (int again = model.glider ? 2 : 0; again >= 0; --again) {
         airframe_.start(early, weather);
@@ -326,7 +325,7 @@ Aircraft& Fleet::spawn(const std::string& name, const std::string& modelId, cons
     const Model* model = &modelFor(name, modelId);
     if (std::abs(start.position.lat) > 85 || std::abs(start.position.lon) > 180)
         throw std::invalid_argument("that is not a position on the map");
-    const double lowest = terrain_.height(start.position).value_or(0) + 300;
+    const double lowest = terrain_.height(start.position).value_or(0) + (start.toLand ? 60 : 300);
     if (start.position.alt < lowest || start.position.alt > model->ceiling)
         throw std::invalid_argument(model->name + " can start between " + std::to_string(int(std::ceil(lowest / kFoot / 100)) * 100) + " ft and " +
                                     std::to_string(int(model->ceiling / kFoot)) + " ft");
