@@ -1,12 +1,13 @@
 // Reads a 3D model of Tacview and cuts out the parts that move, as shapes.js says.
 import { BufferAttribute, BufferGeometry, Vector3 } from '../vendor/three.js';
+import { addVersions } from './lod.js';
 import { SHAPES } from './shapes.js';
 
 const FOLDER = new URL('../models/tacview/', import.meta.url);
 const CREASE = Math.cos((40 * Math.PI) / 180); // faces that meet at less than this look like one round surface
 const models = new Map();
 
-// The pieces of a model: [{ geometry, disc (whether it is one of a rotor), move, pivot, axis, turn }]. Read once and shared by all who show it.
+// The pieces of a model: [{ geometry, disc (whether it is one of a rotor), move, pivot, axis, turn, and what lod.js adds }]. Read once and shared by all who show it.
 export function piecesOf(id) {
     if (!models.has(id)) {
         const reading = read(SHAPES[id]);
@@ -21,7 +22,9 @@ async function read(shape) {
     const answer = await fetch(new URL(`${encodeURIComponent(shape.file)}.gz`, FOLDER));
     if (!answer.ok) throw new Error(`${shape.file}: ${answer.status}`);
     const text = await new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).text();
-    return piecesFrom(text, shape);
+    const pieces = piecesFrom(text, shape);
+    addVersions(pieces);
+    return pieces;
 }
 
 export const piecesFrom = (text, shape) => cutUp(smooth(parse(text)), shape);

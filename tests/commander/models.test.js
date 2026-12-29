@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { Quaternion, Vector3 } from '../../web/vendor/three.js';
+import { addVersions, unseen, versionFor } from '../../web/js/lod.js';
 import { piecesFrom } from '../../web/js/model.js';
 import { SHAPES } from '../../web/js/shapes.js';
 
@@ -57,6 +58,41 @@ test('cutting loses nothing of a model', () => {
     for (const id of aircraft) {
         const { file, scale, props } = SHAPES[id], whole = area(piecesFrom(textOf({ file }), { scale, props }));
         assert.ok(Math.abs(area(pieces[id]) / whole - 1) < 1e-3, id);
+    }
+});
+
+// Every corner that a geometry draws, with its normal, in the order of the triangles.
+function drawnBy({ index, attributes: { position: { array: p }, normal: { array: n } } }) {
+    return Array.from(index?.array ?? Array(p.length / 3).keys(), i => [...p.subarray(3 * i, 3 * i + 3), ...n.subarray(3 * i, 3 * i + 3)]);
+}
+
+test('an aircraft that is large in the window is drawn exactly, and a small one with much less', async () => {
+    for (const [id, list] of Object.entries(pieces)) {
+        await addVersions(list, async () => {});
+        const { nose, tail, scale } = SHAPES[id], metre = pixels => pixels / ((tail - nose) * scale), count = versions => versions.reduce((sum, v) => sum + v.geometry.index.count, 0);
+        for (const piece of list) {
+            assert.deepEqual(drawnBy(piece.versions[0].geometry), drawnBy(piece.geometry), id);
+        }
+        const body = list.filter(p => !p.disc).reduce((a, b) => (b.geometry.attributes.position.count > a.geometry.attributes.position.count ? b : a));
+        assert.equal(versionFor(body.versions, metre(400)), body.versions[0], id);
+        assert.equal(versionFor(list.whole, metre(400)), undefined, id);
+        // As far away as they get, they are not quite 49 pixels long in a window that is 1080 high.
+        const small = versionFor(list.whole, metre(49)), all = count(list.filter(p => !p.disc).map(p => p.versions[0]));
+        assert.ok(small && small.geometry.index.count < 0.8 * all, `${id}: ${small?.geometry.index.count} of ${all}`);
+    }
+});
+
+test('the lighter versions of a model are as large as the exact one, within what they say', () => {
+    for (const [id, list] of Object.entries(pieces)) {
+        const box = geometry => { geometry.computeBoundingBox(); return [...geometry.boundingBox.min.toArray(), ...geometry.boundingBox.max.toArray()]; };
+        for (const { versions } of list) {
+            for (const { geometry, error } of versions.slice(1)) {
+                if (!geometry.index.count) continue; // smaller than one can see
+                const exact = box(versions[0].geometry);
+                box(geometry).forEach((v, i) => assert.ok(Math.abs(v - exact[i]) <= error + 1e-4, `${id}: ${v} instead of ${exact[i]}, not within ${error}`));
+            }
+        }
+        assert.ok(list.whole.every((v, i) => unseen(v.error, 0.5 / v.error) && (!i || v.error > list.whole[i - 1].error)), id);
     }
 });
 
