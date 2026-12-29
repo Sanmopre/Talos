@@ -61,6 +61,15 @@ build:
         # The cameras to begin with. More can be made on the web page, which can also copy them for these two lists.
         startSensors: []
         startCameras: []
+      # Receives the live video of Iris, and hands it to the page: More > Cameras > Live video.
+      - class: talos.VideoManagerImpl
+        name: videoManager
+        bus: talos.control # The same as for cameraManager, where the page looks for it.
+        irisBus: iris.control # where Iris has its video streams: the publishBus of its configuration
+        listenAddress: 127.0.0.1 # Who may watch. 0.0.0.0 lets other computers in, as for the page above.
+        pagePort: 8090 # where the page gets the videos, or the next free one. 0 to receive none.
+        irisAddress: 127.0.0.1 # this computer, as Iris reaches it. Change it if Iris runs on another one.
+        firstIrisPort: 8100 # Iris sends each picture to a port of its own, from here up
       - class: talos.WebFolderImpl
         name: pageManager
         bus: local.talos_page

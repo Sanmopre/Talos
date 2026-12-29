@@ -36,7 +36,28 @@ A **sensor** is what a camera sees through, and several cameras can share one. *
 
 ![Looking through a camera behind the F-16](images/camera-through.jpg "Looking through a camera behind the F-16.")
 
-Where each camera goes in the window of Iris, and streaming its picture, are settings of Iris itself.
+Where each camera goes in the window of Iris is a setting of Iris itself.
+
+## Live video
+
+You do not have to look at the window of Iris to see what the cameras see. Switch on **Live video from Iris** at the top of the panel **More > Cameras**, and each camera gets a window here, live.
+
+![TALOS with three live windows from Iris: a large one behind an F-16, and two small ones below it](images/video.jpg "Three cameras of the real Iris, live in TALOS: behind viper1, on a gimbal below its wingman, and in front of its nose. This computer had no graphics card, so Iris drew less than one picture a second.")
+
+- **The switch is off at first**, and TALOS remembers what you chose. While it is on, new cameras show up by themselves.
+- **The buttons below the switch** choose which pictures you see. Besides your cameras there are the **own camera of Iris**, which somebody flies there by hand, and the **window of Iris** with everything on it.
+- **Live video** next to the name of a camera does the same for that one.
+- **⤢**, or a click on the picture, makes it large. **✕** closes it.
+- Each window tells the size of the picture and how many come per second. If nothing comes, it says why.
+
+Iris only makes a video while somebody watches it. Close the window, and Iris stops a few seconds later and has its old settings back. Up to six pictures are shown at once.
+
+The size of a picture is the one that the camera has in the window of Iris. A camera without a place there comes as a square of 512 pixels.
+
+!!! note "Iris on another computer"
+    Iris sends the video to TALOS, so it has to know where that is. In [config/talos.yaml](../config/talos.yaml), under `videoManager`, set `irisAddress` to the address of the computer with TALOS, such as `192.168.1.20`, and let the ports from 8100 up through its firewall. On one computer there is nothing to set.
+
+How it works, and how your own program can watch too, is in [live video from Iris](bus.md#live-video-from-iris).
 
 ## Mountains
 
