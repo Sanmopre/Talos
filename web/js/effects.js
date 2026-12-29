@@ -68,7 +68,7 @@ export class Effects {
         this.#hologram = new Hologram(app, hologram);
         happenings.addEventListener('happened', ({ detail }) => this.#happened(detail));
         world.onScene = eye => this.#scene(eye);
-        world.onSnap = snap => this.#lives.draw(this.#shows('windows') && this.#quiet && this.#roomy && world.diving === null, snap);
+        world.onSnap = snap => this.#lives.draw(this.#shows('windows') && !app.videos.shown && this.#quiet && this.#roomy && world.diving === null, snap);
         const before = world.onDrawn;
         world.onDrawn = (w, h) => { before(w, h); this.#draw(w, h); };
     }
@@ -203,7 +203,7 @@ export class Effects {
         pen.clearRect(0, 0, w, h);
         this.#age(now);
         // Without a picture there was no turn for the windows, which only the view can give.
-        if (!this.#shows('windows') || !this.#quiet || this.#app.world.plain) this.#lives.draw(false);
+        if (!this.#shows('windows') || this.#app.videos.shown || !this.#quiet || this.#app.world.plain) this.#lives.draw(false);
         this.#hologram.draw(now);
         this.#card.hidden = true;
         this.#feed.hidden = !this.#shows('feed') || !this.#quiet;

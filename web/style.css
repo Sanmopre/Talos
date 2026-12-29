@@ -100,7 +100,7 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 
 #hud { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #give_back { display: none; position: fixed; right: var(--gap); top: var(--gap); }
-.flying :is(header, #roster, #panel, #menu, #more, #cameras, #radio, #credit, #reads, #events, #lives, #hologram, #labels .plane, #labels .target) { display: none !important; }
+.flying :is(header, #roster, #panel, #menu, #more, #cameras, #radio, #credit, #reads, #events, #lives, #videos, #hologram, #labels .plane, #labels .target) { display: none !important; }
 .flying #give_back { display: block; }
 .flying #hint { top: 126px; }
 #fly { width: 440px; }
@@ -116,6 +116,8 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #camera_box .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
 #camera_box > .row { align-items: center; }
 #camera_box > .row .note { min-width: 74px; }
+#camera_video { display: grid; gap: 7px; border-block: 1px solid var(--line); padding-block: 9px; }
+#camera_video .check { color: var(--ink); font-size: 13px; font-weight: 600; }
 #camera_box ul { --team: #ffe08a; }
 #camera_box ul .num, #camera_box ul small { color: var(--soft); font-size: 12px; }
 #camera_box ul small { white-space: normal; overflow-wrap: anywhere; }
@@ -181,6 +183,20 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 .live b { margin-right: auto; color: var(--team); text-shadow: 0 0 4px #000, 0 0 4px #000; }
 .live button { min-height: 20px; padding: 0 8px; font-size: 10px; background: rgb(6 14 20 / .6); }
 
+/* Live video from Iris, in the same place. They fill it from the bottom, next to the panel on the right. */
+#videos { position: fixed; left: 428px; right: 368px; bottom: 26px; max-height: calc(100dvh - 104px); display: flex; flex-wrap: wrap-reverse; align-content: flex-start; gap: 10px; overflow: hidden; pointer-events: none; }
+.video { position: relative; width: 274px; aspect-ratio: 16 / 9; border: 1px solid rgb(127 227 240 / .5); background: #000; overflow: hidden; pointer-events: auto; }
+.video.large { order: 1; width: min(100%, (100dvh - 290px) * 16 / 9); }
+.video canvas { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
+.video:not(.live_now) canvas { opacity: .25; }
+.video p { position: absolute; inset: 24px 10px 0; display: grid; place-items: center; text-align: center; font-size: 12px; overflow-wrap: anywhere; pointer-events: none; }
+.video > div { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 8px; font-size: 12px; background: linear-gradient(rgb(0 0 0 / .55), transparent); }
+.video b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 0 4px #000; }
+.video b::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--soft); vertical-align: 1px; }
+.video.live_now b::before { background: #ff6b5c; box-shadow: 0 0 7px #ff6b5c; }
+.video span { margin-left: auto; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 0 4px #000; }
+.video button { min-height: 20px; padding: 0 8px; font-size: 10px; background: rgb(6 14 20 / .6); }
+
 /* An aircraft as lines of light. */
 #hologram { position: fixed; left: 282px; right: calc(340px + 2 * var(--gap)); top: 78px; bottom: 226px; border: 1px solid rgb(127 227 240 / .35); border-radius: var(--round); overflow: hidden; background: radial-gradient(ellipse at 50% 55%, rgb(8 38 50 / .975), rgb(3 9 14 / .985) 72%); box-shadow: 0 0 40px rgb(70 200 230 / .14), var(--shade); }
 /* What happens meanwhile is told in its corner. */
@@ -219,6 +235,7 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 @media (max-width: 860px) {
   #events { left: 44vw; top: auto; bottom: 208px; width: auto; right: var(--gap); }
   #reads { display: none; }
+  #videos { left: var(--gap); right: var(--gap); bottom: 208px; z-index: 1; }
   #talos { left: var(--gap); right: auto; flex-direction: row; align-items: center; bottom: calc(var(--gap) * 1.5 + 180px); }
   .bar { gap: 6px; padding: 0 8px; }
   .bar h1, #link:not(.lost) { display: none; }

@@ -35,6 +35,7 @@ The name is that of the bronze guardian of Crete.
 - **[Effects](docs/effects.md)** like in the operations room of a film, each showing something real: a flight down from space, target locks, live camera pictures, events that pulse on the map,
   land that rises as a hologram, predicted paths, and aircraft that come apart as lines of light. One switch turns them off.
 - **Cameras for Iris:** free ones, attached ones and ones on a gimbal, with daylight and infrared sensors, made on the web page.
+- **[Live video from Iris](docs/iris.md#live-video):** what those cameras see, in windows on the page.
 - **Recordings:** record what happens with one button, and play any recording of sen, also those of other programs.
 - **Radio:** hold a key and say the order. The pilots answer aloud. Short orders are understood at once, without any language model.
 - **Talos**, [the voice of the room](docs/assistant.md): ask it for a status report, who is lowest on fuel or to show you somebody, by voice or in writing. It passes
@@ -149,7 +150,7 @@ model. If the commander is off or slow, the aircraft go on with their last comma
 | `talos.aircraft` | One [`talos.SmartAircraft`](talos/stl/talos/talos.stl) for each aircraft: instruments, task, and the commands |
 | `local.contacts` | One [`talos.Contact`](talos/stl/talos/talos.stl) for each platform of another program. Not sent over the network |
 | `ig.env` | The cameras and sensors for Iris: `iris.FreeView`, `iris.AttachView`, `iris.GimbalView`, `iris.ElectroOpticSensor`, `iris.InfraredSensor` |
-| `talos.control` | `fleetManager` (add and remove aircraft, weather, explosions), `commandManager` (orders in plain language), `cameraManager` (cameras for Iris) and `recordingManager` (record and play) |
+| `talos.control` | `fleetManager` (add and remove aircraft, weather, explosions), `commandManager` (orders in plain language), `cameraManager` (cameras for Iris), `videoManager` (their live video) and `recordingManager` (record and play) |
 
 Every one of these buses can be changed in [config/talos.yaml](config/talos.yaml). See [Choosing the buses](docs/bus.md#choosing-the-buses).
 

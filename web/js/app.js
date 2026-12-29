@@ -14,6 +14,7 @@ import { parts } from './orders.js';
 import { flyPicture, picture } from './picture.js';
 import { drawHorizon } from './horizon.js';
 import { Radio } from './radio.js';
+import { Videos } from './videos.js';
 import * as display from '../scenarios/display.js';
 import * as huelva from '../scenarios/huelva.js';
 
@@ -94,6 +95,7 @@ Object.assign(app, {
     addAircraft: (model, count, team) => addAircraft({ model, count, team }),
 });
 
+app.videos = new Videos(fleet, $('videos'));
 app.flying = new Flying(app, $('hud'));
 app.effects = new Effects(app, { canvas: $('effects'), feed: $('events'), lives: $('lives'), hologram: $('hologram') });
 const menu = new Menu(app, $);

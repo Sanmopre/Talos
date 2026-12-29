@@ -18,6 +18,7 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 | `talos.control` | `fleetManager` | `talos.FleetManager` | Adding and removing aircraft, weather, explosions |
 | `talos.control` | `commandManager` | `talos.CommandPost` | Orders in plain language |
 | `talos.control` | `cameraManager` | `talos.CameraManager` | Making, changing and removing cameras for Iris |
+| `talos.control` | `videoManager` | `talos.VideoManager` | [The live video of Iris](#live-video-from-iris) |
 | `ig.env` | one for each camera, with its name | `iris.FreeView`, `iris.AttachView`, `iris.GimbalView` | The cameras that Iris shows |
 | `ig.env` | one for each sensor, with its name | `iris.ElectroOpticSensor`, `iris.InfraredSensor` | What the cameras see through |
 | `talos.control` | `recordingManager` | `talos.RecordingManager` | [Recording and playing](#recordings) |
@@ -45,6 +46,8 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | `cameraManager` | `bus` | out | `cameraManager` itself | `talos.control` |
 | | `viewBus` | out | The cameras and sensors for Iris | `ig.env` |
 | | `irisBus` | in | What Iris answers: the `publishBus` of its configuration | `iris.control` |
+| `videoManager` | `bus` | out | `videoManager` itself. The page looks for it on the `cameraBus` of `pageManager` | `talos.control` |
+| | `irisBus` | in | The video streams of Iris: the `publishBus` of its configuration | `iris.control` |
 | `pageManager` | `bus` | out | `pageManager` itself | `local.talos_page` |
 | | `controlBus` | in | sen's web server, the `controlBusName` of `jsonrpc` | `local.jsonrpc_control` |
 | | `fleetBus` | in | `fleetManager`, for the page: the same as its `bus` | `talos.control` |
@@ -190,6 +193,35 @@ classes, copied unmodified into [iris/stl](../iris/stl/iris) from Iris with inte
   and its gimbal do.
 - Names are unique among cameras and sensors, and on the bus.
 - With the tests built, `./run.sh tests/guests/iris.yaml` starts a stand-in for Iris that answers without drawing anything.
+
+### Live video from Iris
+
+`videoManager` receives the video of Iris and hands it to whoever asks over HTTP. The [page](iris.md#live-video) does, and so can your program:
+
+```
+GET http://127.0.0.1:8090/camera_1?codec=h264
+```
+
+`port` of `videoManager` tells the port, and `sources` the names: every camera, `free` for the own camera of Iris, and `window` for its window. The answer never
+ends. It is a row of messages, each one with
+
+| Bytes | What |
+|---|---|
+| 4 | The length of the rest, the highest byte first |
+| 1 | What it is: 0 a note, 1 a picture in H.264, 2 one in H.264 that needs no other one before it, 3 a picture in JPEG |
+| the rest | The note, in UTF-8: why there is nothing to see, or nothing if all is well. Or one whole picture, H.264 with start codes (Annex B) |
+
+- **Watching is what switches it on.** With the first one who asks, `videoManager` writes `url`, `codec` and `quality` of the `iris.VideoStream` of that picture and then
+  `enabled`. Three seconds after the last one has gone it switches the stream off and writes back what was there. Size, rate and bitrate stay as they are in the configuration of Iris.
+- **Iris sends over TCP**, as MPEG-TS, to a port of its own for each picture. Nothing gets lost on the way, and nothing is decoded in TALOS: it passes each picture on as soon
+  as it is complete, which takes less than a millisecond.
+- **Who comes later** gets everything since the last whole picture first, so there is something to see at once. Who is too slow misses pictures, and nobody else waits for them.
+- **`codec=mjpeg`** is for those who cannot show H.264, and needs several times as much of the network. While one of them watches, Iris sends JPEG to all.
+- **A stream that Iris already sends elsewhere is left alone.** The note says where it goes.
+- Other web sites in the same browser are refused. Like the page itself, there is no password: `listenAddress` says who gets in.
+
+The settings are in [config/talos.yaml](../config/talos.yaml): `listenAddress` and `pagePort` for those who watch, `irisAddress` and `firstIrisPort` for Iris. A `pagePort` of 0
+switches all of it off. The interface is in [videos.stl](../talos/stl/talos/videos.stl).
 
 ### The ground, from Iris
 
