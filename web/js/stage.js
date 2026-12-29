@@ -2,6 +2,7 @@
 import { Cesium } from './cesium.js';
 
 const { BlendingState, BoundingSphere, Buffer, BufferUsage, Color, ComponentDatatype, DrawCommand, IndexDatatype, Matrix4, Pass, PrimitiveType, RenderState, ShaderProgram, VertexArray } = Cesium;
+const OUTSIDE = -1; // Cesium's Intersect.OUTSIDE
 const PLACES = { position: 0, normal: 1, color: 2, size: 3 };
 
 const VERTEX = `
@@ -92,16 +93,25 @@ export class Stage {
 
     isDestroyed() { return false; }
 
-    #show(object, { context, commandList }) {
+    #show(object, { context, commandList, cullingVolume }) {
         const { geometry, material } = object, { index, drawRange, attributes } = geometry;
         const count = Math.min(drawRange.count, (index ?? attributes.position)?.count ?? 0);
         if (!count) return;
+        Matrix4.multiplyTransformation(this.#frame, Matrix4.fromArray(object.matrixWorld.elements, 0, scratch), place);
+        if (object.frustumCulled) {
+            // What is out of sight costs nothing.
+            if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+            const { center, radius } = geometry.boundingSphere;
+            Matrix4.multiplyByPoint(place, center, sphere.center);
+            sphere.radius = radius * object.matrixWorld.getMaxScaleOnAxis();
+            if (cullingVolume.computeVisibility(sphere) === OUTSIDE) return;
+        }
         let command = this.#commands.get(object);
         if (!command) this.#commands.set(object, (command = this.#command(object, context)));
         const array = this.#array(geometry, context);
         if (command.vertexArray !== array) command.vertexArray = array;
         if (command.count !== count) command.count = count;
-        Matrix4.multiplyTransformation(this.#frame, Matrix4.fromArray(object.matrixWorld.elements, 0, scratch), command.modelMatrix);
+        Matrix4.clone(place, command.modelMatrix);
         // Cesium sorts what is transparent by its distance. Trails and the like reach from here to there.
         Matrix4.getTranslation(command.modelMatrix, command.boundingVolume.center);
         command.boundingVolume.radius = object.frustumCulled ? 30 * object.matrixWorld.getMaxScaleOnAxis() : 2e6;
@@ -144,13 +154,14 @@ export class Stage {
             });
         }
         for (const [name, was] of Object.entries(known.buffers)) {
-            const { array, version } = geometry.attributes[name];
+            const { array, itemSize, version } = geometry.attributes[name];
             if (version === was.version) continue;
             was.version = version;
-            was.buffer.copyFromArrayView(array);
+            // Only as many corners as are in use, where the geometry says so.
+            was.buffer.copyFromArrayView(geometry.userData.used === undefined ? array : array.subarray(0, geometry.userData.used * itemSize));
         }
         return known.array;
     }
 }
 
-const scratch = new Matrix4();
+const scratch = new Matrix4(), place = new Matrix4(), sphere = new BoundingSphere();
