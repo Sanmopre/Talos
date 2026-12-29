@@ -1,4 +1,6 @@
 // The artificial horizon.
+import { colour, font as FONT } from '../vendor/talos-style/tokens.js';
+
 export function drawHorizon(canvas, { rollDeg, pitchDeg, headingDeg }) {
     const pen = canvas.getContext('2d'), r = canvas.width / 2, perDegree = r / 32;
     pen.save();
@@ -15,7 +17,7 @@ export function drawHorizon(canvas, { rollDeg, pitchDeg, headingDeg }) {
     pen.fillRect(-3 * r, 0, 6 * r, 200 * perDegree);
     pen.strokeStyle = pen.fillStyle = '#fff';
     pen.lineWidth = 3;
-    pen.font = '600 17px Manrope, system-ui, sans-serif';
+    pen.font = `600 17px ${FONT}`;
     pen.textBaseline = 'middle';
     line(pen, -3 * r, 0, 3 * r, 0);
     for (let p = -90; p <= 90; p += 5) {
@@ -27,7 +29,7 @@ export function drawHorizon(canvas, { rollDeg, pitchDeg, headingDeg }) {
     pen.restore();
     pen.save();
     pen.translate(r, r);
-    pen.strokeStyle = '#ffc55c';
+    pen.strokeStyle = colour.amber;
     pen.lineWidth = 6;
     pen.beginPath();
     for (const s of [-1, 1]) {
@@ -43,7 +45,7 @@ export function drawHorizon(canvas, { rollDeg, pitchDeg, headingDeg }) {
     pen.roundRect(-31, r * 0.68, 62, 30, 15);
     pen.fill();
     pen.fillStyle = '#fff';
-    pen.font = '700 21px Manrope, system-ui, sans-serif';
+    pen.font = `700 21px ${FONT}`;
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     pen.fillText(String(Math.round(headingDeg) % 360).padStart(3, '0'), 0, r * 0.68 + 16);

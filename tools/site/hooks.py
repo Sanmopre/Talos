@@ -8,7 +8,7 @@ from mkdocs.structure.files import File
 
 ROOT = Path(__file__).resolve().parents[2]
 # The font and the logo are the files of the app itself.
-SHARED = {'assets/manrope.woff2': 'web/vendor/manrope.woff2', 'assets/logo.svg': 'web/logo.svg', 'assets/icon.svg': 'web/icon.svg'}
+SHARED = {'assets/manrope.woff2': 'web/vendor/talos-style/manrope.woff2', 'assets/logo.svg': 'web/logo.svg', 'assets/icon.svg': 'web/icon.svg'}
 
 
 def on_files(files, config):
