@@ -6,6 +6,7 @@ const { Cartographic, Cesium3DTileset, Credit, CustomHeightmapTerrainProvider, E
 const ELEVATION = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 const CREDIT = 'Relief: Mapzen and others. Land: Natural Earth. Airports: OurAirports.'; // in short: all of them are in the dialog Credits
 const PIXELS = 256, GRID = 65, DEEPEST = 13, KEEP = 150, AT_ONCE = 24;
+const FINE = 16; // pixels that 3D Tiles may be off, as Cesium has it
 const BELOW = -500; // m, where the plain map lies under tiles, so that it only shows where they end
 const AROUND = 2 * Math.PI * 6378137;
 
@@ -26,6 +27,7 @@ export class Ground {
     #stored;
     #relief;
     #tileset = null;
+    #coarse = 1;
     #turn = 0; // which use() is the last one
 
     // stored: the heights on this computer, StoredHeights
@@ -71,6 +73,12 @@ export class Ground {
         return Math.max(0, this.#scene.getHeight(Cartographic.fromDegrees(lon, lat, 0, place)) ?? 0);
     }
 
+    // How many times coarser than usual 3D Tiles may be, for a slow computer.
+    set coarse(value) {
+        this.#coarse = value;
+        if (this.#tileset) this.#tileset.maximumScreenSpaceError = FINE * value;
+    }
+
     get settled() {
         return this.#scene.globe.tilesLoaded && (this.#tileset?.tilesLoaded ?? true);
     }
@@ -95,7 +103,7 @@ export class Ground {
     }
 
     async #tiles(url) {
-        const tileset = await Cesium3DTileset.fromUrl(url, { enableCollision: true, environmentMapOptions: { enabled: false } });
+        const tileset = await Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: FINE * this.#coarse, enableCollision: true, environmentMapOptions: { enabled: false } });
         return () => {
             this.#showRelief(true);
             this.#tileset = this.#scene.primitives.add(tileset);

@@ -89,4 +89,5 @@ The file appears in `heights`, and several files work together. Each is an archi
 
 - **What you see is not what the pilots know.** They know the ground [from Iris](iris.md#mountains) only, whatever relief the page shows.
 - **The sea may look some 50 m too high or too low** with your own tiles or Cesium's. They count heights from the ellipsoid of WGS84, as the aircraft and Iris do, and over Spain the sea lies about 50 m above it. The relief from open data counts from the sea.
-- **Without a graphics card** the page draws more simply and less sharply, and the glass becomes plain and dark.
+- **Without a graphics card** the page draws more simply and less sharply, and the glass becomes plain and dark. If it only did so because the computer was busy for a while, it goes back to full quality afterwards.
+- **What is small or out of sight is drawn with less work.** Close up, an aircraft is drawn exactly as its 3D model is. Farther away it gets lighter versions, in which no corner is off by more than half a pixel.
