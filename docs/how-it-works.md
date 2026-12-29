@@ -82,4 +82,4 @@ The realism is in the aircraft. The rest is kept simple, and will stay that way:
 
 - **Missiles and bullets** are effects as in a video game. A missile is a point that goes straight to its target at a made-up speed. Nobody is harmed.
 - **Flares and explosions** are there to be seen, and fool nobody.
-- **There is no take-off and no landing.** Aircraft begin in the air. Only a glider, or an aircraft without any engine left, comes down gently, and is gone then.
+- **Airports are runways.** Aircraft take off and land on their wheels, with brakes and rudder, but there is no taxiing, no parking and no control tower. A glider, or an aircraft without any engine left, comes down gently wherever it is, and is gone then.

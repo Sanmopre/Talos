@@ -5,6 +5,7 @@
 //   flight_tests --list
 #include "surveyor.h"
 
+#include "flight/airports.h"
 #include "flight/fleet.h"
 
 #include <cstdio>
@@ -160,6 +161,221 @@ void refuse(const Reply& reply) { check(!reply.accepted, "should have refused: "
 
 double climbOf(const State& s) { return std::asin(clamp(-s.velocity.z / std::max(1.0, norm(s.velocity)), -1, 1)); }
 double headingError(const State& s, double wanted) { return degrees(std::abs(wrapPi(s.heading - wanted))); }
+
+// ---------------------------------------------------------------------------------------------------------- runways
+
+Runway testRunway(double length = 3600, double altitude = 300)
+{
+    Runway r;
+    r.airport = "TEST";
+    r.name = "09";
+    r.start = {47, 11, altitude};
+    r.end = moved(r.start, {0, length, -8}); // it climbs a little
+    r.width = 45;
+    return r;
+}
+
+struct Field {
+    Sky sky;
+    Runway runway;
+    std::map<std::string, State> last;
+
+    explicit Field(Runway r = testRunway()) : runway(std::move(r)) {}
+
+    Aircraft& add(const std::string& name, const std::string& model, double along = 0)
+    {
+        Aircraft& a = sky.fleet.spawnOn(runway, name, model, along);
+        last[name] = a.state();
+        return a;
+    }
+    Aircraft& approach(const std::string& name, const std::string& model)
+    {
+        Aircraft& a = sky.fleet.spawn(name, model, onFinal(a_(model), runway));
+        last[name] = a.state();
+        return a;
+    }
+    const Model& a_(const std::string& model) const { return *sky.fleet.findModel(model); }
+
+    // Nobody jumps, not even when the wheels take the weight.
+    double fly(double seconds, const std::function<bool()>& until)
+    {
+        return sky.fly(seconds, [&] {
+            for (const auto& [name, a] : sky.fleet.aircraft()) {
+                const State& s = a->state();
+                const State& before = last.at(name);
+                const double jump = norm(offsetNed(before.position, s.position) - (s.velocity + before.velocity) * (0.5 * Airframe::kStep));
+                check(jump < 0.02, name + " jumped " + str(jump) + " m");
+                check(norm(s.velocity - before.velocity) < 1.5, name + " velocity jumped " + str(norm(s.velocity - before.velocity)) + " m/s");
+                last[name] = s;
+            }
+            return until && until();
+        });
+    }
+    Vec3 at(const Aircraft& a) const { return runway.local(a.state().position); }
+};
+
+bool standsStill(const Aircraft& a) { return a.pilot().onGround() && norm(a.state().velocity) < 0.3; }
+
+// Off the runway, up, round and back onto it.
+void circuit(const std::string& model, const Weather& weather, bool calm)
+{
+    Field field;
+    field.sky.fleet.setWeather(weather);
+    Aircraft& a = field.add("one", model);
+    const Model& m = a.model();
+    const Vec3 before = field.at(a);
+    field.fly(20, {});
+    measure("moved while standing with idle engines, m", norm(field.at(a) - before), 0, 0.3);
+    measure("wheels above the runway, m", field.at(a).z - a.state().wheelsBelow, -0.4, 0.2);
+
+    accept(a.pilot().takeOff(field.runway.start.alt + 900));
+    double aside = 0;
+    field.fly(90, [&] { if (a.state().onWheels) aside = std::max(aside, std::abs(field.at(a).y)); return !a.state().onWheels && field.at(a).z > 10; });
+    const double altitude = std::exp(2.1 * 300 / 9500);
+    if (calm) measure("take-off run, part of what the model file says", field.at(a).x / (m.takeOffRun * altitude), 0.6, 1.25); // here at 10 m
+    measure("off the middle while taking off, m", aside, 0, calm ? 6 : 20);
+    check(field.fly(400, [&] { return std::abs(a.state().position.alt - field.runway.start.alt - 900) < 15; }) < 400, "did not climb to its altitude");
+    for (const double part : a.airframe().parts()) check(std::isfinite(part), "a part is nowhere");
+    measure("gear after the take-off", a.airframe().property("gear/gear-pos-norm"), 0, m.id == "c172" ? 1 : 0.01);
+
+    accept(a.pilot().land(field.runway));
+    check(field.fly(1500, [&] { return a.pilot().onGround(); }) < 1500, "did not come down");
+    aside = 0;
+    const double touched = field.at(a).x;
+    measure("touched down, m from the beginning", touched, 50, calm ? 700 : 1200);
+    check(field.fly(100, [&] { aside = std::max(aside, std::abs(field.at(a).y)); return standsStill(a) && a.pilot().task() == "on runway TEST 09"; }) < 100, "did not stop: " + a.pilot().task());
+    if (calm) measure("landing run, part of what the model file says", field.at(a).x / (m.landingRun * altitude), 0.6, 1.1);
+    measure("off the middle while landing, m", aside, 0, calm ? 12 : 22);
+}
+
+void touchAndGo()
+{
+    Field field;
+    Aircraft& a = field.approach("one", "c172");
+    accept(a.pilot().land(field.runway, true));
+    check(field.fly(400, [&] { return field.sky.heard("and up again"); }) < 400, "did not touch down and go");
+    check(field.fly(200, [&] { return a.state().position.alt > field.runway.start.alt + 400; }) < 200, "did not climb away");
+    check(!a.pilot().onGround(), "still thinks it is on the ground");
+}
+
+// Somebody stands on the runway: once round. When they have left, it lands.
+void goesAround()
+{
+    Field field;
+    Aircraft& lands = field.approach("lands", "f16");
+    Aircraft& stands = field.add("stands", "a4", 200);
+    accept(lands.pilot().land(field.runway));
+    refuse(stands.pilot().order([](Pilot& p) { return p.setHeading(1, Side::shortest); }));
+    check(field.fly(400, [&] { return field.sky.heard("going around: stands is on the runway"); }) < 400, "landed on top of another");
+    // Those who want to take off wait for somebody who is about to land, and what they are told in the meantime comes after.
+    accept(stands.pilot().takeOff(2000));
+    accept(stands.pilot().order([](Pilot& p) { return p.setHeading(kPi, Side::shortest); }));
+    check(field.fly(300, [&] { return headingError(stands.state(), kPi) < 3; }) < 300, "forgot the order for after the take-off");
+    check(field.fly(900, [&] { return standsStill(lands); }) < 900, "did not land in the end");
+}
+
+void runwayRefusals()
+{
+    const auto cannot = [](Field& f, const std::string& model) {
+        try {
+            f.sky.fleet.spawnOn(f.runway, "x", model);
+            check(false, model + " stands where it cannot take off");
+            f.sky.fleet.remove("x");
+        } catch (const std::invalid_argument&) {}
+    };
+    Field brief{testRunway(700)};
+    cannot(brief, "a320");
+    cannot(brief, "sgs233");
+    Aircraft& small = brief.add("small", "c172");
+    refuse(small.pilot().land(brief.runway));
+    refuse(small.pilot().order([](Pilot& p) { return p.setAltitude(1000); }));
+    refuse(small.pilot().takeOff(310));
+    brief.sky.fleet.setWeather({{0, 8, 0}, 0}); // from behind
+    brief.sky.fleet.advance(1);
+    refuse(small.pilot().takeOff(900));
+    brief.sky.fleet.setWeather({});
+    brief.sky.fleet.advance(1);
+
+    const Model& big = brief.a_("a320");
+    Aircraft& a = brief.sky.fleet.spawn("big", "a320", onFinal(big, brief.runway));
+    refuse(a.pilot().takeOff(1000));
+    refuse(a.pilot().land(brief.runway));
+    Runway nonsense = testRunway();
+    nonsense.end = nonsense.start;
+    refuse(a.pilot().land(nonsense));
+
+    // The ground below the wheels turns out to be higher: up slowly, without a jump.
+    brief.last["big"] = a.state();
+    Runway better = brief.runway;
+    better.start.alt += 1, better.end.alt += 1;
+    small.pilot().correct(better);
+    const double before = small.state().position.alt;
+    brief.fly(8, {});
+    measure("lifted with the runway, m", small.state().position.alt - before, 0.8, 1.2);
+}
+
+// The airports as they are published, and the choice of a runway.
+void airports()
+{
+    AirportBook book;
+    book.load(RUNWAY_FILE);
+    measure("airports", double(book.size()), 5000, 20000);
+    check(!book.find("nowhere") && !book.find(""), "found an airport that is not there");
+    const Airport* seville = book.find("svq");
+    check(seville && seville == book.find("LEZL") && seville->runways.size() == 2, "Seville is not in the book");
+    if (!seville) return;
+    const Runway& r = *choose(*seville, "9", {}, 0);
+    check(r.name == "09" && r.label() == "LEZL 09" && r.paved && !choose(*seville, "18", {}, 0), "wrong runway");
+    measure("length, m", r.length(), 3300, 3420);
+    measure("heading, deg", r.heading() * 180 / kPi, 88, 92);
+    // The lowest that anybody starts to land, at the sea.
+    Fleet fleet{MODEL_FOLDER, JSBSIM_FOLDER};
+    for (const Model& m : fleet.models())
+        if (!m.glider) fleet.spawn(m.id, m.id, onFinal(m, r));
+    // Into the wind, which here blows from the west and then from the east.
+    check(choose(*seville, "", {0, 10, 0}, 2000)->name == "27" && choose(*seville, "", {0, -10, 0}, 2000)->name == "09", "with the wind from behind");
+    // By name, near where one is or anywhere, and the nearest that is long enough.
+    const GeoPoint huelva{37.25, -6.95, 1000};
+    check(book.search("Seville", huelva, 2000) == seville && book.search("the airport sevilla", {}, 2000) == seville, "does not find Seville by its name");
+    check(book.search("", huelva, 2500) && distance(book.search("", huelva, 2500)->position(), huelva) < 110000, "no airport near Huelva");
+    check(!book.search("no such place", huelva, 0) && !book.search("", {}, 0), "found an airport that nobody asked for");
+    const auto near = book.near(seville->position(), 100000, 2000, 5);
+    check(near.size() >= 3 && near.front() == seville, "wrong airports near Seville");
+    // A short one into the wind and a long one across: a short run takes the first, a long one the other. A meadow comes last.
+    const auto strip = [](const char* name, double lat, double lon, bool paved) {
+        Runway s;
+        s.airport = "X", s.name = name, s.end = {lat, lon, 0}, s.paved = paved;
+        return s;
+    };
+    const Airport field{"X", "", "", "", {strip("36L", 0.01, 0, true), strip("09", 0, 0.03, true), strip("36R", 0.02, 0, false)}};
+    check(choose(field, "", {-8, 0, 0}, 800)->name == "36L" && choose(field, "", {-8, 0, 0}, 1800)->name == "09", "a runway that does not fit");
+    check(choose(field, "36 right", {}, 0)->name == "36R" && !choose({}, "", {}, 0), "wrong side");
+}
+
+// The air carries an aircraft along from its first moment, wherever the wind comes from.
+void windAtTheStart()
+{
+    for (const std::string id : {"f16", "a320", "c172"}) {
+        Fleet fleet{MODEL_FOLDER, JSBSIM_FOLDER};
+        const Vec3 wind{12, -15, 0};
+        fleet.setWeather({wind, 0});
+        Start start;
+        start.position = {47.3, 11.4, 3000};
+        start.calibrated = fleet.findModel(id)->cruiseSpeed;
+        const Aircraft& a = fleet.spawn("a", id, start);
+        const auto look = [&](const std::string& when) {
+            const State& s = a.state();
+            measure(id + " calibrated, m/s, " + when, s.calibrated, 0.93 * start.calibrated, 1.07 * start.calibrated);
+            measure(id + " sideslip, deg, " + when, s.beta * 180 / kPi, -3, 3);
+            const Vec3 air = s.velocity - wind;
+            measure(id + " sideways through the air, m/s, " + when, -std::sin(s.heading) * air.x + std::cos(s.heading) * air.y, -8, 8);
+        };
+        look("at once");
+        measure(id + " from the start, m", norm(offsetNed(start.position, a.state().position)), 0, 60);
+        for (int i = 0; i < 5; ++i) fleet.advance(1);
+        look("after 5 s");
+    }
+}
 
 // ---------------------------------------------------------------------------------------------- one aircraft, any model
 
@@ -2110,6 +2326,15 @@ int main(int argc, char** argv)
     cases.emplace_back("tactic/identify", [] { interception(Tactic::identify); });
     for (const TeamCase& c : kTeamCases) cases.emplace_back(std::string("team/") + c.name, [&c] { teamTactic(c); });
     cases.emplace_back("team/refusals", teamRefusals);
+    for (const char* id : {"a320", "a4", "b737", "c130", "c172", "c310", "f15", "f16", "p51d", "t38"}) {
+        cases.emplace_back(std::string("runway/") + id, [id] { circuit(id, {}, true); });
+        cases.emplace_back(std::string("runway-wind/") + id, [id] { circuit(id, {{-15 * kKnot, -5 * kKnot, 0}, 2}, false); });
+    }
+    cases.emplace_back("runway-orders/touch-and-go", touchAndGo);
+    cases.emplace_back("runway-orders/go-around", goesAround);
+    cases.emplace_back("runway-orders/refusals", runwayRefusals);
+    cases.emplace_back("airports/book", airports);
+    cases.emplace_back("runway-wind/at-the-start", windAtTheStart);
     for (const char* id : {"f16", "t38", "p51d"}) {
         cases.emplace_back(std::string("together/loop/") + id, [id] { figureTogether(id, Figure::loop); });
         cases.emplace_back(std::string("together/barrel-roll/") + id, [id] { figureTogether(id, Figure::barrelRoll); });

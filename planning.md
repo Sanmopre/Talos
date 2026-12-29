@@ -184,8 +184,10 @@ keep flying their last task. The web page and the LLM use the same commands.
 - [x] 19. Failures: ten kinds, with fire and smoke on the page and for Iris. Not yet looked at in Iris itself
 - [x] 20. Effects: camera flights, target lock, live pictures, events on the map, a hologram of land and aircraft. Not yet tried on a real graphics card
 - [x] 21. Weather and time of day for Iris. Tried with the real one, without a graphics card
+- [x] 22. Take-off and landing on the runways of the world, which Iris tells about (`AirportManager`), or else a file of our own. Principle 1 holds: the wheels,
+  brakes and rudder of JSBSim do it. Tried with the real Iris, headless
 
-Not done: take-off and landing. Of the manoeuvres and tactics:
+Not done: taxiing. Of the manoeuvres and tactics:
 
 - **Cobra:** it needs an engine whose thrust can be turned, and none of the models has one. Pilots refuse it and say so.
 - **Hiding behind mountains or in clouds:** the pilots know the ground from Iris but not who can see whom, and do not mind the clouds.
@@ -204,6 +206,7 @@ request GitHub runs the first part of them on a build (`test.yml`), and every en
   loop come out where it began; does a formation keep its places in a turn; does nobody touch in a mock fight.
   `ground` flies over made-up mountains and counts how often the pilots ask about them.
   `failures` lets everything that can break on every model break, also in the middle of figures and fights, down to a landing without an engine.
+  `runway` has each model take off, fly round, land and stop, `runway-wind` the same in wind and rough air, and `runway-orders` what can come in between.
   Losing an aircraft in a crash fails any test but the one for crashes.
 - **Survival tests** (`survival/...`) fly the same dangers from other starts and in other weather each time: the fight over Huelva, fights with
   little height, orders of every kind to every model, low over the ground, and fights in which one thing after the other breaks. Nobody may be lost. A failure names the number that repeats it.

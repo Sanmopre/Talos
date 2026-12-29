@@ -41,7 +41,7 @@ test('what was heard well stays as it is', () => {
 });
 
 test('what is no short order does not become one', () => {
-    for (const text of ['Viper one, fly over Huelva and take pictures of the harbour.', 'Mustang, tell me about the weather.', 'Herky, land at the nearest airport.',
+    for (const text of ['Viper one, fly over Huelva and take pictures of the harbour.', 'Mustang, tell me about the weather.', 'Herky, park next to the hangar.',
         'Blue team, climb and then circle over Innsbruck.', 'Thank you very much.', '']) assert.equal(meaning([text, ...mend(text, names)]), null, text);
 });
 

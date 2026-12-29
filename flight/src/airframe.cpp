@@ -9,7 +9,9 @@
 #include <models/FGAuxiliary.h>
 #include <models/FGExternalReactions.h>
 #include <models/FGFCS.h>
+#include <models/FGGroundReactions.h>
 #include <models/FGInput.h>
+#include <models/FGLGear.h>
 #include <models/FGOutput.h>
 #include <models/FGPropagate.h>
 #include <models/FGPropulsion.h>
@@ -29,6 +31,7 @@ namespace {
 constexpr double kPsf = 47.880258888889; // lb/ft^2 to Pa
 constexpr double kPound = 0.45359237;    // lb to kg
 constexpr double kEngineStartTime = 3;   // s
+constexpr double kStill = 4, kWindy = 25;     // m/s, the speeds on the ground between which the wind takes hold
 constexpr double kPoundForce = 4.4482216152605;
 
 } // namespace
@@ -51,7 +54,23 @@ struct Airframe::Impl {
         }
     };
     Force rope, wing;
-    SGPropertyNode_ptr aileron, elevator, rudder, speedbrake, flaps, gear;
+    SGPropertyNode_ptr aileron, elevator, rudder, speedbrake, flaps, gear, steering, leftBrake, rightBrake;
+    std::vector<std::shared_ptr<JSBSim::FGLGear>> wheels;
+    bool tailWheel = false;
+    double mostSteering = 0; // deg, the most that the wheel turns
+
+    // What the pilot has to ask for to turn the wheel by this angle, rad.
+    double steer(double angle, const State& s) const
+    {
+        double most = mostSteering;
+        // The F-16 turns its wheel less and less by itself as it gets faster.
+        if (scheduledSteering) {
+            const double v = norm(s.velocity) / kFoot;
+            most = v < 50 ? 80 - (clamp(v, 10, 50) - 10) / 40 * 65 : 15 - (clamp(v, 50, 150) - 50) / 100 * 13;
+        }
+        return most > 0 ? clamp(angle / kDeg / most, -1, 1) : 0;
+    }
+    bool scheduledSteering = false;
 
     SGPropertyNode_ptr node(const std::string& name, bool create = false) const
     {
@@ -98,6 +117,14 @@ Airframe::Airframe(const Model& model, const std::string& jsbsimRoot, std::uint3
     impl_->speedbrake = impl_->node("fcs/speedbrake-cmd-norm", true);
     impl_->flaps = impl_->node("fcs/flap-cmd-norm", true);
     impl_->gear = impl_->node("gear/gear-cmd-norm", true);
+    impl_->steering = impl_->node("fcs/steer-cmd-norm", true);
+    impl_->leftBrake = impl_->node("fcs/left-brake-cmd-norm", true);
+    impl_->rightBrake = impl_->node("fcs/right-brake-cmd-norm", true);
+    // Some models have wheels where others have bare metal, such as at the tips of the wings. Those neither steer nor brake.
+    const auto ground = fdm.GetGroundReactions();
+    for (int i = 0; i < ground->GetNumGearUnits(); ++i)
+        if (const auto unit = ground->GetGearUnit(i); unit->IsBogey() && (unit->GetSteerable() || unit->GetBrakeGroup() != JSBSim::FGLGear::bgNone))
+            impl_->wheels.push_back(unit);
 }
 
 Airframe::~Airframe() = default;
@@ -109,19 +136,47 @@ void Airframe::start(const Start& start, const Weather& weather)
     ic->InitializeIC();
     ic->SetGeodLatitudeDegIC(start.position.lat);
     ic->SetLongitudeDegIC(start.position.lon);
-    ic->SetAltitudeASLFtIC(start.position.alt / kFoot);
+    // On its wheels it stands a little higher at first, and settles.
+    double wheels = 0;
+    const JSBSim::FGLGear *front = nullptr, *back = nullptr;
+    for (const auto& wheel : impl_->wheels) {
+        wheels = std::max(wheels, wheel->GetBodyLocation(3) * kFoot);
+        if (!front || wheel->GetBodyLocation(1) > front->GetBodyLocation(1)) front = wheel.get();
+        if (!back || wheel->GetBodyLocation(1) < back->GetBodyLocation(1)) back = wheel.get();
+    }
+    // With a wheel at the tail it stands nose high.
+    const double sits = front == back ? 0 : std::atan2(front->GetBodyLocation(3) - back->GetBodyLocation(3), front->GetBodyLocation(1) - back->GetBodyLocation(1));
+    ground_ = start.standing ? start.position.alt : 0;
+    firm_ = start.standing;
+    ic->SetAltitudeASLFtIC((start.position.alt + (start.standing ? wheels : 0)) / kFoot);
     ic->SetPsiDegIC(start.heading / kDeg);
-    ic->SetVcalibratedKtsIC(start.calibrated / kKnot);
+    if (start.standing) ic->SetVgroundFpsIC(0);
+    else ic->SetVcalibratedKtsIC(start.calibrated / kKnot);
+    if (start.standing) fdm.GetPropagate()->SetTerrainElevation(ground_ / kFoot);
     ic->SetFlightPathAngleDegIC(0);
+    if (start.standing) ic->SetThetaDegIC(sits / kDeg);
+    impl_->tailWheel = sits > 0.1;
+    impl_->scheduledSteering = bool(impl_->node("fcs/scheduled-steer-pos-deg"));
+    for (const auto& wheel : impl_->wheels) {
+        wheel->SetSteerCmd(1);
+        impl_->mostSteering = std::max(impl_->mostSteering, std::abs(wheel->GetSteerAngleDeg()));
+        wheel->SetSteerCmd(0);
+    }
 
-    impl_->gear->setDoubleValue(0);
+    impl_->gear->setDoubleValue(start.standing);
     for (const auto& [name, value] : impl_->model.setup) impl_->set(name, value);
     impl_->set("atmosphere/randomseed", impl_->seed);
-    setWeather(weather);
+    exposed_ = start.standing ? 0 : 1;
     if (!fdm.RunIC()) throw std::runtime_error("JSBSim cannot start " + impl_->model.jsbsim);
+    // Starting makes JSBSim forget the wind. The air carries the aircraft along from the first moment.
+    setWeather(weather);
+    if (!start.standing) {
+        auto& propagate = *fdm.GetPropagate();
+        propagate.SetInertialVelocity(propagate.GetInertialVelocity() + propagate.GetTl2i() * JSBSim::FGColumnVector3(weather.wind.x / kFoot, weather.wind.y / kFoot, weather.wind.z / kFoot));
+    }
     startEngines();
-    // The wheels are up from the first moment, not on their way up.
-    if (auto pos = impl_->node("gear/gear-pos-norm")) pos->setDoubleValue(0);
+    // The wheels are where they belong from the first moment, not on their way.
+    if (auto pos = impl_->node("gear/gear-pos-norm")) pos->setDoubleValue(start.standing);
     for (const auto& [name, value] : impl_->model.setup) impl_->set(name, value);
     read();
 }
@@ -145,8 +200,10 @@ void Airframe::keepEnginesTurning()
         if (!propulsion->GetEngine(i)->GetRunning()) propulsion->GetEngine(i)->InitRunning();
 }
 
-void Airframe::setWeather(const Weather& w)
+void Airframe::setWeather(const Weather& weather)
 {
+    weather_ = weather;
+    const Weather w{weather.wind * exposed_, weather.turbulence * exposed_};
     impl_->set("atmosphere/wind-north-fps", w.wind.x / kFoot);
     impl_->set("atmosphere/wind-east-fps", w.wind.y / kFoot);
     impl_->set("atmosphere/wind-down-fps", w.wind.z / kFoot);
@@ -257,13 +314,22 @@ void Airframe::step(const Controls& c)
     impl_->speedbrake->setDoubleValue(c.speedbrake);
     impl_->flaps->setDoubleValue(c.flaps);
     impl_->gear->setDoubleValue(c.gearDown ? 1 : 0);
+    impl_->steering->setDoubleValue(impl_->steer(c.steering, state_));
+    impl_->leftBrake->setDoubleValue(clamp(c.wheelBrakes - c.brakeAside, 0, 1));
+    impl_->rightBrake->setDoubleValue(clamp(c.wheelBrakes + c.brakeAside, 0, 1));
     for (unsigned i = 0; i < fdm.GetPropulsion()->GetNumEngines(); ++i)
         fdm.GetFCS()->SetThrottleCmd(int(i), c.throttle * impl_->model.throttleRange);
     impl_->link();
     if (state_.time < kEngineStartTime) keepEnginesTurning();
-    // Nobody lands, so the wheels never carry anything. Below the ground, where one can be before the ground is known, they would
+    // The models know nothing about air that comes from the side or from behind, as it does to an aircraft that stands. So the wind
+    // takes hold of it bit by bit as it rolls faster.
+    if (const double exposed = state_.onWheels ? clamp((norm(state_.velocity) - kStill) / (kWindy - kStill), 0, 1) : 1; exposed != exposed_) {
+        exposed_ = approach(exposed_, exposed, kStep / 2);
+        setWeather(weather_);
+    }
+    // Away from a runway the wheels never carry anything. Below the ground, where one can be before the ground is known, they would
     // throw the aircraft into the sky.
-    fdm.GetPropagate()->SetTerrainElevation(std::min(ground_, state_.position.alt - 3) / kFoot);
+    fdm.GetPropagate()->SetTerrainElevation((firm_ ? ground_ : std::min(ground_, state_.position.alt - 3)) / kFoot);
     fdm.Run();
     read();
 }
@@ -291,6 +357,16 @@ void Airframe::read()
     s.forward = {toLocal(1, 1), toLocal(2, 1), toLocal(3, 1)};
     s.right = {toLocal(1, 2), toLocal(2, 2), toLocal(3, 2)};
     s.down = {toLocal(1, 3), toLocal(2, 3), toLocal(3, 3)};
+
+    double lowest = 0;
+    s.onWheels = false;
+    for (const auto& wheel : impl_->wheels) {
+        lowest = std::max(lowest, dot(vec(wheel->GetBodyLocation(), kFoot), Vec3{s.forward.z, s.right.z, s.down.z}));
+        s.onWheels = s.onWheels || (firm_ && wheel->GetWOW());
+    }
+    s.wheelsBelow = lowest;
+    s.tailWheel = impl_->tailWheel;
+    s.wind = weather_.wind;
 
     s.airVelocity = vec(toLocal * aux->GetAeroUVW(), kFoot);
     s.airspeed = std::max(1.0, aux->GetVt() * kFoot);

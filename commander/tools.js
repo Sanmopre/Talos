@@ -19,6 +19,8 @@ const point = {
     distance_km: num('Distance from there.', 0, 2000),
 };
 const altitude = num('Feet above the sea. Keeps the altitude when left out.', 500, 60000);
+const airport = text('Its code, such as LEZL or SVQ, or its name. The nearest one that is long enough when left out.');
+const runway = text('Such as 27 or 09L. The best one in this wind when left out.');
 const speed = num('Knots of calibrated airspeed. Keeps the speed when left out.', 40, 900);
 
 // What the page can do, see web/js/requests.js. The assistant there answers the same words when they are said to it.
@@ -39,6 +41,12 @@ export const TOOLS = [
         object({ aircraft, ...point, radius_km: num('8 when left out.', 1, 100), anticlockwise: { type: 'boolean' } }, ['aircraft'])),
     tool('form_up', 'Makes aircraft join a leader in a formation. Ordered again with another shape, they change places. They stay with a leader who flies a loop, barrel roll, wingover, lazy eight or chandelle. The leader keeps its task; order it separately where to go. It can be a contact; over one that is too slow, such as a vehicle or a ship, they circle.',
         object({ leader: text('Name of the leader, an aircraft or a contact.'), followers: aircraft, shape: one(Object.keys(FORMATIONS), 'Vic when left out.'), spacing_m: num('60 when left out. Use 150 or more for airliners and transports.', 15, 2000), flights_of_four: { type: 'boolean', description: 'For eight or more: every four fly a finger four, and the flights make the shape.' } }, ['leader', 'followers'])),
+    tool('take_off', 'Takes off from the runway that the aircraft stands on and climbs straight ahead. Orders that come before it is up are carried out after that. Has to be the first order for an aircraft that is on_ground.',
+        object({ aircraft, altitude_ft: num('Where to climb to. 3000 ft above the runway when left out.', 500, 60000) }, ['aircraft'])),
+    tool('land', 'Flies to an airport, lands and stops on the runway. Several aircraft land one after the other. It can take off again from there.',
+        object({ aircraft, airport, runway, touch_and_go: { type: 'boolean', description: 'Take off again without stopping.' } }, ['aircraft'])),
+    tool('find_airports', 'Lists the airports around a point with their runways, the nearest first.',
+        object({ ...point, range_km: num('200 when left out.', 1, 2000), runway_m: num('Only those with a runway of this length.', 0, 6000) })),
     tool('fly_figure', 'Flies aerobatic figures one after the other, then goes on straight and level. Only for models marked aerobatic; each refuses what its model does not come out of well.',
         object({ aircraft, figures: { ...list(one(Object.keys(FIGURES)), 'Up to 12.'), maxItems: 12 }, side: one(['left', 'right'], 'Where to roll, for figures that roll.') }, ['aircraft', 'figures'])),
     tool('fly_exercise', 'Flies something that test pilots do: a zoom climb, an emergency descent, very slow flight, a supersonic dash, weightless parabolas, a low pass, a glide or a pass at high angle of attack.',
@@ -70,8 +78,8 @@ export const TOOLS = [
         object({ aircraft, failure: one(Object.keys(FAILURES)), engine: num('Which engine, from 1, for failures of engines. The first one that runs when left out.', 1, 4) }, ['aircraft', 'failure'])),
     tool('repair', 'Makes everything on aircraft work again.', object({ aircraft }, ['aircraft'])),
     tool('level_off', 'Ends the task and flies straight and level.', object({ aircraft }, ['aircraft'])),
-    tool('add_aircraft', 'Puts a new aircraft in the air, already flying.',
-        object({ name: text('Unique, letters, digits and _, starting with a letter.'), model: text('One of the model ids in the picture.'), ...point, altitude_ft: altitude, heading_deg: num('True heading. 0 when left out.', 0, 360), team: one(['neutral', 'blue', 'red'], 'neutral when left out.') }, ['name', 'model'])),
+    tool('add_aircraft', 'Puts a new aircraft in the air, already flying, or with an airport on its runway, or about to land there.',
+        object({ name: text('Unique, letters, digits and _, starting with a letter.'), model: text('One of the model ids in the picture.'), ...point, altitude_ft: altitude, heading_deg: num('True heading. 0 when left out.', 0, 360), airport: text('Its code or its name. Then no point, altitude or heading is needed.'), runway, about_to_land: { type: 'boolean', description: 'In the air before the runway rather than standing on it.' }, team: one(['neutral', 'blue', 'red'], 'neutral when left out.') }, ['name', 'model'])),
     tool('remove_aircraft', 'Takes aircraft out of the simulation. Only when the order asks for it.', object({ aircraft }, ['aircraft'])),
     tool('set_weather', 'Changes the weather for everyone. Only what is given changes. The aircraft feel wind and turbulence; the rest is only seen, in the image generator Iris. A kind of weather comes first, and the other values change it.',
         object({
@@ -106,6 +114,7 @@ function tool(name, description, input_schema) {
 
 // Small models write "270" for 270, and one name where a list is wanted. What is clear is put right; the rest is for wrong().
 export function tidy(schema, value) {
+    if (typeof value === 'number' && schema.type === 'string') return String(value); // a runway
     if (typeof value === 'string' && schema.type !== 'string') {
         if (schema.type === 'number' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
         if (schema.type === 'boolean' && /^(true|false)$/i.test(value)) return /true/i.test(value);
@@ -172,7 +181,7 @@ export function picture(fleet) {
         return JSON.stringify({
             name: a.name, team: a.team, model: a.model.id, lat: near(i.latitudeDeg, 4), lon: near(i.longitudeDeg, 4), altitude_ft: near(i.altitudeFt),
             heading: near(i.headingDeg), speed_kt: near(i.speedKt), climb_fpm: near(i.verticalFpm), fuel_percent: near(i.fuelPercent),
-            broken: a.troubles?.length ? troublesOf(a) : undefined, task: m.phase ? `${m.task}, ${m.phase}` : m.task,
+            on_ground: m.onGround || undefined, runway: m.runway || undefined, broken: a.troubles?.length ? troublesOf(a) : undefined, task: m.phase ? `${m.task}, ${m.phase}` : m.task,
         });
     });
     return `Weather: wind from ${near(windFromDeg)} at ${near(windKt)} kt, turbulence ${turbulence}${sky && `, ${sky}`}\nTime: ${dateText(fleet.dayTime.unixSeconds)}${fleet.dayTime.frozen ? ', stands still' : ''}\nAircraft (${lines.length}):\n${lines.join('\n')}${contactsText(fleet)}`;
@@ -285,6 +294,19 @@ export async function carryOut(fleet, name, given, wait, heard = [], order = 0) 
         for (const [n, ...place] of places(input.leader, input.followers.filter(n => n !== input.leader), input.shape ?? 'Vic', input.spacing_m ?? 60, input.flights_of_four))
             await tell([n], 'joinFormation', place);
         break;
+    case 'take_off':
+        await tell(who, 'takeOff', [input.altitude_ft ?? 0]);
+        break;
+    case 'land':
+        await tell(who, 'land', [input.airport ?? '', input.runway ?? '', input.touch_and_go ?? false]);
+        break;
+    case 'find_airports': {
+        const list = await fleet.findAirports(place(input), input.range_km ?? 200, input.runway_m ?? 0);
+        return list.map(a => JSON.stringify({
+            code: a.code, name: a.name, lat: near(a.latitudeDeg, 4), lon: near(a.longitudeDeg, 4), elevation_ft: a.elevationFt, distance_km: a.distanceKm,
+            runways: a.runways.map(r => `${r.name}, ${r.lengthM} m${r.paved ? '' : ', not paved'}`),
+        })).join('\n') || 'there is none';
+    }
     case 'fly_figure':
         await tell(who, 'flyFigures', [input.figures, input.side ?? 'right']);
         break;
@@ -368,8 +390,10 @@ export async function carryOut(fleet, name, given, wait, heard = [], order = 0) 
     case 'add_aircraft': {
         const model = fleet.models.find(m => m.id === input.model);
         if (!model) throw new Mistake(`there is no model ${input.model}; there are ${fleet.models.map(m => m.id).join(', ')}`);
-        const at = place(input);
-        const reply = await fleet.spawn({
+        const at = input.airport ? null : place(input);
+        const reply = input.airport ? await fleet.spawnAtAirport({
+            name: input.name, model: input.model, airport: input.airport, runway: input.runway ?? '', onFinal: input.about_to_land ?? false, team: input.team ?? 'neutral',
+        }) : await fleet.spawn({
             name: input.name, model: input.model, latitudeDeg: at.lat, longitudeDeg: at.lon, altitudeFt: input.altitude_ft ?? model.cruiseAltitudeFt,
             headingDeg: input.heading_deg ?? 0, team: input.team ?? 'neutral',
         });

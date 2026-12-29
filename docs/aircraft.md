@@ -20,6 +20,13 @@ Eleven types, from a glider that is happy at the speed of a car to an F-15 at tw
 
 The speeds, loads and heights are the limits that the pilots keep to. They are in the files in [models/](../models), and you can change them.
 
+How much runway they need, in metres, at the sea and without wind. Heights make it more, wind from ahead makes it less.
+
+| | F-16 | F-15 | A-4 | T-38 | P-51 | C-130 | 737 | A320 | C172 | C310 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Take-off | 670 | 630 | 720 | 1480 | 480 | 720 | 1440 | 1870 | 370 | 560 |
+| Landing | 1890 | 1880 | 1270 | 1820 | 1560 | 1010 | 1700 | 2190 | 500 | 720 |
+
 ## Not everybody can do everything
 
 Only the fighters, the trainer and the Mustang fly aerobatics. Some figures beyond the stall need a certain type: of these eleven, the Skyhawk is the one for a spin *and* a hammerhead. The **cobra** is in the list, but every pilot refuses it, since none of these aircraft

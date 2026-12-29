@@ -6,6 +6,7 @@ namespace {
 
 // How fast the controls move, in full strokes from the middle per second.
 constexpr double kHand = 5, kFeet = 3;
+constexpr double kSteering = 200 * kDeg; // rad m/s: the faster it rolls the less the wheel may turn
 
 } // namespace
 
@@ -41,6 +42,7 @@ Controls Autopilot::update(const State& s, const Demand& d, double dt)
         if (std::abs(error) > 1.0) load = clamp(load, 0.0, 1.0);
     }
 
+    const double feet = controls_.rudder, aside = controls_.aileron;
     if (d.hands) {
         byHand(*d.hands, dt);
         rollCommand_ = s.rates.x;
@@ -50,6 +52,17 @@ Controls Autopilot::update(const State& s, const Demand& d, double dt)
         pitch(s, d, load, dt);
         yaw(s, d, dt);
     }
+    controls_.steering = controls_.brakeAside = 0;
+    if (d.aside) controls_.aileron = approach(aside, clamp(*d.aside, -1, 1), kHand * dt), rollIntegral_ = 0;
+    if (d.pedals) {
+        controls_.rudder = approach(feet, clamp(*d.pedals, -1, 1), kFeet * dt);
+        controls_.steering = controls_.rudder * clamp(kSteering / std::max(1.0, norm(s.velocity)), 3 * kDeg, 35 * kDeg);
+        // Feet that want more than that brake on one side.
+        controls_.brakeAside = 0.4 * (controls_.rudder - clamp(controls_.rudder, -0.5, 0.5)) / 0.5;
+        yawIntegral_ = 0;
+    }
+    if (d.rolling && s.calibrated < 0.7 * model_.minSpeed) rollIntegral_ = 0, rollCommand_ = 0;
+    controls_.wheelBrakes = approach(controls_.wheelBrakes, d.wheelBrakes, 1.5 * dt);
     throttle(s, d, dt);
     controls_.flaps = approach(controls_.flaps, d.flaps, 0.2 * dt);
     controls_.gearDown = d.gearDown;
@@ -97,6 +110,11 @@ void Autopilot::pitch(const State& s, const Demand& d, double load, double dt)
     const double kinematic = perSecond * (s.load - weight);
     wanted = std::min(wanted, kinematic + 2.5 * (model_.maxAlpha - s.alpha));
     wanted = std::max(wanted, kinematic - 2.5 * (0.5 * model_.maxAlpha + s.alpha));
+
+    if (d.pitchRate) {
+        wanted = std::min(*d.pitchRate, kinematic + 2.5 * (model_.maxAlpha - s.alpha));
+        loadCommand_ = s.load;
+    }
 
     const double scale = clamp(std::pow(model_.tuneQbar / s.qbar, model_.pitchScaling), 0.15, 6.0);
     const double e = wanted - s.rates.y;

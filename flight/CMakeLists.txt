@@ -1,6 +1,7 @@
 # The flight library: JSBSim aircraft, autopilot and pilot logic. It knows nothing about sen.
 add_library(flight STATIC
   src/airframe.cpp
+  src/airports.cpp
   src/autopilot.cpp
   src/effects.cpp
   src/math.cpp
@@ -9,9 +10,11 @@ add_library(flight STATIC
   src/pilot.cpp
   src/pilot_figures.cpp
   src/pilot_patterns.cpp
+  src/pilot_runway.cpp
   src/pilot_tactics.cpp
   src/pilot_team.cpp
   src/pilot_display.cpp
+  src/runway.cpp
   src/systems.cpp
   src/terrain.cpp
 )

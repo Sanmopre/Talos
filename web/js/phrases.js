@@ -130,6 +130,11 @@ const RULES = [
     words => match(words, /^(?:(?:set |maintain )?speed|(?:speed up|slow down|accelerate|decelerate|slow)(?: to)?|maintain)(?: to)? (\d{2,3})(?: knots| kt| kts)?\b/, knots => [['setSpeed', [Number(knots)]]]),
     words => match(words, /^(?:orbit|circle|hold)(?: here| position| your position| where you are)?(?: (left|right))?\b(?! (?:over|at|around|above|near|[a-z]+))/, side => [['orbit', a => [a.instruments.latitudeDeg, a.instruments.longitudeDeg, 8, side !== 'left']]]),
     words => match(words, /^(?:level off|level out|straight and level|knock it off|resume|stop that)\b/, () => [['levelOff', []]]),
+    // ---- runways ----
+    words => match(words, /^(?:(?:you are )?cleared (?:for |to )?)?(?:take ?off|line up and take ?off)(?: (?:and )?(?:climb|then climb)(?: to)? (\d{3,5})(?: feet| ft)?)?\b/, feet => [['takeOff', [Number(feet ?? 0)]]]),
+    words => match(words, /^(land|make a full stop|touch and go)(?: (?:there|now))?(?: (?:at|in|on|to)(?: the)?(?! runway| the runway) (?:airport )?((?:(?!runway|then|and|please)[a-z]+ ?){1,6}?))?(?: (?:on )?(?:the )?runway (\d{1,2})(?: (left|right|cent(?:er|re)|l|r|c))?)?(?: please| now)?$/, (how, airport, runway, side) => [
+        ['land', [codeFrom(airport), runway ? runway.padStart(2, '0') + (side?.[0] ?? '').toUpperCase() : '', how === 'touch and go']]]),
+    words => match(words, /^(?:return to base|rtb|come home|go home)\b/, () => [['land', ['', '', false]]]),
     // ---- with others ----
     (words, who) => target(words, /^(?:join up on|join up with|join on|join|form up on|form on|form up with|follow in formation)\b/, who, (name, names) => {
         const list = new Map(places(name, names.filter(n => n !== name), 'Vic', 60).map(([n, ...rest]) => [n, rest]));
@@ -163,6 +168,16 @@ const RULES = [
     words => match(words, /^(?:whats|what is|say|report|how is|hows|check) (?:your |the )?(status|position|fuel|altitude|speed|heading|state)\b|^(status|fuel state|fuel)\b/, (a, b) => [{ ask: (a ?? b).replace(/^fuel state|state$/, m => (m === 'state' ? 'status' : 'fuel')) }]),
     words => match(words, /^(?:what are you doing|where are you)\b/, () => [{ ask: 'status' }]),
 ];
+
+const LETTERS = 'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu'.split(' ');
+
+// An airport as it is said: "lima echo zulu lima" and "l e z l" are LEZL; a name stays as it is.
+function codeFrom(said = '') {
+    const words = said.trim().replace(/\bx ray\b/g, 'xray').replace(/\balfa\b/g, 'alpha').replace(/\bjuliett\b/g, 'juliet').split(' ');
+    if (/^(?:nearest|closest|next)(?: airport| airfield| one)?$/.test(words.join(' '))) return '';
+    const letters = words.map(w => (w.length === 1 ? w : LETTERS.includes(w) ? w[0] : ''));
+    return words.length >= 3 && letters.every(Boolean) ? letters.join('').toUpperCase() : words.join(' ');
+}
 
 function match(words, pattern, act) {
     const text = words.join(' '), found = pattern.exec(text);

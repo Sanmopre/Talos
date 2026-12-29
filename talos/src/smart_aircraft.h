@@ -17,6 +17,9 @@ struct Ropes {
     std::function<std::string(const std::string&)> towedBy;
 };
 
+// Sends an aircraft to a runway: its name, the airport, the runway, and whether to take off again at once.
+using Land = std::function<Reply(const std::string&, const std::string&, const std::string&, bool)>;
+
 // Takes the orders for one aircraft and shows what it does. It lives only as long as it is on the bus, but somebody may
 // still hold it after that, so the aircraft itself can go away first.
 class SmartAircraftImpl final : public SmartAircraftBase {
@@ -25,7 +28,7 @@ class SmartAircraftImpl final : public SmartAircraftBase {
 public:
     // `isFlying` tells whether an aircraft or a contact with that name exists.
     SmartAircraftImpl(flight::Aircraft& aircraft, Team team, std::uint16_t number,
-                      std::function<bool(const std::string&)> isFlying, Ropes ropes);
+                      std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land);
     ~SmartAircraftImpl() override = default;
 
     const std::shared_ptr<Entity>& entity() const { return entity_; }
@@ -36,6 +39,9 @@ public:
 
     // The aircraft is gone.
     void retire() { aircraft_ = nullptr; }
+
+    // Hands a command to the pilot, unless one of the numbers in it is not a number.
+    Reply tell(std::initializer_list<double> numbers, const std::function<flight::Reply(flight::Pilot&)>& command);
 
 protected:
     Reply flyHeadingImpl(f64 headingDeg, const Side& side) override;
@@ -67,12 +73,11 @@ protected:
     Reply fireBulletsImpl(u32 count) override;
     Reply failImpl(const Failure& failure, u32 engine) override;
     Reply repairImpl() override;
+    Reply takeOffImpl(f64 altitudeFt) override;
+    Reply landImpl(const std::string& airport, const std::string& runway, bool touchAndGo) override;
     Reply levelOffImpl() override;
 
 private:
-    // Hands a command to the pilot, unless one of the numbers in it is not a number.
-    Reply tell(std::initializer_list<double> numbers, const std::function<flight::Reply(flight::Pilot&)>& command);
-
     Instruments seen() const;
     Mission busyWith() const;
 
@@ -82,6 +87,7 @@ private:
     flight::Aircraft* aircraft_;
     std::function<bool(const std::string&)> isFlying_;
     Ropes ropes_;
+    Land land_;
     std::shared_ptr<Entity> entity_;
     Smoke smoke_ = Smoke::white; // the colour, whether it is on or not
 };

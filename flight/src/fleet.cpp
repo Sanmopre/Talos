@@ -29,14 +29,15 @@ constexpr double kNearMiss = 8;       // m from the middle of somebody, where a 
 // An aircraft counts as a ball of this part of its span. Smaller than the real one, so that only a real hit counts.
 constexpr double kBody = 0.25;
 constexpr double kLookPeriod = 0.25; // s between two looks at the ground ahead
-constexpr double kTouch = 3; // m above the ground. There are no landings, so whoever gets there has crashed.
+constexpr double kTouch = 3; // m above the ground. Whoever gets there and is not on a runway to land has crashed.
+constexpr double kHardest = 5;       // m/s, the hardest touchdown on a runway that the wheels take
+constexpr double kRunwayMoves = 0.3; // m/s, how fast the ground below the wheels follows a better known height
 
 // So far behind the wanted position that the aircraft gets there just when it has settled.
-Start before(const Start& start, double trueSpeed)
+Start before(const Start& start, const Vec3& velocity)
 {
     Start s = start;
-    const double back = -trueSpeed * kSettleTime;
-    s.position = moved(start.position, {back * std::cos(start.heading), back * std::sin(start.heading), 0});
+    s.position = moved(start.position, Vec3{velocity.x, velocity.y, 0} * -kSettleTime);
     return s;
 }
 
@@ -47,7 +48,7 @@ Aircraft::Aircraft(std::string name, const Model& model, const std::string& jsbs
     : name_(std::move(name)), model_(model), airframe_(model, jsbsimRoot, seed), autopilot_(model), pilot_(model), systems_(model)
 {
     airframe_.start(start, weather);
-    Start early = before(start, norm(airframe_.state().velocity));
+    Start early = before(start, airframe_.state().velocity);
     // Without an engine it goes down and slows meanwhile: see where that leads, and start again from the right place.
     for (int again = model.glider ? 2 : 0; again >= 0; --again) {
         airframe_.start(early, weather);
@@ -59,6 +60,25 @@ Aircraft::Aircraft(std::string name, const Model& model, const std::string& jsbs
         if (again) early.position = moved(early.position, offsetNed(airframe_.state().position, start.position));
     }
     pilot_.takeNews();
+    shown_ = 0;
+    span_ = airframe_.property("metrics/bw-ft") * kFoot;
+}
+
+Aircraft::Aircraft(std::string name, const Model& model, const std::string& jsbsimRoot, const Runway& runway, double along,
+                   const Weather& weather, std::uint32_t seed)
+    : name_(std::move(name)), model_(model), airframe_(model, jsbsimRoot, seed), autopilot_(model), pilot_(model), systems_(model)
+{
+    Start start;
+    start.position = runway.at(along);
+    start.heading = runway.heading();
+    start.standing = true;
+    airframe_.start(start, weather);
+    pilot_.lineUp(airframe_.state(), runway);
+    ground_ = start.position.alt;
+    // Until it has settled on its wheels.
+    for (int i = 0; i < int(kSettleTime / Airframe::kStep); ++i) step({});
+    pilot_.takeNews();
+    wrecked_ = false;
     shown_ = 0;
     span_ = airframe_.property("metrics/bw-ft") * kFoot;
 }
@@ -166,6 +186,26 @@ void Aircraft::feelGround(const Terrain* terrain)
 {
     const State& s = state();
     const double before = ground_;
+    if (const Runway* runway = pilot_.runway()) {
+        const Vec3 at = runway->local(s.position);
+        const bool over = runway->holds(at);
+        if (over || wasOnWheels_) {
+            // The runway may turn out to be a little higher or lower than thought. Whoever stands on it does not jump then.
+            const double height = runway->height(at.x), slope = 0.1 * norm(s.velocity) * Airframe::kStep;
+            ground_ = wasOnWheels_ ? approach(ground_, height, slope + kRunwayMoves * Airframe::kStep) : height;
+            airframe_.setGround(ground_);
+            airframe_.setFirm(true);
+            const bool touched = s.onWheels && !wasOnWheels_;
+            const bool deep = s.position.alt - ground_ < 0.35 * s.wheelsBelow; // on its belly, or worse
+            if ((touched && lastSink_ > kHardest) || (s.onWheels && (std::abs(s.roll) > 0.35 || s.pitch < -0.35)) || deep || (!over && s.onWheels)) wrecked_ = true;
+            wasOnWheels_ = s.onWheels;
+            lastSink_ = s.velocity.z;
+            clear_ = wasClear_ = false;
+            return;
+        }
+    }
+    airframe_.setFirm(false);
+    wasOnWheels_ = false;
     const std::optional<double> known = terrain ? terrain->height(s.position) : std::nullopt;
     ground_ = known.value_or(0);
     airframe_.setGround(ground_);
@@ -229,7 +269,7 @@ Traffic Aircraft::seenByOthers() const
         const Vec3 path = normalized(s.airVelocity, s.forward);
         intends = across(demand_.lift + Vec3{0, 0, kGravity}, path) + path * dot(s.acceleration, path);
     }
-    return {name_, pilot_.leader(), pilot_.chasing(), pilot_.circling(), s.position, s.velocity, s.acceleration, pilot_.settled(), false,
+    return {name_, pilot_.leader(), pilot_.chasing(), pilot_.circling(), s.position, s.velocity, s.acceleration, pilot_.settled(), pilot_.onGround(),
             pilot_.group(), pilot_.asks(), model_.turnRate(), pilot_.lowFuel(), -s.down, spin, pilot_.figure(), pilot_.shift(), pilot_.onRope(), intends, pilot_.place()};
 }
 
@@ -253,16 +293,39 @@ Aircraft* Fleet::find(const std::string& name)
     return it == aircraft_.end() ? nullptr : it->second.get();
 }
 
-Aircraft& Fleet::spawn(const std::string& name, const std::string& modelId, const Start& start)
+const Model& Fleet::modelFor(const std::string& name, const std::string& modelId) const
 {
     const Model* model = findModel(modelId);
     if (!model) throw std::invalid_argument("no aircraft model '" + modelId + "'");
     if (name.empty() || name.find_first_of(" \t\n\"'/") != std::string::npos)
         throw std::invalid_argument("'" + name + "' is not a usable name: no spaces, quotes or slashes");
-    if (find(name)) throw std::invalid_argument("there already is an aircraft called " + name);
+    if (aircraft_.count(name)) throw std::invalid_argument("there already is an aircraft called " + name);
+    return *model;
+}
+
+Aircraft& Fleet::spawnOn(const Runway& runway, const std::string& name, const std::string& modelId, double along)
+{
+    const Model* model = &modelFor(name, modelId);
+    if (model->rotateSpeed <= 0) throw std::invalid_argument(model->name + " cannot take off by itself: a light aircraft tows it");
+    if (!runway.plausible()) throw std::invalid_argument("that runway cannot be used");
+    const double needs = model->takeOffRun * std::exp(2.1 * std::max(0.0, runway.start.alt) / 9500), left = runway.length() - along;
+    if (along < 0 || left < needs)
+        throw std::invalid_argument(model->name + " needs " + std::to_string(int(std::lround(needs))) + " m to take off there, and runway " + runway.label() +
+                                    " has " + std::to_string(int(std::lround(std::max(0.0, left)))) + " m");
+    const GeoPoint place = runway.at(along);
+    for (const auto& [other, a] : aircraft_)
+        if (std::abs(a->state().position.lat - place.lat) < 0.01 && norm(offsetNed(a->state().position, place)) < 0.6 * (a->span() + 60))
+            throw std::invalid_argument(other + " stands there already");
+    auto aircraft = std::make_unique<Aircraft>(name, *model, jsbsimRoot_, runway, along, weather_, ++seed_);
+    return *(aircraft_[name] = std::move(aircraft));
+}
+
+Aircraft& Fleet::spawn(const std::string& name, const std::string& modelId, const Start& start)
+{
+    const Model* model = &modelFor(name, modelId);
     if (std::abs(start.position.lat) > 85 || std::abs(start.position.lon) > 180)
         throw std::invalid_argument("that is not a position on the map");
-    const double lowest = terrain_.height(start.position).value_or(0) + 300;
+    const double lowest = terrain_.height(start.position).value_or(0) + (start.toLand ? 60 : 300);
     if (start.position.alt < lowest || start.position.alt > model->ceiling)
         throw std::invalid_argument(model->name + " can start between " + std::to_string(int(std::ceil(lowest / kFoot / 100)) * 100) + " ft and " +
                                     std::to_string(int(model->ceiling / kFoot)) + " ft");

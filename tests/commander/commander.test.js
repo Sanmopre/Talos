@@ -46,6 +46,15 @@ class StandInFleet extends EventTarget {
         this.#put(start.name, this.models.find(m => m.id === start.model), start.latitudeDeg, start.longitudeDeg);
         return { accepted: true, message: `${start.name} is flying` };
     }
+    async spawnAtAirport(start) {
+        this.spawned = start;
+        this.#put(start.name, this.models.find(m => m.id === start.model), 37.4, -5.9);
+        return { accepted: true, message: `${start.name} stands on runway LEZL 27` };
+    }
+    async findAirports(at, rangeKm, runwayM) {
+        this.sought = [at, rangeKm, runwayM];
+        return [{ code: 'LEZL', name: 'Seville Airport', latitudeDeg: 37.41795, longitudeDeg: -5.89309, elevationFt: 97, distanceKm: 91, runways: [{ name: '09', headingDeg: 90, lengthM: 3360, paved: true }] }];
+    }
     async until(test) { assert.ok(test()); }
     async fresh() { this.news?.(); }
     async radio(order, from, text) { this.calls.push([order, from, text]); }
@@ -296,6 +305,20 @@ test('every tool reaches the aircraft', async () => {
     assert.match(picture(fleet), /new1/);
     assert.match(await run('wait', { seconds: 5 }), /^5 s\n.*Weather|^5 s/);
     await assert.rejects(run('orbit', { aircraft: two }), /latitude/);
+});
+
+test('airports: found, started from and landed on', async () => {
+    const fleet = new StandInFleet(), run = (name, input) => carryOut(fleet, name, input);
+    assert.match(await run('find_airports', { relative_to: 'viper1', bearing_deg: 90, distance_km: 0, runway_m: 2000 }), /"code":"LEZL".*"distance_km":91.*"09, 3360 m"/);
+    assert.deepEqual([fleet.sought[1], fleet.sought[2]], [200, 2000]);
+    await run('add_aircraft', { name: 'new1', model: 'f16', airport: 'Seville', runway: 27 });
+    assert.deepEqual(fleet.spawned, { name: 'new1', model: 'f16', airport: 'Seville', runway: '27', onFinal: false, team: 'neutral' });
+    Object.assign(fleet.aircraft.get('new1').mission, { onGround: true, runway: 'LEZL 27' });
+    assert.match(picture(fleet), /"on_ground":true,"runway":"LEZL 27"/);
+    await run('take_off', { aircraft: ['new1'] });
+    await run('land', { aircraft: ['viper1', 'viper2'], airport: 'LEZL', touch_and_go: true });
+    await run('land', { aircraft: ['herky'] });
+    assert.deepEqual(fleet.orders, [['new1', 'takeOff', 0], ['viper1', 'land', 'LEZL', '', true], ['viper2', 'land', 'LEZL', '', true], ['herky', 'land', '', '', false]]);
 });
 
 test('figures, patterns, tactics and displays reach the aircraft', async () => {

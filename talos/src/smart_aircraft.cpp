@@ -17,11 +17,12 @@ bool onTheMap(double latitude, double longitude) { return std::abs(latitude) <= 
 } // namespace
 
 SmartAircraftImpl::SmartAircraftImpl(flight::Aircraft& aircraft, Team team, std::uint16_t number,
-                                     std::function<bool(const std::string&)> isFlying, Ropes ropes)
+                                     std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land)
     : SmartAircraftBase(aircraft.name()),
       aircraft_(&aircraft),
       isFlying_(std::move(isFlying)),
       ropes_(std::move(ropes)),
+      land_(std::move(land)),
       entity_(std::make_shared<Entity>(aircraft, team, number))
 {
     setNextTeam(team);
@@ -62,24 +63,25 @@ Reply SmartAircraftImpl::tell(std::initializer_list<double> numbers,
     if (!aircraft_) return {false, "this aircraft has left"};
     for (const double n : numbers)
         if (!std::isfinite(n)) return {false, "that is not a number"};
-    const Reply reply = toReply(command(aircraft_->pilot()));
+    // On the ground it may have to wait for the take-off, longer than the caller is here: `command` holds copies.
+    const Reply reply = toReply(aircraft_->pilot().order(command));
     if (reply.accepted) setNextMission(busyWith());
     return reply;
 }
 
 Reply SmartAircraftImpl::flyHeadingImpl(f64 headingDeg, const Side& side)
 {
-    return tell({headingDeg}, [&](flight::Pilot& p) { return p.setHeading(toRadians(headingDeg), toFlight(side)); });
+    return tell({headingDeg}, [=](flight::Pilot& p) { return p.setHeading(toRadians(headingDeg), toFlight(side)); });
 }
 
 Reply SmartAircraftImpl::setAltitudeImpl(f64 altitudeFt)
 {
-    return tell({altitudeFt}, [&](flight::Pilot& p) { return p.setAltitude(altitudeFt * kFoot); });
+    return tell({altitudeFt}, [=](flight::Pilot& p) { return p.setAltitude(altitudeFt * kFoot); });
 }
 
 Reply SmartAircraftImpl::setSpeedImpl(f64 speedKt)
 {
-    return tell({speedKt}, [&](flight::Pilot& p) { return p.setSpeed(speedKt * kKnot); });
+    return tell({speedKt}, [=](flight::Pilot& p) { return p.setSpeed(speedKt * kKnot); });
 }
 
 Reply SmartAircraftImpl::flyRouteImpl(const Route& route, bool repeat)
@@ -94,13 +96,13 @@ Reply SmartAircraftImpl::flyRouteImpl(const Route& route, bool repeat)
         if (w.speedKt != 0) p.speed = w.speedKt * kKnot;
         points.push_back(p);
     }
-    return tell({}, [&](flight::Pilot& p) { return p.flyRoute(points, repeat); });
+    return tell({}, [=](flight::Pilot& p) { return p.flyRoute(points, repeat); });
 }
 
 Reply SmartAircraftImpl::orbitImpl(f64 latitudeDeg, f64 longitudeDeg, f64 radiusKm, bool clockwise)
 {
     if (!onTheMap(latitudeDeg, longitudeDeg)) return {false, "that point is not on the map"};
-    return tell({radiusKm}, [&](flight::Pilot& p) {
+    return tell({radiusKm}, [=](flight::Pilot& p) {
         return p.orbit({latitudeDeg, longitudeDeg, 0}, radiusKm * 1000, clockwise);
     });
 }
@@ -110,55 +112,55 @@ Reply SmartAircraftImpl::joinFormationImpl(const std::string& leader, f64 rightM
     if (leader == getName()) return {false, "an aircraft cannot follow itself"};
     if (!isFlying_(leader)) return {false, "there is nobody called " + leader};
     return tell({rightM, behindM, aboveM},
-                [&](flight::Pilot& p) { return p.joinFormation(leader, rightM, behindM, aboveM); });
+                [=](flight::Pilot& p) { return p.joinFormation(leader, rightM, behindM, aboveM); });
 }
 
 Reply SmartAircraftImpl::hardTurnImpl(f64 headingDeg, const Side& side, f64 loadG)
 {
     return tell({headingDeg, loadG},
-                [&](flight::Pilot& p) { return p.hardTurn(toRadians(headingDeg), toFlight(side), loadG); });
+                [=](flight::Pilot& p) { return p.hardTurn(toRadians(headingDeg), toFlight(side), loadG); });
 }
 
 Reply SmartAircraftImpl::flyFigureImpl(const Figure& figure, const Side& side)
 {
-    return tell({}, [&](flight::Pilot& p) { return p.flyFigure(toFlight(figure), side != Side::left); });
+    return tell({}, [=](flight::Pilot& p) { return p.flyFigure(toFlight(figure), side != Side::left); });
 }
 
 Reply SmartAircraftImpl::flyFiguresImpl(const FigureList& figures, const Side& side)
 {
     std::vector<flight::Figure> list;
     for (const Figure& f : figures) list.push_back(toFlight(f));
-    return tell({}, [&](flight::Pilot& p) { return p.flyFigures(list, side != Side::left); });
+    return tell({}, [=](flight::Pilot& p) { return p.flyFigures(list, side != Side::left); });
 }
 
 Reply SmartAircraftImpl::flyExerciseImpl(const Exercise& exercise)
 {
-    return tell({}, [&](flight::Pilot& p) { return p.flyExercise(toFlight(exercise)); });
+    return tell({}, [=](flight::Pilot& p) { return p.flyExercise(toFlight(exercise)); });
 }
 
 Reply SmartAircraftImpl::holdOverImpl(f64 latitudeDeg, f64 longitudeDeg, f64 inboundDeg, f64 legKm, const Side& side)
 {
     if (!onTheMap(latitudeDeg, longitudeDeg)) return {false, "that point is not on the map"};
-    return tell({inboundDeg, legKm}, [&](flight::Pilot& p) {
+    return tell({inboundDeg, legKm}, [=](flight::Pilot& p) {
         return p.holdOver({latitudeDeg, longitudeDeg, 0}, toRadians(inboundDeg), legKm * 1000, side != Side::left);
     });
 }
 
 Reply SmartAircraftImpl::climbBestImpl(f64 altitudeFt)
 {
-    return tell({altitudeFt}, [&](flight::Pilot& p) { return p.climbBest(altitudeFt * kFoot); });
+    return tell({altitudeFt}, [=](flight::Pilot& p) { return p.climbBest(altitudeFt * kFoot); });
 }
 
 Reply SmartAircraftImpl::arriveAtImpl(f64 latitudeDeg, f64 longitudeDeg, f64 seconds)
 {
     if (!onTheMap(latitudeDeg, longitudeDeg)) return {false, "that point is not on the map"};
-    return tell({seconds}, [&](flight::Pilot& p) { return p.arriveAt({latitudeDeg, longitudeDeg, 0}, seconds); });
+    return tell({seconds}, [=](flight::Pilot& p) { return p.arriveAt({latitudeDeg, longitudeDeg, 0}, seconds); });
 }
 
 Reply SmartAircraftImpl::searchAreaImpl(const SearchPattern& pattern, f64 latitudeDeg, f64 longitudeDeg, f64 headingDeg, f64 sizeKm, f64 spacingKm)
 {
     if (!onTheMap(latitudeDeg, longitudeDeg)) return {false, "that point is not on the map"};
-    return tell({headingDeg, sizeKm, spacingKm}, [&](flight::Pilot& p) {
+    return tell({headingDeg, sizeKm, spacingKm}, [=](flight::Pilot& p) {
         return p.search(toFlight(pattern), {latitudeDeg, longitudeDeg, 0}, toRadians(headingDeg), sizeKm * 1000, spacingKm * 1000);
     });
 }
@@ -171,18 +173,19 @@ Reply SmartAircraftImpl::flyLineImpl(const Route& points)
             return {false, "point " + std::to_string(line.size() + 1) + " is not on the map"};
         line.push_back({w.latitudeDeg, w.longitudeDeg, w.altitudeFt * kFoot});
     }
-    return tell({}, [&](flight::Pilot& p) { return p.flyLine(line); });
+    return tell({}, [=](flight::Pilot& p) { return p.flyLine(line); });
 }
 
 Reply SmartAircraftImpl::takeStickImpl(f64 roll, f64 pull, f64 rudder, f64 throttle, bool brakes)
 {
-    return tell({roll, pull, rudder, throttle}, [&](flight::Pilot& p) { return p.takeStick(roll, pull, rudder, throttle, brakes); });
+    if (aircraft_ && aircraft_->pilot().onGround()) return {false, "it is on the ground: have it take off first"};
+    return tell({roll, pull, rudder, throttle}, [=](flight::Pilot& p) { return p.takeStick(roll, pull, rudder, throttle, brakes); });
 }
 
 Reply SmartAircraftImpl::useTacticImpl(const Tactic& tactic, const std::string& rival)
 {
     if (const std::string wrong = wrongWith({rival}); !wrong.empty()) return {false, wrong};
-    return tell({}, [&](flight::Pilot& p) { return p.useTactic(toFlight(tactic), rival); });
+    return tell({}, [=](flight::Pilot& p) { return p.useTactic(toFlight(tactic), rival); });
 }
 
 Reply SmartAircraftImpl::flyTogetherImpl(const TeamOrder& order)
@@ -199,13 +202,13 @@ Reply SmartAircraftImpl::flyTogetherImpl(const TeamOrder& order)
     if (!order.charge.empty())
         if (const std::string wrong = wrongWith({order.charge}); !wrong.empty()) return {false, wrong};
     if (order.hasPoint && !onTheMap(order.latitudeDeg, order.longitudeDeg)) return {false, "that point is not on the map"};
-    return tell({order.headingDeg, order.sizeKm}, [&](flight::Pilot& p) { return p.flyTogether(toFlight(order)); });
+    return tell({order.headingDeg, order.sizeKm}, [=](flight::Pilot& p) { return p.flyTogether(toFlight(order)); });
 }
 
 Reply SmartAircraftImpl::setSmokeImpl(const Smoke& smoke)
 {
     if (smoke != Smoke::off) smoke_ = smoke;
-    return tell({}, [&](flight::Pilot& p) {
+    return tell({}, [=](flight::Pilot& p) {
         p.setSmoke(smoke != Smoke::off);
         return flight::Reply{true, smoke != Smoke::off ? "smoke on" : "smoke off"};
     });
@@ -235,19 +238,19 @@ std::string SmartAircraftImpl::wrongWith(const NameList& rivals) const
 Reply SmartAircraftImpl::chaseImpl(const std::string& target, f64 distanceM)
 {
     if (const std::string wrong = wrongWith({target}); !wrong.empty()) return {false, wrong};
-    return tell({distanceM}, [&](flight::Pilot& p) { return p.chase(target, distanceM); });
+    return tell({distanceM}, [=](flight::Pilot& p) { return p.chase(target, distanceM); });
 }
 
 Reply SmartAircraftImpl::evadeImpl(const NameList& rivals)
 {
     if (const std::string wrong = wrongWith(rivals); !wrong.empty()) return {false, wrong};
-    return tell({}, [&](flight::Pilot& p) { return p.evade({rivals.begin(), rivals.end()}); });
+    return tell({}, [=](flight::Pilot& p) { return p.evade({rivals.begin(), rivals.end()}); });
 }
 
 Reply SmartAircraftImpl::mockFightImpl(const NameList& rivals)
 {
     if (const std::string wrong = wrongWith(rivals); !wrong.empty()) return {false, wrong};
-    return tell({}, [&](flight::Pilot& p) { return p.mockFight({rivals.begin(), rivals.end()}); });
+    return tell({}, [=](flight::Pilot& p) { return p.mockFight({rivals.begin(), rivals.end()}); });
 }
 
 Reply SmartAircraftImpl::dropFlaresImpl(u32 count)
@@ -280,6 +283,24 @@ Reply SmartAircraftImpl::repairImpl()
 {
     if (!aircraft_) return {false, "this aircraft has left"};
     return toReply(aircraft_->repair());
+}
+
+Reply SmartAircraftImpl::takeOffImpl(f64 altitudeFt)
+{
+    if (!aircraft_) return {false, "this aircraft has left"};
+    if (!std::isfinite(altitudeFt)) return {false, "that is not a number"};
+    flight::Pilot& pilot = aircraft_->pilot();
+    const flight::Runway* runway = pilot.runway();
+    const double altitude = altitudeFt == 0 && runway ? std::min(runway->start.alt + 3000 * kFoot, aircraft_->model().ceiling) : altitudeFt * kFoot;
+    const Reply reply = toReply(pilot.takeOff(altitude));
+    if (reply.accepted) setNextMission(busyWith());
+    return reply;
+}
+
+Reply SmartAircraftImpl::landImpl(const std::string& airport, const std::string& runway, bool touchAndGo)
+{
+    if (!aircraft_) return {false, "this aircraft has left"};
+    return land_(getName(), airport, runway, touchAndGo);
 }
 
 Reply SmartAircraftImpl::levelOffImpl()

@@ -262,6 +262,39 @@ struct Start
 }
 sequence<Start> StartList;
 
+// Where an aircraft starts at an airport.
+struct AirportStart
+{
+  name     : string,  // unique, without spaces
+  model    : string,
+  airport  : string,  // its code, such as "LEZL" or "SVQ", or words of its name
+  runway   : string,  // such as "27", or empty for the best one in this wind
+  onFinal  : bool,    // in the air just before the runway, to land there, rather than standing at its beginning
+  team     : Team
+}
+
+// One direction of a runway.
+struct RunwayInfo
+{
+  name       : string,
+  headingDeg : f64,
+  lengthM    : f64,
+  paved      : bool
+}
+sequence<RunwayInfo> RunwayInfoList;
+
+struct AirportInfo
+{
+  code         : string,
+  name         : string,
+  latitudeDeg  : f64,
+  longitudeDeg : f64,
+  elevationFt  : f64,  // as published, above the sea
+  distanceKm   : f64,  // from where it was asked for
+  runways      : RunwayInfoList
+}
+sequence<AirportInfo> AirportInfoList;
+
 enum CloudKind: u8
 {
   cumulus,       // heaps with blue sky between them
@@ -356,6 +389,8 @@ struct Mission
   chasing          : string,  // whom it is trying to get behind, or empty
   towing           : string,  // the glider on its rope, or empty
   avoiding         : string,  // the aircraft it is getting out of the way of, or empty
+  runway           : string,  // the one that it stands on, takes off from or lands on, such as "LEZL 27", or empty
+  onGround         : bool,    // on its wheels
   targetAltitudeFt : f64,
   targetSpeedKt    : f64,
   targetHeadingDeg : f64,     // -1 when the task has no fixed heading

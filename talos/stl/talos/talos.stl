@@ -131,6 +131,16 @@ class SmartAircraft
   // Make everything work again, with the fuel that leaked out.
   fn repair() -> Reply;
 
+  // Take off from the runway that it stands on, and climb straight ahead. What it is told until then it does afterwards.
+  // @param altitudeFt where to climb to; 0 for 3000 ft above the runway
+  fn takeOff(altitudeFt : f64) -> Reply;
+
+  // Land at an airport and stop on the runway, ready to take off again.
+  // @param airport its code, such as "LEZL" or "SVQ", or words of its name; empty for the nearest with a runway that is long enough
+  // @param runway such as "27"; empty for the best one in this wind
+  // @param touchAndGo take off again without stopping
+  fn land(airport : string, runway : string, touchAndGo : bool) -> Reply;
+
   // Drop the task and fly straight and level.
   fn levelOff() -> Reply;
 
@@ -171,10 +181,12 @@ class FleetManager
   var detonationBus : string [static];
   // Receives the platforms of other programs from here.
   var platformBus   : string [static];
-  // Finds the RequestManager of Iris here, which knows the height of the ground.
+  // Finds the RequestManager and the AirportManager of Iris here, which know the height of the ground and the runways.
   var terrainBus    : string [static];
   // The most questions about the ground that Iris gets in a second, from all aircraft together. 0 for none: the ground is the sea level.
   var terrainQuestionsPerSecond : f64 [static];
+  // The runways of the world as they are published, for when Iris is not there to tell about them.
+  var runwayFile    : string [static];
   // Publishes the weather here as the objects of NETN-METOC, such as netn.Weather, and the time as ig_interface.CelestialSphere.
   var environmentBus : string [static];
   // The weather to begin with.
@@ -199,6 +211,12 @@ class FleetManager
   var terrain : TerrainStatus [confirmed];
 
   fn spawn(start : Start) -> Reply;
+  // Make an aircraft that stands on a runway, or that is about to land on it. Iris is asked first where the runway is; if it cannot be made after
+  // all, news tells why.
+  fn spawnAtAirport(start : AirportStart) -> Reply;
+  // The airports around a place, the nearest first, at most 20.
+  // @param runwayM only those with a runway of this length
+  fn findAirports(latitudeDeg : f64, longitudeDeg : f64, rangeKm : f64, runwayM : f64) -> AirportInfoList;
   fn remove(name : string) -> Reply;
   fn setWeather(weather : Weather) -> Reply;
 
@@ -208,6 +226,8 @@ class FleetManager
   // Show an explosion somewhere. It is only there to be seen: no aircraft is harmed.
   fn detonate(latitudeDeg : f64, longitudeDeg : f64, altitudeFt : f64, size : BlastSize) -> Reply;
 
+  // Something worth telling that is not about one aircraft that is there.
+  event news(text : string) [confirmed];
   // Something exploded: aircraft that hit each other or the ground, a missile or a bullet, or a call of detonate. The
   // detonation bus has the same as a munitionDetonation of detonationManager. The text is empty for bullets, since
   // there can be many.

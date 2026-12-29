@@ -8,7 +8,7 @@ The earth here looks like a screen in a command centre: a black sky, dark land t
 
 - **Height lines**, with every fifth one stronger. The strip at the bottom right says how many feet lie between them. They get closer as you zoom in.
 - **Highest points**, small triangles with their height in feet. They come with the relief from open data only.
-- **Airports** with their code. Closer up you also see name, height, longest runway, and the runways as they really lie there.
+- **Airports** with their code. Closer up you also see name, height, longest runway, and the runways as they really lie there. Click one for its card, and an order to [land](orders.md#runway) takes that airport.
 - **Radio beacons**: VOR and DME, TACAN and NDB, with code and frequency.
 - **Towns, borders and a grid** of degrees and minutes.
 - **Range rings** around the chosen aircraft, in nautical miles.

@@ -97,6 +97,20 @@ ModelInfo describe(const flight::Model& m)
     return info;
 }
 
+AirportInfo describe(const flight::Airport& airport, const flight::GeoPoint& from)
+{
+    AirportInfo info;
+    info.code = airport.code;
+    info.name = airport.name;
+    const flight::GeoPoint at = airport.position();
+    info.latitudeDeg = at.lat;
+    info.longitudeDeg = at.lon;
+    info.elevationFt = std::round(at.alt / kFoot);
+    info.distanceKm = std::round(flight::distance(from, at) / 100) / 10;
+    for (const flight::Runway& r : airport.runways) info.runways.push_back({r.name, std::round(toBearing(r.heading())), std::round(r.length()), r.paved});
+    return info;
+}
+
 Instruments readInstruments(const flight::Aircraft& aircraft)
 {
     const flight::State& s = aircraft.state();
@@ -150,6 +164,8 @@ Mission readMission(const flight::Pilot& pilot)
     m.leader = pilot.leader();
     m.chasing = pilot.chasing();
     m.avoiding = pilot.avoiding();
+    if (const flight::Runway* runway = pilot.runway()) m.runway = runway->label();
+    m.onGround = pilot.onGround();
     m.targetAltitudeFt = std::round(pilot.targetAltitude() / kFoot);
     m.targetSpeedKt = std::round(pilot.targetSpeed() / kKnot);
     const std::optional<double> heading = pilot.targetHeading();

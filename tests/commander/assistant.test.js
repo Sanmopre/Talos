@@ -78,6 +78,7 @@ test('the page does what it is told', async () => {
         ['show me a hologram of herky', ['hologram', 'herky']], ['show me the whole earth', ['dive']], ['select the red team', ['select', ['toro1']]],
         ['engine fire on viper two', ['fail', ['engineFire', 0], ['viper2']]], ["cut viper one's engine", ['fail', ['engineFailure', 0], ['viper1']]], ['break the left wing of toro1'],
         ['repair viper two', ['repair', [], ['viper2']]], ['let me fly viper one', ['fly', 'viper1']], ['add two F-16s to the red team', ['add', 'f16', 2, 'red']], ['add a blue hercules', ['add', 'c130', 1, 'blue']],
+        ['put an F-16 on runway 27 at Seville', ['add', 'f16', 1, 'neutral', { airport: 'seville', runway: '27' }]], ['add a red hercules at LEZL', ['add', 'c130', 1, 'red', { airport: 'lezl', runway: '' }]],
     ]) {
         did = [];
         const answer = await talos.answer(text);

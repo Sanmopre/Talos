@@ -152,6 +152,11 @@ function rules(app, me) {
         return id && names?.length ? all(names, 'fail', [id, 0], `As you wish. ${listed(names)} ${names.length > 1 ? 'have' : 'has'} a problem now`) : null;
     };
 
+    const modelCalled = words => {
+        const same = text => rawWords(text).join(' '), kind = words.replace(/ (?:fighter|jet|plane|aircraft)s?$/, ''), wanted = [kind, kind.replace(/ ?s$/, '')];
+        return fleet.models.find(m => [m.id, ...m.name.split(/[ ,/]+/), m.name].some(n => wanted.includes(same(n)) || wanted.includes(same(n).replace(/ [a-z]$/, ''))));
+    };
+
     return [
         // ---- the view ----
         [new RegExp(`^(?:${SHOW}|zoom out to|zoom out|frame) (?:everybody|everyone|all of them|all aircraft|the whole fleet|the (?:whole|big) picture|all)$`), () => {
@@ -229,9 +234,16 @@ function rules(app, me) {
             if (!names?.length) return null;
             return names.length === 1 ? go() : me.ask(`That takes away ${listed(names)}. Are you sure?`, go);
         }],
+        [/^(?:add|launch|spawn|bring|give me|put|create) (?:another |an? )?(?:(blue|red|neutral) )?(.+?) (?:on (?:the |a )?runway(?: (\d{1,2})(?: ?(left|right|center|centre|l|r|c))?)? (?:at|in|of)|(?:at|on)) (?:the )?(.+?)(?: (?:on )?runway (\d{1,2})(?: ?(left|right|center|centre|l|r|c))?)?$/, async (team, words, one, oneSide, airport, other, otherSide) => {
+            const model = modelCalled(words);
+            if (!model) return null;
+            const runway = (one ?? other ?? '').padStart(one || other ? 2 : 0, '0') + ((oneSide ?? otherSide)?.[0] ?? '').toUpperCase();
+            const names = await app.addAircraft(model.id, 1, team ?? 'neutral', { airport, runway });
+            me.about = names;
+            return names.length ? `${names[0]} is on the runway, waiting for you to say take off` : 'That did not work';
+        }],
         [/^(?:add|launch|spawn|bring|send up|give me|put up|create) (?:another |an? )?(?:(\d{1,2}) )?(?:(blue|red|neutral) )?(.+?)(?: (?:for|to|on|in) (?:the )?(blue|red|neutral)(?: team| side)?)?$/, async (count, before, words, after) => {
-            const same = text => rawWords(text).join(' '), kind = words.replace(/ (?:fighter|jet|plane|aircraft)s?$/, ''), wanted = [kind, kind.replace(/ ?s$/, '')];
-            const model = fleet.models.find(m => [m.id, ...m.name.split(/[ ,/]+/), m.name].some(n => wanted.includes(same(n)) || wanted.includes(same(n).replace(/ [a-z]$/, ''))));
+            const model = modelCalled(words);
             if (!model || Number(count ?? 1) > 12) return null;
             const names = await app.addAircraft(model.id, Number(count ?? 1), before ?? after ?? 'neutral');
             me.about = names;
