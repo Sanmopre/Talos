@@ -1,5 +1,6 @@
 // What makes the page look like the operations room of a film. Every effect shows something that is really there: where the camera flies,
 // what an aircraft does, what has just happened, what is broken. One switch turns all of it off.
+import { colour, font as FONT } from '../vendor/talos-style/tokens.js';
 import { kindOf, troublesOf } from './catalog.js';
 import { placeText } from './chart.js';
 import { Hologram } from './hologram.js';
@@ -13,8 +14,8 @@ export const EFFECTS = {
 };
 const KEPT = 'talos.effects';
 
-const INKS = { alarm: '#ff6b5c', notice: '#ffc55c', info: '#7fe3f0' };
-const CYAN = '#7fe3f0', RED = '#ff6b5c', FONT = 'Manrope, system-ui, sans-serif', RAD = Math.PI / 180;
+const INKS = { alarm: colour.danger, notice: colour.amber, info: colour.cyan };
+const CYAN = colour.cyan, RED = colour.danger, RAD = Math.PI / 180;
 // How an event reads at one glance. The sentence with who and whom comes below it.
 const HEADS = {
     arrived: 'Arrived', contact: 'New contact', contactLost: 'Contact lost', missile: 'Missile away', impact: 'Impact', explosion: 'Explosion',

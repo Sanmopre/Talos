@@ -1,6 +1,7 @@
 // The aircraft as the page shows them: the 3D models of Tacview in one plain colour, that of their force, with propellers, landing gear and flames added.
 // Metres; x to the right wing, y up, z to the tail.
-import { BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Vector3 } from '../vendor/three.js';
+import { BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Vector3 } from '../vendor/three.js';
+import { unseen, versionFor } from './lod.js';
 import { piecesOf } from './model.js';
 import { SHAPES } from './shapes.js';
 
@@ -18,18 +19,25 @@ export function buildPlane(id, team) {
         flame: new MeshBasicMaterial({ color: 0xffb25a, transparent: true, opacity: 0.75 }),
         fire: new MeshBasicMaterial({ color: 0xff7a1e, transparent: true, opacity: 0.8, depthWrite: false }),
     };
-    let gone = false;
+    let gone = false, model = null;
+    const surfaces = []; // { mesh, piece, angle }
+    const whole = new Mesh(new BufferGeometry(), looks.body); // the solid pieces in one, for when it is small in the window
+    whole.visible = false;
+    plane.add(whole);
     piecesOf(SHAPES[id] ? id : 'f16').then(pieces => {
         if (gone) return;
-        for (const { geometry, disc, move = [], pivot, axis, turn } of pieces) {
-            const mesh = new Mesh(geometry, disc ? looks.disc : looks.body);
+        model = pieces;
+        for (const piece of pieces) {
+            const { disc, move = [], pivot, axis, turn, versions } = piece, surface = { mesh: new Mesh(versions[0].geometry, disc ? looks.disc : looks.body), piece, angle: 0 }, { mesh } = surface;
+            surfaces.push(surface);
             mesh.position.copy(pivot);
             plane.add(mesh);
             // One surface can do the work of two, as on the F-16.
             const angles = move.map(() => 0);
             move.forEach((name, i) => (moving[name] ??= []).push(value => {
                 angles[i] = value;
-                mesh.quaternion.setFromAxisAngle(axis, turn * angles.reduce((a, b) => a + b));
+                surface.angle = turn * angles.reduce((a, b) => a + b);
+                mesh.quaternion.setFromAxisAngle(axis, surface.angle);
             }));
         }
     }, error => console.error(`The 3D model of ${id} is missing.`, error));
@@ -67,10 +75,8 @@ export function buildPlane(id, team) {
     const order = both(s.props).sort((a, b) => a[0] - b[0]).map(([x, y, z, r]) => {
         const prop = new Group();
         prop.position.set(x, y, z);
-        for (let i = 0; i < s.blades; ++i) {
-            const blade = add(slab([[0, 0], [r * 0.12, r * 0.4], [r * 0.08, r], [-r * 0.08, r]].map(([a, b]) => new Vector3(a, b, 0)), 0.04), looks.body, 0, 0, 0, prop);
-            blade.rotation.z = (2 * Math.PI * i) / s.blades;
-        }
+        const blades = Array.from({ length: s.blades }, (_, i) => slab([[0, 0], [r * 0.12, r * 0.4], [r * 0.08, r], [-r * 0.08, r]].map(([a, b]) => new Vector3(a, b, 0)), 0.04).applyMatrix4(new Matrix4().makeRotationZ((2 * Math.PI * i) / s.blades)));
+        add(joined(blades), looks.body, 0, 0, 0, prop);
         add(new CylinderGeometry(r, r, 0.02, 24).rotateX(Math.PI / 2), looks.disc, 0, 0, 0, prop);
         plane.add(prop);
         return prop;
@@ -119,6 +125,19 @@ export function buildPlane(id, team) {
                 flame.scale.z = 0.85 + 0.3 * Math.random();
             }
         },
+        // Draws no more of the model than can be seen, with so many pixels of the picture for each of its metres.
+        detail(pixels) {
+            if (!model) return;
+            // A part that has moved belongs into the whole only while nobody can see that it has.
+            const still = surfaces.every(({ piece, angle }) => !piece.reach || unseen(2 * piece.reach * Math.abs(Math.sin(angle / 2)), pixels));
+            const one = still && versionFor(model.whole, pixels);
+            whole.visible = Boolean(one);
+            if (one) whole.geometry = one.geometry;
+            for (const { mesh, piece } of surfaces) {
+                mesh.visible = Boolean(piece.disc) || !one;
+                if (mesh.visible) mesh.geometry = versionFor(piece.versions, pixels).geometry;
+            }
+        },
         // The pieces of the model stay, for the next aircraft of its kind.
         dispose() {
             gone = true;
@@ -138,6 +157,13 @@ const OTHERS = { groundVehicle: 'tank', amphibiousVehicle: 'amphibious', surface
 // A platform of another program: { kind, team, entityType }.
 export function buildContact({ kind, team, entityType }) {
     return buildPlane(OTHERS[kind] ?? LIKE[entityType.split('.')[3]] ?? 'f16', team);
+}
+
+// Several shapes without an index in one.
+function joined(list) {
+    const geometry = new BufferGeometry();
+    for (const name of ['position', 'normal']) geometry.setAttribute(name, new BufferAttribute(new Float32Array(list.flatMap(g => [...g.attributes[name].array])), 3));
+    return geometry;
 }
 
 // A plate with these four corners and some thickness.

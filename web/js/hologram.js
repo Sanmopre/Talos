@@ -1,4 +1,5 @@
 // The hologram of an aircraft: lines of light that turn slowly and come apart, with what each part is doing now. What is broken is red.
+import { colour as COLOURS, font as FONT } from '../vendor/talos-style/tokens.js';
 import { Matrix4, Quaternion, Vector3 } from '../vendor/three.js';
 import { FAILURES } from './catalog.js';
 import { explodedOf } from './exploded.js';
@@ -277,7 +278,7 @@ export class Hologram {
             list.forEach((word, i) => {
                 const low = h - 26 - (list.length - 1 - i) * each;
                 y = Math.min(low, Math.max(y, word.at.y));
-                const x = side < 0 ? 18 : w - 18, wide = 118, colour = word.red ? '#ff8a7d' : '#a5e4ee';
+                const x = side < 0 ? 18 : w - 18, wide = 118, colour = word.red ? COLOURS.red : '#a5e4ee';
                 pen.globalAlpha = strong;
                 pen.strokeStyle = colour;
                 pen.lineWidth = 1;
@@ -293,10 +294,10 @@ export class Hologram {
                 pen.arc(word.at.x, word.at.y, word.red ? 4 : 2.2, 0, 7);
                 pen.fill();
                 pen.textAlign = side < 0 ? 'left' : 'right';
-                pen.font = '700 11px Manrope, system-ui, sans-serif';
+                pen.font = `700 11px ${FONT}`;
                 pen.fillText(word.title, x, y - 3);
                 pen.fillStyle = word.red ? '#ffd0c9' : '#fff';
-                pen.font = '600 12px Manrope, system-ui, sans-serif';
+                pen.font = `600 12px ${FONT}`;
                 pen.fillText(word.text, x, y + 18);
                 y += each;
             });

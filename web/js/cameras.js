@@ -65,8 +65,8 @@ export class CameraPanel {
         this.#iris = element('p', 'note');
         this.#video = element('div');
         this.#video.id = 'camera_video';
-        this.#list = element('ul');
-        this.#sensors = element('ul');
+        this.#list = element('ul', 'rows');
+        this.#sensors = element('ul', 'rows');
         this.#form = element('form');
         this.#form.onsubmit = e => e.preventDefault();
         this.#says = element('p', 'says');

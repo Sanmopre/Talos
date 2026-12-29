@@ -19,6 +19,9 @@ const LONGEST = 300; // points of a trail
 // How well the view is drawn, from the best to what a computer without a graphics card can do: smooth edges, how coarse the ground may be, sharpness.
 const EFFORTS = [{ msaa: 4, coarse: 3, sharp: 1 }, { msaa: 1, coarse: 3, sharp: 1 }, { msaa: 1, coarse: 6, sharp: 1 }, { msaa: 1, coarse: 6, sharp: 0.6 }, { msaa: 1, coarse: 8, sharp: 0.4 }];
 const SLOW = 100; // ms for a picture, on average, that make it take the next one
+const FAST = 25; // ms for a picture that leaves room to draw better again
+const QUICK = 10000; // ms that it has to be that fast before it tries, twice as long after each time that this was too much
+const HIGHEST = 9500; // m: no ground reaches up here
 const FIELD = 45 * RAD; // how high the view opens
 const SMOKES = { black: [0.07, 0.07, 0.07], grey: [0.32, 0.32, 0.33], fuel: [0.85, 0.9, 0.95], white: [0.96, 0.96, 0.96], red: [0.86, 0.1, 0.1], yellow: [0.98, 0.8, 0.12], green: [0.15, 0.62, 0.25], blue: [0.2, 0.4, 0.9] };
 const SMOKE_TIME = 240; // s that smoke hangs in the air
@@ -91,8 +94,9 @@ export class World {
     #last = 0;
     best = false;         // whether to draw as well as it can, however long it takes: for pictures
     #effort = 0;
-    #pace = { mean: 0, count: 0 };
-    #unseen = false;
+    #least = 0;           // what it comes back to when the computer is fast again
+    #pace = { mean: 0, count: 0, quick: 0, wait: QUICK };
+    #unseen = true;       // whether the time since the last picture says nothing about the computer, as for the first one
 
     constructor(canvas, over, labels, fleet) {
         this.canvas = canvas;
@@ -103,8 +107,9 @@ export class World {
             canvas, creditContainer: this.credits, orderIndependentTranslucency: false,
             contextOptions: { webgl: { alpha: false, powerPreference: 'high-performance' } },
         });
-        if (withoutCard(canvas)) this.#effort = EFFORTS.length - 1;
-        this.cesium.globe = Object.assign(new Cesium.Globe(), { baseColor: Cesium.Color.fromCssColorString('#070e15'), showGroundAtmosphere: false });
+        if (withoutCard(canvas)) this.#effort = this.#least = EFFORTS.length - 1;
+        this.cesium.globe = Object.assign(new Cesium.Globe(), { baseColor: Cesium.Color.fromCssColorString('#070e15'), showGroundAtmosphere: false, tileCacheSize: 300 });
+        // tileCacheSize: with fewer, the live windows and the view would throw out the ground of each other and make it anew all the time.
         this.cesium.fog.renderable = false; // it only spares the work for what is far away
         this.cesium.backgroundColor = Cesium.Color.fromCssColorString('#030609');
         this.cesium.light = new Cesium.DirectionalLight({ direction: new Cesium.Cartesian3(0, 0, -1), intensity: 2.5 });
@@ -310,6 +315,7 @@ export class World {
         const { canvas } = this, { clientWidth: w, clientHeight: h } = canvas, sharp = Math.min(2, devicePixelRatio) * effort.sharp;
         this.cesium.msaaSamples = effort.msaa;
         this.cesium.globe.maximumScreenSpaceError = effort.coarse;
+        this.ground.coarse = effort.coarse / EFFORTS[0].coarse;
         if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) Object.assign(canvas, { width: Math.round(w * sharp), height: Math.round(h * sharp) });
         this.cesium.pixelRatio = sharp;
         this.#lens.aspect = w / h;
@@ -325,6 +331,8 @@ export class World {
             // Far away the shape is drawn larger than life, so that its attitude can still be seen.
             plane.zoom = Math.max(1, (away * 0.036) / plane.shape.length);
             plane.group.scale.setScalar(plane.zoom);
+            plane.pixels = (plane.zoom * canvas.height) / 2 / Math.tan((this.#lens.fov / 2) * RAD) / Math.max(1, away - plane.shape.length * plane.zoom); // for each metre of it
+            plane.shape.detail(plane.pixels);
             plane.group.visible = !flat && !this.#high; // on the flat map the symbol stands for it
             plane.shape.update(aircraft.parts ?? [], aircraft.instruments.afterburner, seconds, aircraft.troubles);
             this.#ribbon(aircraft, plane, eye);
@@ -352,7 +360,7 @@ export class World {
     }
 
     // Draws an aircraft as a camera with a long lens sees it from `turn` and `tilt`, degrees, and copies that to `pen`, w x h large.
-    // heat: as in an infrared picture. It uses the canvas of the view, before the picture for that is drawn. Answers whether there is one.
+    // heat: as in an infrared picture. It uses a corner of the canvas of the view, before the picture for that is drawn. Answers whether there is one.
     #snap(name, { turn, tilt, heat = false }, pen, w, h) {
         const plane = this.#planes.get(name), { width, height } = this.canvas;
         if (!plane?.at) return false;
@@ -363,29 +371,49 @@ export class World {
             o.visible = bodies.has(o) || o === this.smoke ? bodies.has(o) || visible : near && visible && [...this.#shots.values()].some(s => s.body === o);
             if (bodies.has(o)) o.scale.setScalar(1);
         }
-        const lens = (this._long ??= new PerspectiveCamera(10, 1, 1, 6e6)), away = length * 14, part = Math.min(width / w, height / h);
+        const lens = (this._long ??= new PerspectiveCamera(10, 1, 1, 6e6)), away = length * 14, fine = Math.min(2, width / w, height / h), [wide, high] = [Math.floor(w * fine), Math.floor(h * fine)];
         const upright = this.earth.upright(plane.at), [t, up] = [turn * RAD, tilt * RAD];
-        lens.fov = (2 * Math.atan(((length * 2.3 * h) / w) * (height / (h * part)) / 2 / away)) / RAD;
-        lens.aspect = width / height;
+        lens.fov = (2 * Math.atan((length * 2.3 * high) / wide / 2 / away)) / RAD;
+        lens.aspect = wide / high;
         lens.updateProjectionMatrix();
         lens.position.set(-Math.sin(t) * Math.cos(up), Math.sin(up), Math.cos(t) * Math.cos(up)).multiplyScalar(away).applyQuaternion(upright).add(group.position);
         lens.up.set(0, 1, 0).applyQuaternion(upright);
         lens.lookAt(group.position);
         lens.updateMatrixWorld();
+        const pixels = high / 2 / Math.tan((lens.fov / 2) * RAD);
+        for (const { group: body, shape } of bodies.values()) shape.detail(pixels / Math.max(1, body.position.distanceTo(lens.position) - shape.length));
         this.#show(lens, plane.at, false);
         this.chart.prepare({ from: 6000, centre: plane.at });
         const coarse = this.cesium.globe.maximumScreenSpaceError;
-        this.cesium.globe.maximumScreenSpaceError = 4 * coarse;
+        this.cesium.globe.maximumScreenSpaceError = 1.3 * coarse; // the picture is small, so the ground is much coarser than in the view already
         this.stage.heat = heat ? 1 : 0;
-        this.#render();
+        this.#small(wide, high, () => this.#render());
         this.stage.heat = 0;
         this.cesium.globe.maximumScreenSpaceError = coarse;
-        pen.drawImage(this.canvas, (width - w * part) / 2, (height - h * part) / 2, w * part, h * part, 0, 0, w, h);
+        pen.drawImage(this.canvas, 0, height - high, wide, high, 0, 0, w, h);
         for (const [o, visible] of was) {
             o.visible = visible;
-            if (bodies.has(o)) o.scale.setScalar(bodies.get(o).zoom);
+            if (!bodies.has(o)) continue;
+            o.scale.setScalar(bodies.get(o).zoom);
+            bodies.get(o).shape.detail(bodies.get(o).pixels);
         }
         return true;
+    }
+
+    // Lets Cesium draw into the lower left corner of the canvas, so many pixels large. Cesium keeps buffers as large as its picture in a "view";
+    // the small one has its own, as making them anew for each picture would take longer than the picture.
+    #small(width, height, draw) {
+        const { cesium } = this, { context, _defaultView: usual } = cesium;
+        this._small ??= new usual.constructor(cesium, usual.camera, { x: 0, y: 0, width, height });
+        cesium._defaultView = cesium._view = this._small;
+        for (const [key, value] of [['drawingBufferWidth', width], ['drawingBufferHeight', height]]) Object.defineProperty(context, key, { value, configurable: true });
+        try {
+            draw();
+        } finally {
+            delete context.drawingBufferWidth;
+            delete context.drawingBufferHeight;
+            cesium._defaultView = cesium._view = usual;
+        }
     }
 
     // Puts something of three.js into the view, or takes it away.
@@ -404,7 +432,7 @@ export class World {
     // Whether the computer has to save effort, also around the view.
     get plain() { return !this.best && this.#effort > 1; }
 
-    // Makes it easier for a computer that is slow for a while.
+    // Makes it easier for a computer that is slow for a while, and better again once it is fast.
     #efforts(ms) {
         const pace = this.#pace;
         if (this.best) return EFFORTS[0];
@@ -412,8 +440,14 @@ export class World {
         else {
             pace.mean = pace.count ? pace.mean + (Math.min(ms, 1000) - pace.mean) * 0.2 : ms;
             if (++pace.count > 12 && pace.mean > SLOW && this.#effort < EFFORTS.length - 1) {
+                if (pace.tried) pace.wait *= 2;
                 ++this.#effort;
-                pace.count = 0;
+                Object.assign(pace, { count: 0, quick: 0, tried: false });
+            }
+            pace.quick = pace.mean < FAST ? pace.quick + ms : 0;
+            if (this.#effort > this.#least && pace.quick > pace.wait) {
+                --this.#effort;
+                Object.assign(pace, { count: 0, quick: 0, tried: true });
             }
         }
         return EFFORTS[this.#effort];
@@ -426,7 +460,7 @@ export class World {
         for (const [key, v] of [['direction', along(0, 0, -1)], ['up', along(0, 1, 0)], ['right', along(1, 0, 0)]]) Object.assign(camera[key], { x: v.x, y: v.y, z: v.z });
         const { x, y, z } = lens.position.clone().applyMatrix4(matrix);
         Object.assign(camera.position, { x, y, z });
-        const aspectRatio = this.canvas.clientWidth / this.canvas.clientHeight;
+        const aspectRatio = flat ? this.canvas.clientWidth / this.canvas.clientHeight : lens.aspect;
         if (flat) {
             if (!(camera.frustum instanceof Cesium.OrthographicFrustum)) camera.frustum = new Cesium.OrthographicFrustum();
             Object.assign(camera.frustum, { width: lens.right - lens.left, aspectRatio, near: 1, far: 5e7 });
@@ -492,7 +526,7 @@ export class World {
         tilt = Math.min(89 * RAD, Math.max(-80 * RAD, tilt + aside.tilt));
         const flat = Math.cos(tilt) * seen.away;
         this.#camera.position.set(-Math.sin(turn) * flat, Math.sin(tilt) * seen.away, Math.cos(turn) * flat).applyQuaternion(upright).add(centre);
-        const under = this.earth.place(this.#camera.position), floor = this.ground.height(under.lat, under.lon) + 15;
+        const under = this.earth.place(this.#camera.position), floor = under.alt < HIGHEST ? this.ground.height(under.lat, under.lon) + 15 : 0; // asking for the ground takes a while
         if (under.alt < floor) this.earth.at(under.lat, under.lon, floor, this.#camera.position);
         this.#camera.near = Math.max(1, seen.away * 0.002);
         this.#camera.updateProjectionMatrix();
@@ -641,6 +675,7 @@ export class World {
         put(new Vector3(0, 0, tail).applyQuaternion(group.quaternion).add(group.position), new Vector3(1, 0, 0).applyQuaternion(group.quaternion), 0);
         trail.geometry.attributes.position.needsUpdate = trail.geometry.attributes.color.needsUpdate = true;
         trail.geometry.setDrawRange(0, Math.max(0, (n / 2 - 1) * 6));
+        trail.geometry.userData.used = n;
     }
 
     // From the tail of whoever tows to the nose of the glider.
@@ -695,6 +730,7 @@ export class World {
         }
         this.smoke.visible = n > 0;
         this.smoke.geometry.setDrawRange(0, n);
+        this.smoke.geometry.userData.used = n;
         for (const attribute of Object.values(this.smoke.geometry.attributes)) attribute.needsUpdate = true;
     }
 

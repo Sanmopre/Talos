@@ -1,9 +1,10 @@
 // What a person who flies sees over the view: speed, height and the others around, drawn on a canvas of its own.
+import { font as FONT, hud } from '../vendor/talos-style/tokens.js';
 import { Vector3 } from '../vendor/three.js';
 import { troublesOf } from './catalog.js';
 import { drawHorizon } from './horizon.js';
 
-const RAD = Math.PI / 180, GREEN = '#8dffb0', AMBER = '#ffc861', ALARM = '#ff7a6b';
+const RAD = Math.PI / 180, GREEN = hud.green, AMBER = hud.amber, ALARM = hud.alarm;
 const TEAMS = { blue: '#7dbbff', red: '#ff8274', neutral: '#eee4c8' };
 const SCOPE = 10000; // m from the middle of the scope to its edge
 
@@ -47,7 +48,7 @@ export class Hud {
 
     #text(text, x, y, { size = 14, align = 'left', colour = GREEN, bold = false } = {}) {
         const { pen } = this;
-        pen.font = `${bold ? 700 : 600} ${size}px Manrope, system-ui, sans-serif`;
+        pen.font = `${bold ? 700 : 600} ${size}px ${FONT}`;
         pen.textAlign = align;
         pen.fillStyle = colour;
         pen.strokeStyle = 'rgb(0 18 10 / .5)';

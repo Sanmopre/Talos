@@ -7,9 +7,9 @@
   },
   "dependencies": {
     "@cesium/engine": "26.7.0",
-    "@fontsource-variable/manrope": "5.3.2",
     "esbuild": "0.28.2",
     "milsymbol": "3.0.6",
+    "talos-style": "github:Sanmopre/talos-style#152eddb3d5494fce3ac14da9213bc21d08b3cbcc",
     "three": "0.188.0"
   }
 }

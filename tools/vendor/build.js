@@ -1,7 +1,7 @@
-// Makes web/vendor: only what the page uses of Cesium, three.js and milsymbol, each in one file, and the font.
+// Makes web/vendor: only what the page uses of Cesium, three.js and milsymbol, each in one file, and the style with its font.
 //   cd tools/vendor && npm ci && npm run build
 import { build } from 'esbuild';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -59,11 +59,11 @@ const milsymbol = await pack(`
 writeFileSync(join(out, 'milsymbol.js'), `/* milsymbol ${version('milsymbol')}, parts of it. MIT, see milsymbol.LICENSE.txt */\n${milsymbol}`);
 copyFileSync(join(from, 'milsymbol', 'LICENSE'), join(out, 'milsymbol.LICENSE.txt'));
 
-// ---- Manrope, the font of the page: the Latin letters, in all weights. ----
+// ---- The style of the page, with its font. https://github.com/Sanmopre/talos-style ----
 
-const manrope = join(from, '@fontsource-variable', 'manrope');
-copyFileSync(join(manrope, 'files', 'manrope-latin-wght-normal.woff2'), join(out, 'manrope.woff2'));
-copyFileSync(join(manrope, 'LICENSE'), join(out, 'manrope.LICENSE.txt'));
+const style = join(out, 'talos-style');
+rmSync(style, { recursive: true, force: true });
+cpSync(join(from, 'talos-style', 'web'), style, { recursive: true });
 
 // ---- Cesium. Packed, because sen's web server needs over 100 bytes of memory for each byte while it starts. ----
 
