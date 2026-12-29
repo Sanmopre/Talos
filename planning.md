@@ -52,11 +52,11 @@ keep flying their last task. The web page and the LLM use the same commands.
 | `fom/` | The RPR FOM 2.0 as a sen package, and the event sources of Iris |
 | `iris/` | The cameras, sensors and answers of Iris as a sen package: Iris' own STL files, unmodified |
 | `talos/` | sen package: the STL interface and the objects that publish the library |
-| `web/` | The web page, plain JavaScript without a build step. `vendor/` has the packed libraries of others. `js/sen.js` and `js/fleet.js` also serve the commander and the tests |
+| `web/` | The web page, plain JavaScript without a build step. `vendor/` has the packed libraries of others, and the shared look from [talos-style](https://github.com/Sanmopre/talos-style): colours, glass, font and controls. `style.css` has only what is special to this page. `js/sen.js` and `js/fleet.js` also serve the commander and the tests |
 | `web/scenarios/` | The mock fight over Huelva |
 | `commander/` | The LLM commander, Node 22. `services/` has one file for each kind of language model |
 | `config/` | The sen configuration |
-| `tools/` | `vendor` packs the libraries of the page (`npm ci && npm run build`), `tune` finds the gains of a model, `get-sen.sh` downloads sen, `play.js` plays the scenario without a browser |
+| `tools/` | `vendor` packs the libraries of the page (`npm ci && npm run build`) and takes over the newest look (`npm update talos-style && npm run build`), `tune` finds the gains of a model, `get-sen.sh` downloads sen, `play.js` plays the scenario without a browser |
 | `release/` | The release for Windows and Linux: what goes in |
 | `app/` | The window of the release, made with Electron: starts sen and the commander, shows the page, understands speech. `launcher.cpp` is the program in the top folder, `icons.js` draws its icons from the logo |
 | `docs/` | The documentation, which `mkdocs.yml` and `tools/site/` turn into a site in the look of the page |
