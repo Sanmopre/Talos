@@ -18,6 +18,7 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 | `talos.control` | `fleetManager` | `talos.FleetManager` | Adding and removing aircraft, weather, time of day, explosions |
 | `talos.control` | `commandManager` | `talos.CommandPost` | Orders in plain language |
 | `talos.control` | `cameraManager` | `talos.CameraManager` | Making, changing and removing cameras for Iris |
+| `talos.control` | `videoManager` | `talos.VideoManager` | [The live video of Iris](#live-video-from-iris) |
 | `ig.env` | one for each camera, with its name | `iris.FreeView`, `iris.AttachView`, `iris.GimbalView` | The cameras that Iris shows |
 | `ig.env` | one for each sensor, with its name | `iris.ElectroOpticSensor`, `iris.InfraredSensor` | What the cameras see through |
 | `ig.env` | `talos_weather`, `talos_sea`, `talos_fog`, `talos_clouds_1` to `_3`, `talos_metoc` | `netn.Weather`, `netn.WaterSurface`, `netn.TroposphereLayer`, `netn.Service` | [The weather](#the-weather-and-the-time) |
@@ -48,6 +49,8 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | `cameraManager` | `bus` | out | `cameraManager` itself | `talos.control` |
 | | `viewBus` | out | The cameras and sensors for Iris | `ig.env` |
 | | `irisBus` | in | What Iris answers: the `publishBus` of its configuration | `iris.control` |
+| `videoManager` | `bus` | out | `videoManager` itself. The page looks for it on the `cameraBus` of `pageManager` | `talos.control` |
+| | `irisBus` | in | The video streams of Iris: the `publishBus` of its configuration | `iris.control` |
 | `pageManager` | `bus` | out | `pageManager` itself | `local.talos_page` |
 | | `controlBus` | in | sen's web server, the `controlBusName` of `jsonrpc` | `local.jsonrpc_control` |
 | | `fleetBus` | in | `fleetManager`, for the page: the same as its `bus` | `talos.control` |
@@ -214,6 +217,45 @@ classes, copied unmodified into [iris/stl](../iris/stl/iris) from Iris with inte
   and its gimbal do.
 - Names are unique among cameras and sensors, and on the bus.
 - With the tests built, `./run.sh tests/guests/iris.yaml` starts a stand-in for Iris that answers without drawing anything.
+
+### Live video from Iris
+
+`videoManager` receives the video of Iris and hands it to whoever asks over HTTP. The [page](iris.md#live-video) does, and so can your program:
+
+```
+GET http://127.0.0.1:8090/camera_1?codec=h264
+```
+
+`port` of `videoManager` tells the port, and `sources` the names: every camera, `free` for the own camera of Iris, and `window` for its window. The answer never
+ends. It is a row of messages, each one with
+
+| Bytes | What |
+|---|---|
+| 4 | The length of the rest, the highest byte first |
+| 1 | What it is: 0 a note, 1 a picture in H.264, 2 one in H.264 that needs no other one before it, 3 a picture in JPEG, 4 the [camera's data](#where-the-camera-looks) of the picture that comes next |
+| the rest | The note, in UTF-8: why there is nothing to see, or nothing if all is well. Or one whole picture, H.264 with start codes (Annex B) |
+
+- **Watching is what switches it on.** With the first one who asks, `videoManager` writes `url`, `codec` and `quality` of the `iris.VideoStream` of that picture and then
+  `enabled`. Three seconds after the last one has gone it switches the stream off and writes back what was there. Size, rate and bitrate stay as they are in the configuration of Iris.
+- **Iris sends over TCP**, as MPEG-TS, to a port of its own for each picture. Nothing gets lost on the way, and nothing is decoded in TALOS: it passes each picture on as soon
+  as it is complete, which takes less than a millisecond.
+- **Who comes later** gets everything since the last whole picture first, so there is something to see at once. Who is too slow misses pictures, and nobody else waits for them.
+- **`codec=mjpeg`** is for those who cannot show H.264, and needs several times as much of the network. While one of them watches, Iris sends JPEG to all.
+- **A stream that Iris already sends elsewhere is left alone.** The note says where it goes.
+- Other web sites in the same browser are refused. Like the page itself, there is no password: `listenAddress` says who gets in.
+
+The settings are in [config/talos.yaml](../config/talos.yaml): `listenAddress` and `pagePort` for those who watch, `irisAddress` and `firstIrisPort` for Iris. A `pagePort` of 0
+switches all of it off. The interface is in [videos.stl](../talos/stl/talos/videos.stl).
+
+#### Where the camera looks
+
+A newer Iris than 0.0.8 sends KLV next to the video: for each picture where the camera was, where it pointed, how wide it saw, and what ground is in the picture. It is
+the UAS Datalink Local Set of MISB ST 0601, the standard for the video of drones. `videoManager` passes it on unchanged, as a message of kind 4 right before its picture.
+A picture without one has no data, and an older Iris never sends any.
+
+[web/js/klv.js](../web/js/klv.js) reads it, without anything else of TALOS: `readKlv(bytes)` gives `time` (when the picture was drawn, in ms since 1970), `latitude`,
+`longitude`, `height`, `heading` and `pitch` of the line of sight, `horizontalFov`, `slantRange`, `centerLatitude` and more. Heights are above the WGS 84 ellipsoid, not
+above the sea. The ground is only there where Iris has terrain loaded.
 
 ### The ground, from Iris
 

@@ -114,11 +114,11 @@ Seven aircraft with coloured smoke, loops in formation, a heart and a bomb burst
 </div>
 <div markdown>
 
-![](images/cameras.jpg)
+![](images/video.jpg)
 
 ### Send it to Iris
 
-Place cameras on the page, and let an image generator show what they see. [Iris](iris.md)
+Place cameras on the page, and watch live what an image generator makes of them. [Iris](iris.md)
 
 </div>
 <div markdown>

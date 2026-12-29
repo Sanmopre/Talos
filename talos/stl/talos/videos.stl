@@ -1,0 +1,24 @@
+import "stl/talos/types.stl"
+
+package talos;
+
+// Receives the live video of Iris (iris.VideoStream) and hands it to whoever asks for it over HTTP, such as the web page.
+// A picture is only streamed while somebody watches it: this switches it on in Iris, and off again.
+class VideoManager
+{
+  // Where Iris publishes its video streams: the publishBus of its configuration.
+  var irisBus       : string [static];
+  // Who may watch: 127.0.0.1 for this computer only, 0.0.0.0 for everybody.
+  var listenAddress : string [static];
+  // Where the videos are handed out, or the next free port after it. 0 to receive no video at all.
+  var pagePort      : u16    [static];
+  // The address of this computer, as Iris reaches it. 127.0.0.1 if both run on the same one.
+  var irisAddress   : string [static];
+  // Where Iris sends to: a port for each picture, from here up.
+  var firstIrisPort : u16    [static];
+
+  // Where the videos are now: http://<this computer>:<port>/<source>. 0 if there are none. The format is in docs/bus.md.
+  var port    : u16      [confirmed];
+  // The pictures that Iris can stream now: its views by their names, "free" for its own camera, "window" for its whole window.
+  var sources : NameList [confirmed];
+}

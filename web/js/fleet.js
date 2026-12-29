@@ -18,6 +18,7 @@ export class Fleet extends EventTarget {
     cameras = new Map();  // for Iris, by name, and the sensors that they see through. Only after watchCameras()
     sensors = new Map();
     feedback = new Map(); // what Iris makes of each camera (iris.ViewFeedback), by the name of the camera
+    videos = { port: 0, sources: [] }; // what videoManager can show of Iris: see docs/bus.md. Also after watchCameras()
     iris = null;          // the iris.IrisControl of the Iris that is there, or null
     connected = false;
     // What recordingManager does. state: idle, recording or playing; path: the recording; recordings: the ones in the folder
@@ -180,7 +181,7 @@ export class Fleet extends EventTarget {
         return this.sen.invoke('fleet', 'fleetManager', 'setTime', { unixSeconds, frozen });
     }
 
-    // Follows the cameras for Iris, and what Iris says about them. Tells `cameras`, `iris` and `feedback` (name).
+    // Follows the cameras for Iris, and what Iris says about them. Tells `cameras`, `iris`, `videos` and `feedback` (name).
     async watchCameras() {
         let irisBus;
         const manager = (_, values) => {
@@ -196,6 +197,11 @@ export class Fleet extends EventTarget {
             changed: (_, values) => { Object.assign(this.iris ?? {}, values); this.#tell('iris'); },
             removed: () => { this.iris = null; this.#tell('iris'); },
         });
+        const video = (_, values) => {
+            for (const key of ['port', 'sources']) if (key in values) this.videos[key] = values[key];
+            this.#tell('videos');
+        };
+        await this.sen.watch('videos', `SELECT talos.VideoManager FROM ${this.#cameraBus}`, { added: video, changed: video, events: false });
         const views = new Map(); // name of the feedback to the one of its camera
         await this.sen.watch('feedback', `SELECT iris.ViewFeedback FROM ${irisBus}`, {
             events: false, rateHz: 5,

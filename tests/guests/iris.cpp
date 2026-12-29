@@ -3,6 +3,7 @@
 #include "ig_interface/request_manager.stl.h"
 #include "iris/feedback.stl.h"
 #include "iris/iris.stl.h"
+#include "iris/streaming.stl.h"
 #include "iris/view.stl.h"
 
 #include "sen/kernel/component_api.h"
@@ -67,6 +68,15 @@ public:
     ~Feedback() override = default;
 };
 
+// Keeps what it is told, like Iris. Nothing is sent: the test does that itself.
+class Stream final : public iris::VideoStreamBase {
+    SEN_NOCOPY_NOMOVE(Stream)
+
+public:
+    explicit Stream(const std::string& source) : VideoStreamBase("stream_" + source, source) { setNextUrl("srt://0.0.0.0:9000?mode=listener"); }
+    ~Stream() override = default;
+};
+
 } // namespace
 
 class IrisStandInImpl final : public IrisStandInBase {
@@ -83,6 +93,7 @@ public:
         bus_->add(control_);
         requests_ = std::make_shared<Requests>(getPublishBus());
         bus_->add(requests_);
+        for (const char* source : {"free", "window"}) addStream(source);
         views_ = api.selectAllFrom<iris::BaseViewInterface>(getViewBus());
         sensors_ = api.selectAllFrom<iris::BaseSensorInterface>(getViewBus());
     }
@@ -97,17 +108,38 @@ public:
             const auto it = feedback_.find(name);
             const auto feedback = it == feedback_.end() ? std::make_shared<Feedback>(name) : it->second;
             answer(*view, *feedback);
-            if (it == feedback_.end()) bus_->add(feedback);
-            else feedback_.erase(it);
+            if (it == feedback_.end()) {
+                bus_->add(feedback);
+                addStream(name);
+            } else {
+                feedback_.erase(it);
+            }
             now[name] = feedback;
             names.push_back(name);
         }
-        for (const auto& [name, gone] : feedback_) bus_->remove(gone);
+        for (const auto& [name, gone] : feedback_) {
+            bus_->remove(gone);
+            bus_->remove(streams_.at(name));
+            streams_.erase(name);
+        }
         feedback_ = std::move(now);
         control_->setNextAvailableCameras(names);
     }
 
+protected:
+    void sendImpl(const std::string& source, const std::string& url) override
+    {
+        streams_.at(source)->setNextUrl(url);
+        streams_.at(source)->setNextEnabled(true);
+    }
+
 private:
+    void addStream(const std::string& name)
+    {
+        streams_[name] = std::make_shared<Stream>(name);
+        bus_->add(streams_[name]);
+    }
+
     // The same words as Iris', and a gimbal that is always where it is told to be.
     void answer(const iris::BaseViewInterface& view, Feedback& feedback) const
     {
@@ -146,6 +178,7 @@ private:
     std::shared_ptr<sen::Subscription<iris::BaseViewInterface>> views_;
     std::shared_ptr<sen::Subscription<iris::BaseSensorInterface>> sensors_;
     std::map<std::string, std::shared_ptr<Feedback>> feedback_;
+    std::map<std::string, std::shared_ptr<Stream>> streams_;
 };
 
 SEN_EXPORT_CLASS(IrisStandInImpl)
