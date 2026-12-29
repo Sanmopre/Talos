@@ -346,7 +346,7 @@ test('when nobody can do it, the menu says why and stays', async () => {
 test('weather and the conversation with the commander', async () => {
     await more('Weather and time');
     await page.locator('#weather').getByLabel('Wind, kt').fill('35');
-    await page.locator('#weather').getByRole('button', { name: 'Set' }).click();
+    await page.locator('#weather').getByRole('button', { name: 'Set', exact: true }).click();
     await fleet.until(() => fleet.weather.windKt === 35, 5);
 
     // By name, then changed by hand, together with a time of day.

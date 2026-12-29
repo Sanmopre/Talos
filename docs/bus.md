@@ -15,11 +15,13 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 | `ig.result` | `detonationManager` | `base.MunitionEventSource` | Explosions, as events |
 | `talos.aircraft` | one for each aircraft, with its name | `talos.SmartAircraft` | Instruments, task and commands |
 | `local.contacts` | one for each platform of another program, with its name | `talos.Contact` | What it is, who publishes it, and where it is. Only within this program |
-| `talos.control` | `fleetManager` | `talos.FleetManager` | Adding and removing aircraft, weather, explosions |
+| `talos.control` | `fleetManager` | `talos.FleetManager` | Adding and removing aircraft, weather, time of day, explosions |
 | `talos.control` | `commandManager` | `talos.CommandPost` | Orders in plain language |
 | `talos.control` | `cameraManager` | `talos.CameraManager` | Making, changing and removing cameras for Iris |
 | `ig.env` | one for each camera, with its name | `iris.FreeView`, `iris.AttachView`, `iris.GimbalView` | The cameras that Iris shows |
 | `ig.env` | one for each sensor, with its name | `iris.ElectroOpticSensor`, `iris.InfraredSensor` | What the cameras see through |
+| `ig.env` | `talos_weather`, `talos_sea`, `talos_fog`, `talos_clouds_1` to `_3`, `talos_metoc` | `netn.Weather`, `netn.WaterSurface`, `netn.TroposphereLayer`, `netn.Service` | [The weather](#the-weather-and-the-time) |
+| `ig.env` | `talos_time` | `ig_interface.CelestialSphere` | [The time of day](#the-weather-and-the-time) |
 | `talos.control` | `recordingManager` | `talos.RecordingManager` | [Recording and playing](#recordings) |
 | `talos.control` | `heightManager` | `talos.HeightManager` | [Heights of the ground from files](map.md#heights-without-internet), for the page |
 
@@ -38,6 +40,7 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | | `contactBus` | out | `talos.Contact` | `local.contacts` |
 | | `platformBus` | in | The platforms of other programs | `ig.result` |
 | | `terrainBus` | in | The `RequestManager` of Iris, which knows the ground: the `publishBus` of its configuration | `iris.control` |
+| | `environmentBus` | out | The weather and the time of day | `ig.env` |
 | | `recordingBus` | out | `recordingManager` | `talos.control` |
 | | `recordedBuses` | in | What a recording holds: everything on these buses | `[ig.result, talos.aircraft]` |
 | | `controlBus` | in | sen's web server, the `controlBusName` of `jsonrpc`, which has to see the fleet leave before a recording plays | `local.jsonrpc_control` |
@@ -57,6 +60,27 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
   `cameraBus` and `heightBus` from `buses.json`, which is served with the page, and the other buses from `fleetManager`.
 - `aircraftBus` and `entityBus` have to differ, and so do `contactBus` and `platformBus`: both have objects of the same names.
 - Iris has the buses that it listens to in its own configuration. Change them there too.
+
+## The weather and the time
+
+The weather goes out in the objects of [NETN-METOC](https://github.com/AMSP-04/NETN-FOM), the weather module of the NATO Education and Training Network, so any program that knows them can
+follow it. None has a `geoReference`: they hold for the whole world.
+
+| Object | Property | What |
+|---|---|---|
+| `talos_metoc` | `serviceType` | `simulated`. The others name it in `serviceId` |
+| `talos_weather` | `wind` | `direction` in degrees, where it comes from, and `horizontalSpeed` in m/s |
+| | `precipitation` | `noPrecipitation`, `rain`, `snow` or `hail`, and mm/h |
+| | `visibilityRange` | Metres. Empty in clear air |
+| `talos_sea` | `seaState` | 0 to 9 on the scale of Douglas |
+| `talos_fog` | `layer`, `haze`, `visibilityRange` | From 0 up to the top of the fog, the kind `fog` or `none`, and metres |
+| `talos_clouds_1` to `_3` | `layer`, `cloud` | Base and thickness in metres, the kind, and the cover in percent. `noCloud` in one that is not used |
+| `talos_time` | `currentTime`, `frozen` | UTC, once a second while it runs, and at once when it is set |
+
+- All of them are there all the time, also in clear weather. That is how a receiver knows that the sky is meant to be clear.
+- NETN gives heights above mean sea level. TALOS and Iris count from the ellipsoid, as `rpr.Aircraft` does, and take the two as the same. In Europe
+  they differ by about 50 m, which nobody sees on a cloud.
+- The turbulence is only in `fleetManager`, because NETN has nothing for it.
 
 ## The aircraft: `rpr.Aircraft`
 
@@ -308,7 +332,8 @@ A refused command changes nothing.
 | On `fleetManager` | What |
 |---|---|
 | `spawn`, `remove` | Adds an aircraft in the air, or takes one away |
-| `setWeather` | Wind and turbulence |
+| `setWeather` | All of the weather at once: read the property `weather` first to change a part. The answer says what is wrong with it, if something is |
+| `setTime` | The time of day, and whether it stands still. The property `dayTime` has it, once a second |
 | `detonate` | Shows an explosion |
 
 | On `commandManager` | What |

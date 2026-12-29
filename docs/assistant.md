@@ -28,7 +28,8 @@ You do not have to learn these by heart. They give you an idea, and "Talos, help
 | Look | "show me viper two", "show me the blue team", "show me everybody", "follow herky", "2D map", "take the tour" |
 | Effects | "hologram of viper one", "take it apart", "camera on viper two", "show me the whole earth", "effects off" |
 | Do | "start the Huelva scenario", "start the air show", "stop the scenario", "record this", "add two F-16s to the red team", "remove herky" |
-| Weather | "set the wind to 270 at 30 knots", "make a storm", "calm the wind" |
+| Weather | "set the wind to 270 at 30 knots", "make a storm", "calm the wind", "make it rain", "clear the sky" |
+| Time of day | "make it sunset", "set the time to 18:30", "stop the clock", "back to the present" |
 | Failures | "engine fire on viper two", "cut viper one's engine", "repair everything" |
 | Fly | "let me fly viper one", "you have control" |
 | To a pilot | "tell viper one to climb to 25,000 feet", "have the blue team turn north" |

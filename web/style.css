@@ -170,7 +170,13 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #weather h3 { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
 :is(#skies, #day_times) { display: flex; flex-wrap: wrap; gap: 6px; }
 #cloud_layers { display: grid; gap: 6px; }
-.cloud { display: grid; grid-template-columns: 1fr 56px 70px 70px; gap: 6px; }
+.cloud { display: grid; grid-template-columns: 1fr 58px 72px 72px; gap: 6px; }
+.cloud input::-webkit-inner-spin-button { appearance: none; }
+@media (min-width: 800px) {
+    #weather { width: 760px; }
+    #weather form { grid-template-columns: 1fr 1fr; column-gap: 24px; }
+    #weather form > :not(label) { grid-column: 1 / -1; }
+}
 .cloud:not(:has(input:not([hidden]))) select { grid-column: 1 / -1; }
 #effects_list { display: grid; gap: 9px; padding: 12px 0; border-block: 1px solid var(--line); }
 #effects_choice label { grid-template-columns: 1fr auto; }
