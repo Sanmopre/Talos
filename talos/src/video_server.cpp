@@ -186,15 +186,30 @@ bool mayWatch(const Request& r)
     return slashes != std::string::npos && !r.host.empty() && withoutPort(r.origin.substr(slashes + 3)) == withoutPort(r.host);
 }
 
-// A picture as it goes to those who watch: its length, its kind, and itself.
-Bytes packed(FrameKind kind, const std::string& frame)
+// Something as it goes to those who watch: its length, its kind, and itself.
+void pack(std::string& all, FrameKind kind, const std::string& what)
 {
-    const auto n = static_cast<std::uint32_t>(frame.size() + 1);
-    std::string all;
-    all.reserve(frame.size() + 5);
+    const auto n = static_cast<std::uint32_t>(what.size() + 1);
     for (const int shift : {24, 16, 8, 0}) all += static_cast<char>(n >> shift & 0xff);
     all += static_cast<char>(kind);
-    return std::make_shared<const std::string>(all + frame);
+    all += what;
+}
+
+Bytes packed(const std::string& note)
+{
+    std::string all;
+    pack(all, FrameKind::note, note);
+    return std::make_shared<const std::string>(std::move(all));
+}
+
+// What belongs to a picture stays with it, whoever misses one or comes later.
+Bytes packed(const Frame& frame)
+{
+    std::string all;
+    all.reserve(frame.picture.size() + frame.klv.size() + 10);
+    if (!frame.klv.empty()) pack(all, FrameKind::klv, frame.klv);
+    pack(all, frame.kind, frame.picture);
+    return std::make_shared<const std::string>(std::move(all));
 }
 
 } // namespace
@@ -298,7 +313,7 @@ private:
     void receive(const std::string& name, Feed& feed)
     {
         char buffer[64 << 10];
-        std::vector<std::string> frames;
+        std::vector<Frame> frames;
         bool gone = false;
         for (int n = 0; n < 16; ++n) { // not for ever, so that the others get their turn
             const auto size = ::recv(feed.iris.handle(), buffer, sizeof buffer, 0);
@@ -308,10 +323,9 @@ private:
                 break;
             }
         }
-        for (const std::string& frame : frames) {
-            const FrameKind kind = kindOf(frame);
-            const bool whole = kind != FrameKind::h264;
-            const Bytes bytes = packed(kind, frame);
+        for (const Frame& frame : frames) {
+            const bool whole = frame.kind != FrameKind::h264;
+            const Bytes bytes = packed(frame);
             if (whole) {
                 feed.kept.clear();
                 feed.keptBytes = 0;
@@ -324,7 +338,7 @@ private:
                 feed.keptBytes = 0;
             }
             for (Client& c : clients_)
-                if (c.source == name && (!c.jpeg || kind == FrameKind::jpeg)) show(c, bytes, whole);
+                if (c.source == name && (!c.jpeg || frame.kind == FrameKind::jpeg)) show(c, bytes, whole);
         }
         if (gone) {
             feed.iris = Socket();
@@ -396,7 +410,7 @@ private:
         c.jpeg = r.query == "codec=mjpeg";
         put(c, std::make_shared<const std::string>("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\n" +
                                                    (r.origin.empty() ? std::string() : "Access-Control-Allow-Origin: " + r.origin + "\r\nVary: Origin\r\n") + "Connection: close\r\n\r\n"));
-        put(c, packed(FrameKind::note, it->second.note));
+        put(c, packed(it->second.note));
         if (c.jpeg && !it->second.jpeg) return; // Iris is still sending H.264
         for (const Bytes& bytes : it->second.kept) {
             put(c, bytes);
@@ -435,7 +449,7 @@ private:
             if (it == feeds_.end() || it->second.note == note) continue;
             it->second.note = note;
             for (Client& c : clients_)
-                if (c.source == name) put(c, packed(FrameKind::note, note));
+                if (c.source == name) put(c, packed(note));
         }
     }
 

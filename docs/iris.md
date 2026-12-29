@@ -49,6 +49,7 @@ You do not have to look at the window of Iris to see what the cameras see. Switc
 - **Live video** next to the name of a camera does the same for that one.
 - **⤢**, or a click on the picture, makes it large. **✕** closes it.
 - Each window tells the size of the picture and how many come per second. If nothing comes, it says why.
+- **At the bottom of the picture** stands where the camera looks: its direction, how wide it sees, its position, and the point on the ground in the middle of the picture. This is what Iris sends with each picture, so it fits what you see. A small window has room for the first line only. It needs an Iris newer than 0.0.8; [other programs can read it too](bus.md#where-the-camera-looks).
 
 Iris only makes a video while somebody watches it. Close the window, and Iris stops a few seconds later and has its old settings back. Up to six pictures are shown at once.
 
