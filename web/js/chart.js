@@ -1,5 +1,6 @@
 // The chart over the ground, as in a command centre: the grid of the earth, height lines, the highest points, airports with their runways,
 // radio beacons, towns, and range rings round the chosen aircraft. The lines on the ground are drawn by Cesium, the rest on a canvas.
+import { colour, font as FONT, map } from '../vendor/talos-style/tokens.js';
 import { Vector3 } from '../vendor/three.js';
 import { Cesium } from './cesium.js';
 import { bearingTo, distanceBetween } from './fleet.js';
@@ -15,8 +16,7 @@ export function setLayer(key, on) {
     try { localStorage.setItem(KEPT, JSON.stringify(layers)); } catch { /* then only until the page closes */ }
 }
 
-const INK = { airport: '#7fd6e4', beacon: '#9db2ff', peak: '#a9b8c0', town: '#c3ced4', grid: '#7b99a6', ring: '#ffc55c' };
-const FONT = 'Manrope, system-ui, sans-serif';
+const INK = { ...map, ring: colour.amber };
 const VERY = 40; // at most so many names of each kind, so that a slow computer keeps up
 // Up to which distance of the view, km, airports are shown, by their size.
 const REACH = { 1: 90, 2: 400, 3: 2200 };

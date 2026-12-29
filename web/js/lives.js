@@ -1,4 +1,6 @@
 // Small live pictures of aircraft, as from a camera with a long lens: one of whoever is chosen, one of whoever the last event was about.
+import { font as FONT } from '../vendor/talos-style/tokens.js';
+
 const FACTS = 250;            // ms between two readings of the numbers in a picture
 const EVERY = 80;             // ms between two pictures, in turns
 const STAY = 9000;            // ms that a window stays with somebody before it looks for somebody else by itself
@@ -144,7 +146,7 @@ export class Lives {
                 `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}Z`,
             ] });
         }
-        pen.font = '600 9.5px Manrope, system-ui, sans-serif';
+        pen.font = `600 9.5px ${FONT}`;
         pen.textBaseline = 'alphabetic';
         pen.shadowColor = '#000';
         pen.shadowBlur = 3;
