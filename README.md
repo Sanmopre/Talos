@@ -28,11 +28,11 @@ The name is that of the bronze guardian of Crete.
 - **Missiles and bullets**, as in a video game and only for the picture: a missile goes straight at its target at one made-up
   speed, a bullet flies straight on, and whoever they reach flies on unharmed.
 - **Failures:** let engines fail or burn, fuel leak, flaps, gear or controls stick. The flight model feels it, the pilot copes, and
-  [page and Iris show it](docs/web-page.md#failures).
-- **Mountains:** with Iris running, the pilots know its terrain and [stay above it](docs/web-page.md#mountains).
-- **Web page:** the whole fleet in 3D on a Cesium globe, or on a [2D map with NATO symbols](docs/web-page.md#the-2d-map), with instruments, trails and orders
-  for one or many. It is a dark [chart](docs/web-page.md#the-chart) with height lines, airports, runways and radio beacons. The [ground](docs/web-page.md#the-ground) is open relief, your own 3D Tiles, or the maps of Cesium ion.
-- **[Effects](docs/web-page.md#effects)** like in the operations room of a film, each showing something real: a flight down from space, target locks, live camera pictures, events that pulse on the map,
+  [page and Iris show it](docs/failures.md).
+- **Mountains:** with Iris running, the pilots know its terrain and [stay above it](docs/iris.md#mountains).
+- **Web page:** the whole fleet in 3D on a Cesium globe, or on a [2D map with NATO symbols](docs/map.md#the-2d-map), with instruments, trails and orders
+  for one or many. It is a dark [chart](docs/map.md) with height lines, airports, runways and radio beacons. The [ground](docs/map.md#choosing-the-ground) is open relief, your own 3D Tiles, or the maps of Cesium ion.
+- **[Effects](docs/effects.md)** like in the operations room of a film, each showing something real: a flight down from space, target locks, live camera pictures, events that pulse on the map,
   land that rises as a hologram, predicted paths, and aircraft that come apart as lines of light. One switch turns them off.
 - **Cameras for Iris:** free ones, attached ones and ones on a gimbal, with daylight and infrared sensors, made on the web page.
 - **Recordings:** record what happens with one button, and play any recording of sen, also those of other programs.
@@ -49,10 +49,15 @@ The name is that of the bronze guardian of Crete.
 
 ## Documentation
 
-- [The web page](docs/web-page.md): every view, order and dialog, with pictures.
-- [Talos](docs/assistant.md): the voice of the room, what it understands and what it tells.
-- [The commander](docs/commander.md): orders in plain language, and choosing the language model, also one on your computer.
-- [On the sen bus](docs/bus.md): what is published, how to show it in Iris, and how to command it from another program.
+The documentation is a site in the look of the app, made from the folder [docs](docs). You can read it here on GitHub too:
+
+- [Install and start](docs/start.md), and [your first ten minutes](docs/first-flight.md).
+- [How it works](docs/how-it-works.md): one order, from your words to the wings. And [the aircraft](docs/aircraft.md).
+- [The page at a glance](docs/web-page.md), with [orders](docs/orders.md), [fights and teams](docs/tactics.md), [flying yourself](docs/flying-yourself.md),
+  [failures](docs/failures.md), [scenarios and recordings](docs/scenarios.md), [the map](docs/map.md) and [effects](docs/effects.md).
+- [The radio](docs/radio.md), [Talos](docs/assistant.md), the voice of the room, and [the commander](docs/commander.md) with its language model, also one on your computer.
+- [Iris](docs/iris.md), and [on the sen bus](docs/bus.md): what is published, and how to command it from another program.
+- [Questions and answers](docs/questions.md).
 - [Plan and design](planning.md): how it works inside, what is where, the decisions, and how it is tested.
 - [Ideas](ideas.md): what could come next. Nothing in it is decided.
 
@@ -67,7 +72,7 @@ sen, JSBSim, the window and all libraries.
   `talos`, or run `./talos`. It needs a desktop, such as GNOME or KDE.
 
 The program opens in a window of its own, with five aircraft over the Alps. **Right-click an aircraft** for everything it can do, or to
-fly it yourself. **More > Scenario** starts the mock fight over Huelva. Closing the window stops it all, and `F11` fills the screen. It [understands what you say](docs/web-page.md#talking-to-the-pilots) without the
+fly it yourself. **More > Scenario** starts the mock fight over Huelva. Closing the window stops it all, and `F11` fills the screen. It [understands what you say](docs/radio.md) without the
 internet. If you prefer your browser, start `tools/browser.bat` or `tools/browser.sh`. The [commander](#commander) starts too when it has a model:
 with `ANTHROPIC_API_KEY` set, or with a local one chosen in `config/commander.json`.
 
@@ -109,7 +114,7 @@ The page is served on this computer only. To reach it from others set `address: 
 ## Talk to the pilots
 
 Hold `T`, say "Viper one, turn left heading two seven zero, climb to 25,000 feet", and let go. The pilot does it and answers aloud. Orders
-that are short like this need nothing else: [what you can say](docs/web-page.md#talking-to-the-pilots).
+that are short like this need nothing else: [what you can say](docs/radio.md).
 
 ![Three orders by radio at the bottom left, with the answers of the pilots](docs/images/radio.jpg)
 
@@ -166,7 +171,7 @@ autopilot, and `build/tests/flight_tests` flies the model through everything tha
   [Flying with other programs](docs/bus.md#flying-with-other-programs).
 - The relief of the web page comes from the [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/). To have it without
   internet, download Spain and Portugal, [every 15 m](https://github.com/Sanmopre/sen-jsbsim/releases/tag/heights-2) (about 1.9 GB) or [every 30 m](https://github.com/Sanmopre/sen-jsbsim/releases/tag/heights-1) (about 1 GB), into the
-  folder `heights`: [how](docs/web-page.md#heights-without-internet). With neither it shows land, sea and borders from [Natural Earth](https://www.naturalearthdata.com/), or [your own 3D Tiles](docs/web-page.md#the-ground).
+  folder `heights`: [how](docs/map.md#heights-without-internet). With neither it shows land, sea and borders from [Natural Earth](https://www.naturalearthdata.com/), or [your own 3D Tiles](docs/map.md#choosing-the-ground).
 
 ## License
 

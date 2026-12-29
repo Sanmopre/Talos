@@ -1,30 +1,24 @@
-<a href="../README.md"><img src="../app/icon.svg" alt="TALOS" width="56" align="right"></a>
+# The commander
 
-# The commander, and its language model
+Short orders need no thinking, and TALOS understands them by itself. But sometimes you want to talk as you would to a person: "Blue team, climb to 25,000 feet and circle over Innsbruck." For that there is the commander.
 
-The commander is a program next to TALOS that turns orders in plain language into commands. It takes what the
-[short orders by radio](web-page.md#talking-to-the-pilots) cannot: several steps, places by name, questions, other languages. The
-thinking is done by a language model, and which one is a setting. It can run on your own computer.
+It is a small program next to TALOS that asks a language model what you meant. Which model is up to you. It can be Claude, or one that runs on your own computer.
 
-![An order that needs a language model, carried out by Qwen 3.5 4B on the same computer: both aircraft at their altitude, turning towards Innsbruck](images/commander.jpg)
+![An order that needs a language model, carried out by Qwen 3.5 4B on the same computer](images/commander.jpg "Both aircraft at their altitude, turning towards Innsbruck. The model behind it is Qwen 3.5 4B, on the same computer. The picture is from before the map became dark.")
 
-The commander speaks as [Talos](assistant.md), the voice of the room, which does the simpler things by itself.
+The commander takes what the [short orders](radio.md) cannot: several steps, places by name, questions, other languages. It speaks as [Talos](assistant.md), who does the simpler things without it. Next to **Radio** you see which model is listening, or **short orders only** when there is none.
 
-The line beside **Radio** shows the model that is listening, or **short orders only** when there is no commander. The order above went
-like this:
+## What happened in that picture
 
 1. The page did not understand "circle over Innsbruck", so it passed the order on.
-2. The model got the order with the picture of the moment: all aircraft, where they are and what they do.
-3. It gave the commands for climbing and circling. It knows by itself where Innsbruck is.
+2. The model got the order together with the picture of the moment: all aircraft, where they are and what they do.
+3. It gave the commands for climbing and circling. Where Innsbruck is, it knew by itself.
 4. The circle was too small for the speed, and the pilots said so by radio. The model tried again with a larger one.
-5. In the end the commander said what was done: "Blue team climbing to 25,000 ft and now circling over Innsbruck with a 10 km radius."
+5. In the end it said what was done: "Blue team climbing to 25,000 ft and now circling over Innsbruck with a 10 km radius."
 
-Two aircraft over the same point get altitudes 1000 ft apart.
+Step 4 is the interesting one. **The model gives orders, and nothing else.** It never touches the controls, and the pilots may refuse it like anybody else. If it is slow or gone, they go on with their last order. When it sends two aircraft over the same point, they get altitudes 1000 ft apart.
 
-The model can also use the page on which the order was given: show an aircraft, start a scenario, record. And with each order it gets what happened in the
-last five minutes, so that it can answer questions about it.
-
-The model only gives orders. Flying is up to the pilots, and if the model is slow or gone, they go on with their last command.
+The model can also use the page: show an aircraft, start a scenario, record. And with each order it hears what happened in the last five minutes, so you can ask it about that.
 
 ## Choosing the model
 
@@ -37,7 +31,7 @@ Write one of these as `use` in [config/commander.json](../config/commander.json)
 | `lmstudio` | One on your computer, in [LM Studio](https://lmstudio.ai) | Nothing else |
 | `other` | Any with an API like the chat completions of OpenAI: llama.cpp, vLLM, or a service on the internet | Its `url` and `model` |
 
-In a [release](../README.md#download-and-play), `TALOS.exe` or `./talos` then starts the commander too, as long as the key is there if one is
+In a [release](start.md), `TALOS.exe` or `./talos` then starts the commander too, as long as the key is there if one is
 needed. In the repository start it yourself, next to TALOS:
 
 ```sh
@@ -65,7 +59,7 @@ Each service has these settings. `--use`, `--url`, `--model`, `--effort` and `--
    cut off without a word, and the model does not know what to do.
 3. Write `"use": "ollama"` in `config/commander.json`, and the name of your model if it is another one.
 
-Without a graphics card the first order takes minutes, and the next ones about one. The pictures here are made that way, with Qwen 3.5 4B.
+Without a graphics card the first order takes minutes, and the next ones about one. The picture above was made that way.
 Models this small do best with one thing at a time.
 
 LM Studio works the same way: load a model with a context of 32,000 tokens, start its server, and copy its name. LM Studio itself has not been
@@ -80,10 +74,12 @@ account with 30-day data retention. Orders are billed to your account.
 ## What goes where
 
 With each order the model gets the names, positions and tasks of all aircraft and contacts, the weather, what happened lately, who is picked on the page, and how
-Talos calls you. With a model on your computer that
-stays there. Your voice never goes to the model, only the text: see [the settings of the radio](web-page.md#the-settings-of-the-radio).
+Talos calls you. With a model on your own computer, that
+stays there. Your voice never goes to the model, only the text: see [the settings of the radio](radio.md#where-your-voice-goes).
 
 ## When it does not work
+
+It usually tells you what is wrong:
 
 | The commander says | Then |
 |---|---|

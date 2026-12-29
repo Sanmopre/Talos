@@ -1,0 +1,86 @@
+# The documentation site: docs/ in the look of the app. To see it while you write:
+#   pip install -r tools/site/requirements.txt && mkdocs serve
+site_name: TALOS
+site_description: "A tactical environment based on sen: command aircraft by voice, by text or on a map, and pilots of their own fly them"
+# GitHub fills these two in when it builds the site (.github/workflows/docs.yml), so a new name of the repository changes nothing here.
+site_url: !ENV [SITE_URL, "http://127.0.0.1:8000/"]
+repo_url: !ENV [REPO_URL, "https://github.com/Sanmopre/sen-jsbsim"]
+repo_name: GitHub
+edit_uri: edit/main/docs/
+copyright: TALOS is open source, under the Apache License 2.0. The map behind this page is from the Terrain Tiles on AWS.
+
+theme:
+  name: material
+  custom_dir: tools/site/theme
+  font: false # Manrope, like the app: tools/site/theme/assets/site.css
+  logo: assets/logo.svg # this one, the icon and the font are those of web/: tools/site/hooks.py
+  favicon: assets/icon.svg
+  palette:
+    scheme: slate
+    primary: custom
+    accent: custom
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+
+extra_css: [assets/site.css]
+extra_javascript: [assets/site.js]
+hooks: [tools/site/hooks.py]
+plugins: [search]
+validation:
+  links:
+    anchors: warn
+    unrecognized_links: warn
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Install and start: start.md
+      - Your first ten minutes: first-flight.md
+      - Build it yourself: build.md
+  - How it works:
+      - From your words to the wings: how-it-works.md
+      - The aircraft: aircraft.md
+  - Features:
+      - The page at a glance: web-page.md
+      - Commanding:
+          - Orders: orders.md
+          - Fights and teams: tactics.md
+          - Fly it yourself: flying-yourself.md
+          - Break something: failures.md
+          - Scenarios and recordings: scenarios.md
+      - The map:
+          - The map and its ground: map.md
+          - Effects: effects.md
+      - Talking:
+          - The pilots, by radio: radio.md
+          - Talos, the voice of the room: assistant.md
+          - The commander: commander.md
+  - Connect:
+      - Iris, the image generator: iris.md
+      - On the sen bus: bus.md
+  - Help:
+      - Questions and answers: questions.md
+      - Licenses and thanks: about.md
