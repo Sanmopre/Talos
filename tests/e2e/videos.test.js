@@ -239,7 +239,8 @@ test('a picture that Iris sends somewhere else is left alone', async () => {
 
 test('a stream that a TALOS left behind is stopped', async () => {
     await box.getByLabel('Live video from Iris').uncheck();
-    await until(() => !streams.get('free').enabled);
+    // Only when Iris also has its own address back, or that would overwrite the next one.
+    await until(() => !streams.get('free').enabled && !streams.get('free').url.includes('for=talos'));
     await there.invoke('standIn', 'standIn', 'send', 'free', 'tcp://127.0.0.1:9?tcp_nodelay=1&for=talos');
     await until(() => streams.get('free').enabled);
     await until(() => !streams.get('free').enabled, 15);
