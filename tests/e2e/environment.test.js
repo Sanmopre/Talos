@@ -46,7 +46,9 @@ test('the weather goes out in the units of the FOM', async () => {
         clouds: [{ kind: 'stratus', coverPercent: 100, baseFt: 3000, topFt: 5000 }, { kind: 'cirrus', coverPercent: 25, baseFt: 30000, topFt: 31000 }],
     });
     assert.ok(reply.accepted, reply.message);
-    await fleet.until(() => value('talos_weather', 'precipitation').type === 'snow', 5);
+    // Every object comes on its own, and what the fleet manager says about the weather too.
+    await fleet.until(() => value('talos_weather', 'precipitation').type === 'snow' && value('talos_fog', 'haze').type === 'fog'
+        && value('talos_clouds_2', 'cloud').type === 'cirrus' && value('talos_sea', 'seaState') !== 'slight' && fleet.weather.clouds.length === 2, 5);
     const wind = value('talos_weather', 'wind');
     near(wind.direction, 270);
     near(wind.horizontalSpeed, 10.289);
@@ -59,10 +61,9 @@ test('the weather goes out in the units of the FOM', async () => {
     near(value('talos_clouds_1', 'layer').thickness, 609.6, 0.1);
     assert.deepEqual([1, 2, 3].map(i => value(`talos_clouds_${i}`, 'cloud').type), ['stratus', 'cirrus', 'noCloud']);
     assert.equal(value('talos_sea', 'seaState'), 'rough', '20 kt, force 5');
-    assert.equal(fleet.weather.clouds.length, 2);
     // Only the wind changes, and the rest stays.
     await fleet.setWeather({ windKt: 0 });
-    await fleet.until(() => value('talos_weather', 'wind').horizontalSpeed === 0, 5);
+    await fleet.until(() => value('talos_weather', 'wind').horizontalSpeed === 0 && fleet.weather.windKt === 0, 5);
     assert.equal(value('talos_weather', 'precipitation').type, 'snow');
 });
 
