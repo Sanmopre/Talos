@@ -1,3 +1,5 @@
 The files in stl/iris and stl/ig_interface are Iris' own, copied unmodified from project/types/stl in https://github.com/Sanmopre/Iris at e234ec3
 (interface version 1.1): the ones that cameras, their sensors and what Iris answers about them are made of, and its terrain queries. Both programs have to agree
 on these types, so do not edit them here. Copy them again when the interface of Iris gets a new major version.
+
+stl/ig_interface/celestial_sphere.stl is from 40ed029 (interface version 1.2, the first in which Iris takes the time of day from a host).
