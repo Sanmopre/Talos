@@ -158,7 +158,7 @@ test('with a language model it understands the rest, and the model uses the page
     assert.deepEqual(await page.evaluate(() => [talosPage.world.view, ...talosPage.selected]), ['behind', 'herky']);
     const order = requests[0].messages.at(-1).content;
     assert.match(order, /your name: Computer; call the person: Captain\)$/);
-    assert.match(order, /Lately:\n\d+ s ago: viper1: Fuel leak/);
+    assert.match(order, /Lately:\n(?:\d+ s ago: .*\n)*\d+ s ago: viper1: Fuel leak\n/); // others may have news too
     assert.match(JSON.stringify(requests[1].messages.at(-1)), /did not understand/);
     assert.match(JSON.stringify(requests[2].messages.at(-1)), /herky/);
     assert.equal(await page.locator('#talk .you').last().textContent(), '¿Cuántos aviones hay? Enséñame el Hércules', 'the notes for the model are not shown');
