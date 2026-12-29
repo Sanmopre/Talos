@@ -87,6 +87,17 @@ Model loadModel(const std::filesystem::path& file)
     m.sinkRate = cruise.required("descent-fpm", kFoot / 60);
     m.courseGain = cruise.required("course-gain");
 
+    if (auto* e = root->FindElement("runway")) {
+        const Reader runway(e, where + " <runway>");
+        m.rotateSpeed = runway.required("rotate-speed-kt", kKnot);
+        m.approachSpeed = runway.required("approach-speed-kt", kKnot);
+        runway.number("take-off-flaps", m.takeOffFlaps);
+        runway.number("landing-flaps", m.landingFlaps);
+        runway.number("take-off-pitch-deg", m.takeOffPitch, kDeg);
+        m.takeOffRun = runway.required("take-off-run-m");
+        m.landingRun = runway.required("landing-run-m");
+    }
+
     m.engines = m.glider ? 0 : 1;
     if (auto* e = root->FindElement("engine")) {
         const Reader engine(e, where + " <engine>");

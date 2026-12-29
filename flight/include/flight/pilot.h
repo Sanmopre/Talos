@@ -3,9 +3,11 @@
 #include "flight/airframe.h"
 #include "flight/autopilot.h"
 #include "flight/model.h"
+#include "flight/runway.h"
 #include "flight/systems.h"
 #include "flight/terrain.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <variant>
@@ -96,6 +98,9 @@ struct Reply {
     std::string message;
 };
 
+// Where an aircraft of this model starts in the air to land there straight away: in line with the runway, slow, below 500 m.
+Start onFinal(const Model& model, const Runway& runway);
+
 // The pilot: keeps flying the last task it was given, and says no to what the aircraft cannot do.
 class Pilot {
 public:
@@ -151,6 +156,21 @@ public:
     bool smoke() const { return smoke_; }
     // Stop what you are doing and fly straight and level.
     Reply levelOff();
+
+    // Start on the runway that it stands on, and climb to this altitude straight ahead.
+    Reply takeOff(double altitude);
+    // Join the final approach of a runway, touch down and stop on it, or start again from the roll.
+    Reply land(const Runway& runway, bool touchAndGo = false);
+    // On a runway, from standing there until it is in the air, and from touching down on.
+    bool onGround() const;
+    // An order for the air. On a runway it is kept until it has taken off, or refused if it has not been told to.
+    Reply order(const std::function<Reply(Pilot&)>& command);
+    // It stands on this runway, before it flies for the first time.
+    void lineUp(const State& state, const Runway& runway);
+    // The runway that it stands or rolls on, or is about to touch, or nothing.
+    const Runway* runway() const;
+    // The same runway, known better.
+    void correct(const Runway& runway);
 
     // Something broke or works again. The pilot stops what the aircraft can no longer do, and refuses it from then on.
     void setLimits(const Limits& limits);
@@ -313,7 +333,29 @@ private:
         std::optional<GeoPoint> from;
     };
     struct Hand { double roll = 0, pull = 0, rudder = 0, throttle = 0.5; bool brakes = false; double silence = 0; };
-    using Task = std::variant<Cruise, Route, Orbit, Formation, HardTurn, Aerobatics, Duel, Holding, Climb, Appointment, Line, Test, Hand, Team>;
+    // Standing on a runway and taking off from it.
+    struct Departure {
+        enum class Stage { standing, waiting, rolling, rotating, climbing };
+        Runway runway;
+        Stage stage = Stage::standing;
+        double stageTime = 0, altitude = 0;
+        double from = 0; // m along the runway, where it began to roll
+        std::function<Reply(Pilot&)> next; // what to do once it is up
+    };
+    // Coming in to a runway: a circle beside its approach until height and direction fit, down the glide path, and to a stop.
+    struct Arrival {
+        enum class Stage { joining, intercepting, descending, flaring, rollingOut };
+        Runway runway;
+        bool touchAndGo = false;
+        Stage stage = Stage::joining;
+        double stageTime = 0;
+        double side = 0;    // of the circle: 1 to the right of the approach, -1 to the left
+        double sink = 0;    // m/s at the beginning of the flare
+        double brakes = 0;  // 0..1
+        double touched = 0; // m along the runway, where it touched down
+        int attempts = 0;
+    };
+    using Task = std::variant<Cruise, Route, Orbit, Formation, HardTurn, Aerobatics, Duel, Holding, Climb, Appointment, Line, Test, Hand, Team, Departure, Arrival>;
 
     struct Sideways { double acceleration = 0; double bank = 0; }; // m/s^2 to the right, and the most bank to use
 
@@ -367,6 +409,16 @@ private:
     Demand flyTeam(const State& s, Team& team, const std::vector<Traffic>& traffic, const std::string& ownId, const Autopilot& ap, double dt);
     Demand flyDisplay(const State& s, Team& team, const std::vector<const Traffic*>& members, int index, const std::vector<Traffic>& traffic,
                       const std::string& ownId, const Autopilot& ap, double dt);
+    Demand flyDeparture(const State& s, Departure& t, const std::vector<Traffic>& traffic, const std::string& ownId, const Autopilot& ap, double dt);
+    Demand flyArrival(const State& s, Arrival& t, const std::vector<Traffic>& traffic, const std::string& ownId, const Autopilot& ap, double dt);
+    // Up again, for another try or another task.
+    Demand goAround(const State& s, Arrival& t, const std::string& why, const Autopilot& ap, double dt);
+    // Keeps to the middle of a runway with the pedals.
+    double pedalsAlong(const State& s, const Runway& runway, const Vec3& at);
+    // Who is on this runway, or nobody.
+    static std::string blocks(const Runway& runway, const std::vector<Traffic>& traffic, const std::string& ownId);
+    // Follows a flight path that goes down, or up, at this rate, m/s.
+    Demand descend(const State& s, const Autopilot& ap, double sink, double airspeed, Sideways turn, double firm, double dt);
     void answer(const std::vector<Traffic>& traffic, const std::string& ownId);
     // The most load worth pulling: beyond it the speed goes and the turn gets slower instead of tighter.
     double usableLoad(const State& s, const Autopilot& ap) const;
@@ -399,6 +451,7 @@ private:
     double speed_ = 0;
     double routeAltitude_ = 0;
     double age_ = 0; // s, counted until the pilot has settled in
+    double pedals_ = 0; // against wind from the side on a runway
     double floor_ = 150;
     double climb_ = 0;          // m/s^2, the vertical acceleration asked for last
     double speedChange_ = 0;    // m/s^2 along the path, smoothed

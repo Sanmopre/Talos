@@ -4,6 +4,9 @@
           max-mach="1.9" ceiling-ft="50000" roll-rate-deg-s="220" roll-accel-deg-s2="500"/>
   <cruise speed-kt="350" altitude-ft="20000" bank-deg="55" load-change-g="0.5" climb-fpm="8000" descent-fpm="6000"
           course-gain="0.5"/>
+  <!-- The runs: at sea level without wind, checked by the flight tests runway/... -->
+  <runway rotate-speed-kt="145" approach-speed-kt="166" take-off-flaps="0" landing-flaps="0" take-off-pitch-deg="10"
+          take-off-run-m="670" landing-run-m="1890"/>
   <engine dry-throttle="0.5"/>
   <setup>
     <set property="propulsion/tank[0]/contents-lbs" value="2200"/>

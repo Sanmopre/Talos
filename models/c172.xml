@@ -4,6 +4,9 @@
           max-mach="0.25" ceiling-ft="13000" roll-rate-deg-s="35" roll-accel-deg-s2="60"/>
   <cruise speed-kt="105" altitude-ft="4500" bank-deg="25" load-change-g="0.2" climb-fpm="500" descent-fpm="600"
           course-gain="0.35"/>
+  <!-- The runs: at sea level without wind, checked by the flight tests runway/... -->
+  <runway rotate-speed-kt="52" approach-speed-kt="62" take-off-flaps="0" landing-flaps="0.6" take-off-pitch-deg="8"
+          take-off-run-m="370" landing-run-m="500"/>
   <!-- Written by tools/measure. -->
   <performance climb-speed-kt="65" glide-speed-kt="89" glide-ratio="10.2" turn-speed-kt="65" turn-load-g="1.8"/>
   <!-- Written by tools/tune. -->

@@ -54,6 +54,14 @@ struct Model {
     double climbRate = 10, sinkRate = 10; // m/s
     double courseGain = 0.3;             // 1/s, turn rate per radian of course error
 
+    // How it uses a runway. Zero speeds if it cannot, such as a glider.
+    double rotateSpeed = 0;              // calibrated, m/s: the nose comes up
+    double approachSpeed = 0;            // calibrated, m/s: just before the runway
+    double takeOffFlaps = 0, landingFlaps = 1; // 0..1
+    double takeOffPitch = 0.17;          // rad, the most until the wheels are off
+    double takeOffRun = 0;               // m of runway that a start needs, at sea level without wind
+    double landingRun = 0;               // m from the beginning of the runway to a stop
+
     int engines = 1;
 
     // Throttle.

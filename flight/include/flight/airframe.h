@@ -38,6 +38,10 @@ struct State {
     double thrustAccel = 0;     // m/s^2 along the flight path, gravity excluded
     double fuel = 0, fuelCapacity = 0; // kg
     double heightAboveGround = 0; // m
+    Vec3 wind;                  // m/s, NED, of the air around, also where the aircraft stands and does not feel it
+    bool tailWheel = false;     // stands on its tail, not on its nose
+    double wheelsBelow = 0;     // m from the middle of the aircraft down to its lowest wheel, with the gear out and nothing pressing on it
+    bool onWheels = false;      // whether a wheel touches the ground
     std::vector<EngineState> engines;
 };
 
@@ -50,6 +54,9 @@ struct Controls {
     double speedbrake = 0; // 0..1
     double flaps = 0;      // 0..1
     bool gearDown = false;
+    double steering = 0;   // rad, how far the nose or tail wheel is turned, positive turns the aircraft right
+    double brakeAside = 0; // -1..1, more brake on this side than on the other, positive on the right
+    double wheelBrakes = 0; // 0..1
 };
 
 struct Weather {
@@ -61,6 +68,7 @@ struct Start {
     GeoPoint position;
     double heading = 0;     // rad
     double calibrated = 100; // m/s
+    bool standing = false;  // on its wheels at this place, where the altitude is that of the ground
 };
 
 // One JSBSim aircraft.
@@ -88,6 +96,8 @@ public:
     double mass() const; // kg
     // The height of the ground below, metres above sea level.
     void setGround(double height) { ground_ = height; }
+    // Whether the ground there is firm, such as a runway, and the wheels carry the aircraft.
+    void setFirm(bool firm) { firm_ = firm; }
     // Advances one kStep with these controls.
     void step(const Controls& controls);
 
@@ -106,6 +116,9 @@ private:
     std::unique_ptr<Impl> impl_;
     State state_;
     double ground_ = 0;
+    bool firm_ = false;
+    Weather weather_;
+    double exposed_ = 1; // 0..1, how much of the wind takes hold of it
 };
 
 } // namespace flight

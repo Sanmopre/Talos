@@ -21,6 +21,9 @@ class Aircraft {
 public:
     Aircraft(std::string name, const Model& model, const std::string& jsbsimRoot, const Start& start, const Weather& weather,
              std::uint32_t seed);
+    // Standing on a runway, so many metres from its beginning.
+    Aircraft(std::string name, const Model& model, const std::string& jsbsimRoot, const Runway& runway, double along, const Weather& weather,
+             std::uint32_t seed);
 
     // `terrain` is what is known of the ground; without it the ground is the sea level.
     void step(const std::vector<Traffic>& traffic, Terrain* terrain = nullptr);
@@ -44,7 +47,7 @@ public:
     bool solid() const { return shown_ >= 2; }
 
     // Whether it has come down on the ground. Not if it was below the ground already when that became known.
-    bool grounded() const { return wasClear_ && !clear_; }
+    bool grounded() const { return (wasClear_ && !clear_) || wrecked_; }
 
     static constexpr int kMostFlares = 20;
     // Lets go of flares one after the other, to the left and the right in turn.
@@ -91,6 +94,9 @@ private:
     void feelGround(const Terrain* terrain);
     double ground_ = 0;            // m above sea level
     bool clear_ = false, wasClear_ = false; // above the ground now, and in the step before
+    bool wrecked_ = false;         // came down on a runway too hard, or left it
+    bool wasOnWheels_ = false;
+    double lastSink_ = 0;          // m/s, in the step before
     double untilLook_ = 0;         // s until it looks at the ground ahead again
     int flaresToDrop_ = 0;
     double untilFlare_ = 0; // s
@@ -121,6 +127,8 @@ public:
 
     // Puts an aircraft in the air, in settled level flight. Throws std::invalid_argument if that cannot be.
     Aircraft& spawn(const std::string& name, const std::string& modelId, const Start& start);
+    // Puts it on a runway, so many metres from its beginning, to take off when it is told to.
+    Aircraft& spawnOn(const Runway& runway, const std::string& name, const std::string& modelId, double along = 0);
     bool remove(const std::string& name) { return aircraft_.erase(name) > 0; }
     Aircraft* find(const std::string& name);
     const std::map<std::string, std::unique_ptr<Aircraft>>& aircraft() const { return aircraft_; }
@@ -164,6 +172,7 @@ public:
     double pending() const { return pending_; }
 
 private:
+    const Model& modelFor(const std::string& name, const std::string& modelId) const; // or throws
     struct Rope { std::string tug, glider; };
     void stepRopes();
     void stepFlares();

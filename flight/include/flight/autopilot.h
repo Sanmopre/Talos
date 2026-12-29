@@ -35,6 +35,13 @@ struct Demand {
     bool brakes = false;            // speed brakes out, if the lever is moved directly
     double flaps = 0;               // 0..1
     bool gearDown = false;
+
+    // On a runway.
+    std::optional<double> pitchRate; // rad/s, nose up, instead of the load that `lift` asks for
+    std::optional<double> pedals;    // -1..1, moved directly: rudder and nose wheel
+    std::optional<double> aside;    // -1..1, the stick to the right instead of looking after the bank
+    double wheelBrakes = 0;          // 0..1
+    bool rolling = false;            // the wheels carry it, so the stick has nothing to hold against yet
 };
 
 // The hands on the controls: rate loops around the JSBSim model, inside its limits.

@@ -9,9 +9,11 @@ add_library(flight STATIC
   src/pilot.cpp
   src/pilot_figures.cpp
   src/pilot_patterns.cpp
+  src/pilot_runway.cpp
   src/pilot_tactics.cpp
   src/pilot_team.cpp
   src/pilot_display.cpp
+  src/runway.cpp
   src/systems.cpp
   src/terrain.cpp
 )
