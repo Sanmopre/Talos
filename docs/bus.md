@@ -208,7 +208,7 @@ ends. It is a row of messages, each one with
 | Bytes | What |
 |---|---|
 | 4 | The length of the rest, the highest byte first |
-| 1 | What it is: 0 a note, 1 a picture in H.264, 2 one in H.264 that needs no other one before it, 3 a picture in JPEG |
+| 1 | What it is: 0 a note, 1 a picture in H.264, 2 one in H.264 that needs no other one before it, 3 a picture in JPEG, 4 the [camera's data](#where-the-camera-looks) of the picture that comes next |
 | the rest | The note, in UTF-8: why there is nothing to see, or nothing if all is well. Or one whole picture, H.264 with start codes (Annex B) |
 
 - **Watching is what switches it on.** With the first one who asks, `videoManager` writes `url`, `codec` and `quality` of the `iris.VideoStream` of that picture and then
@@ -222,6 +222,16 @@ ends. It is a row of messages, each one with
 
 The settings are in [config/talos.yaml](../config/talos.yaml): `listenAddress` and `pagePort` for those who watch, `irisAddress` and `firstIrisPort` for Iris. A `pagePort` of 0
 switches all of it off. The interface is in [videos.stl](../talos/stl/talos/videos.stl).
+
+#### Where the camera looks
+
+A newer Iris than 0.0.8 sends KLV next to the video: for each picture where the camera was, where it pointed, how wide it saw, and what ground is in the picture. It is
+the UAS Datalink Local Set of MISB ST 0601, the standard for the video of drones. `videoManager` passes it on unchanged, as a message of kind 4 right before its picture.
+A picture without one has no data, and an older Iris never sends any.
+
+[web/js/klv.js](../web/js/klv.js) reads it, without anything else of TALOS: `readKlv(bytes)` gives `time` (when the picture was drawn, in ms since 1970), `latitude`,
+`longitude`, `height`, `heading` and `pitch` of the line of sight, `horizontalFov`, `slantRange`, `centerLatitude` and more. Heights are above the WGS 84 ellipsoid, not
+above the sea. The ground is only there where Iris has terrain loaded.
 
 ### The ground, from Iris
 

@@ -1,5 +1,7 @@
 // The live video of Iris: a window for each picture, received by videoManager of TALOS (docs/bus.md#live-video-from-iris).
 // Iris streams a picture only while a window here shows it.
+import { describeKlv, readKlv } from './klv.js';
+
 const KEPT = 'talos.videos';
 const MOST = 6;            // at once: a browser opens no more connections to one place
 const AGAIN = 1500;        // ms until the next try after the connection was lost
@@ -7,7 +9,7 @@ const QUIET = 2500;        // ms without a picture until the window says so
 const OVER = 3000;         // ms over which their rate is counted
 const BEHIND = 12;         // pictures waiting for the decoder, until the rest is left out
 const LARGEST = 64 << 20;  // bytes of a picture that can be true
-const [NOTE, , KEY, JPEG] = [0, 1, 2, 3];
+const [NOTE, , KEY, JPEG, KLV] = [0, 1, 2, 3, 4];
 
 const NAMES = { free: 'Own camera of Iris', window: 'Window of Iris' };
 export const videoName = source => NAMES[source] ?? source;
@@ -84,6 +86,10 @@ export class Videos extends EventTarget {
 class Video {
     element = document.createElement('div');
     pictures = 0; // so far
+    data = null;  // what Iris says about the picture that is shown: see klv.js
+    #next = null; // the same for the picture that comes next
+    #waiting = new Map(); // and for those in the decoder, by their time
+    #facts = document.createElement('small');
     #canvas = document.createElement('canvas');
     #pen = this.#canvas.getContext('2d');
     #about = document.createElement('span');
@@ -113,7 +119,7 @@ class Video {
         close.setAttribute('aria-label', `Close the video of ${videoName(source)}`);
         close.onclick = onClose;
         bar.append(name, this.#about, this.#largeButton, close);
-        this.element.append(this.#canvas, this.#note, bar);
+        this.element.append(this.#canvas, this.#note, this.#facts, bar);
         this.large = false;
         this.#timer = setInterval(() => this.#tell(), 1000);
         this.#tell();
@@ -193,9 +199,15 @@ class Video {
             this.#said = new TextDecoder().decode(bytes);
             return this.#tell();
         }
+        if (kind === KLV) {
+            this.#next = readKlv(bytes);
+            return;
+        }
+        const data = this.#next;
+        this.#next = null;
         if (kind === JPEG) {
             const picture = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' })).catch(() => null);
-            if (picture) this.#show(picture, picture.width, picture.height);
+            if (picture) this.#show(picture, picture.width, picture.height, data);
             return;
         }
         const whole = kind === KEY;
@@ -205,7 +217,9 @@ class Video {
         if (whole) this.#prepare(bytes);
         if (this.#decoder?.state !== 'configured') return;
         this.#waits = false;
-        this.#decoder.decode(new EncodedVideoChunk({ type: whole ? 'key' : 'delta', timestamp: Math.round(performance.now() * 1000), data: bytes }));
+        const timestamp = Math.round(performance.now() * 1000);
+        this.#waiting.set(timestamp, data);
+        this.#decoder.decode(new EncodedVideoChunk({ type: whole ? 'key' : 'delta', timestamp, data: bytes }));
     }
 
     // Iris may change the size or the kind of H.264 on the way. A decoder is only made anew when it does.
@@ -214,7 +228,11 @@ class Video {
         if (!codec || (this.#decoder?.state === 'configured' && this.#decoder.codec === codec)) return;
         this.#forget();
         this.#decoder = new VideoDecoder({
-            output: frame => this.#show(frame, frame.displayWidth, frame.displayHeight),
+            output: frame => {
+                const data = this.#waiting.get(frame.timestamp) ?? null;
+                for (const time of this.#waiting.keys()) if (time <= frame.timestamp) this.#waiting.delete(time);
+                this.#show(frame, frame.displayWidth, frame.displayHeight, data);
+            },
             error: error => {
                 console.warn(`Video of ${this.#source}: ${error.message}`);
                 this.#waits = true; // the next whole picture starts another one
@@ -228,9 +246,12 @@ class Video {
         if (this.#decoder && this.#decoder.state !== 'closed') this.#decoder.close();
         this.#decoder = null;
         this.#waits = true;
+        this.#next = null;
+        this.#waiting.clear();
     }
 
-    #show(picture, width, height) {
+    #show(picture, width, height, data) {
+        this.data = data;
         const canvas = this.#canvas;
         if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
         this.#pen.drawImage(picture, 0, 0, width, height);
@@ -239,6 +260,11 @@ class Video {
         this.#last = performance.now();
         this.#times.push(this.#last);
         if (this.#note.textContent) this.#tell();
+        const facts = data ? describeKlv(data) : [];
+        if (facts.join() !== this.#facts.dataset.said) {
+            this.#facts.dataset.said = facts.join();
+            this.#facts.replaceChildren(...facts.map(fact => Object.assign(document.createElement('i'), { textContent: fact })));
+        }
     }
 
     #tell() {

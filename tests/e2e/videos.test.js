@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { connect } from 'node:net';
 import { sleep, startSen, startTogether, talkTo } from './harness.js';
 import { more } from './page.js';
+import { FROM_IRIS } from '../klv.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 let sen, iris, fleet, there, browser, page, box, red, blue;
@@ -58,8 +59,8 @@ const shot = async name => { if (process.env.SHOTS) await page.screenshot({ path
 
 // A picture in MPEG-TS, as FFmpeg writes it: the first packet has a clock, and the last one is filled up in front of the picture.
 let count = 0;
-function packets(picture, id = 0x100) {
-    const all = [], pes = Buffer.concat([Buffer.from([0, 0, 1, 0xe0, 0, 0, 0x80, 0x80, 5, 0x21, 0, 1, 0, 1]), picture]);
+function packets(picture, id = 0x100, kind = 0xe0) {
+    const all = [], pes = Buffer.concat([Buffer.from([0, 0, 1, kind, ...(kind !== 0xe0 ? [picture.length + 8 >> 8, picture.length + 8 & 0xff] : [0, 0]), 0x80, 0x80, 5, 0x21, 0, 1, 0, 1]), picture]);
     for (let at = 0; at < pes.length;) {
         let extra = at ? Buffer.alloc(0) : Buffer.from([7, 0x10, 0, 0, 0, 0, 0, 0]);
         const free = 184 - extra.length - (pes.length - at);
@@ -73,6 +74,10 @@ function packets(picture, id = 0x100) {
     }
     return Buffer.concat(all);
 }
+
+// What Iris says about a picture goes in front of it. Unlike a picture, it says how long it is.
+// Iris sends them with stream id 0xfc, others with 0xbd.
+const facts = (klv, kind = 0xfc) => packets(klv, 0x101, kind);
 
 // Does what Iris does once a stream is switched on.
 async function stream(source) {
@@ -97,7 +102,7 @@ const watch = (path, headers = {}) => new Promise((resolve, reject) => {
                 rest = rest.subarray(end);
             }
         });
-        resolve({ status: answer.statusCode, seen, pictures: () => seen.filter(([kind]) => kind), notes: () => seen.filter(([kind]) => !kind).map(([, text]) => text.toString()), close: () => answer.destroy() });
+        resolve({ status: answer.statusCode, seen, pictures: () => seen.filter(([kind]) => kind && kind !== 4), notes: () => seen.filter(([kind]) => !kind).map(([, text]) => text.toString()), close: () => answer.destroy() });
     }).on('error', reject);
     open.add(request);
 });
@@ -137,6 +142,14 @@ test('the switch in the panel shows the cameras live', async () => {
     await shows('camera_1', 'red');
     socket.write(packets(blue));
     await shows('camera_1', 'blue');
+    socket.write(Buffer.concat([facts(Buffer.from(FROM_IRIS)), packets(red)]));
+    await shows('camera_1', 'red');
+    const said = page.locator('.video small');
+    await page.waitForFunction(() => document.querySelector('.video small').textContent);
+    assert.equal(await said.locator('i').first().textContent(), 'Looks 090°, 85° down, 30° wide');
+    assert.equal(await page.evaluate(() => talosPage.app.videos.windows.get('camera_1').data.callSign), 'viper1');
+    socket.write(packets(blue)); // and nothing about this one
+    await page.waitForFunction(() => !document.querySelector('.video small').textContent);
     const flow = setInterval(() => socket.write(packets(red)), 40);
     await page.waitForFunction(() => /320 × 180, [\d.]+\/s/.test(document.querySelector('.video span').textContent));
     await shot('videos');
@@ -178,11 +191,22 @@ test('H.264 arrives picture by picture, also for those who come later', async ()
     const unit = (type, size) => Buffer.concat([Buffer.from([0, 0, 0, 1, type]), Buffer.alloc(size, 0xab)]);
     // Of every length around the ones that fill a packet exactly. Those are only complete when the next one begins.
     const sent = [Buffer.concat([unit(0x67, 9), unit(0x65, 90000)]), ...Array.from({ length: 200 }, (_, i) => unit(0x41, 100 + i))];
-    const bytes = Buffer.concat([packets(Buffer.from('not a video'), 0x1f).fill(0x55, 4), ...sent.map(p => packets(p))]);
+    // Two out of three have something said about them, also of every length.
+    const about = i => Buffer.concat([Buffer.from(FROM_IRIS.subarray(0, 16)), Buffer.alloc(60 + i, i)]);
+    const bytes = Buffer.concat([packets(Buffer.from('not a video'), 0x1f).fill(0x55, 4), ...sent.map((p, i) => i % 3 ? Buffer.concat([facts(about(i), i % 2 ? 0xfc : 0xbd), packets(p)]) : packets(p))]);
     for (let at = 0; at < bytes.length; at += 1000) socket.write(bytes.subarray(at, at + 1000));
     await until(() => first.pictures().length >= sent.length);
     assert.deepEqual(first.pictures().map(([kind]) => kind), [2, ...Array(200).fill(1)]);
     first.pictures().forEach(([, bytes], i) => assert.ok(bytes.equals(sent[i]), `picture ${i}`));
+    // Each is told right before its own picture, and only there.
+    const wanted = sent.flatMap((_, i) => i % 3 ? [4, i ? 1 : 2] : [i ? 1 : 2]);
+    const row = first.seen.filter(([kind]) => kind);
+    assert.deepEqual(row.map(([kind]) => kind), wanted);
+    let i = 0;
+    for (const [kind, bytes] of row) {
+        if (kind === 4) assert.ok(bytes.equals(about(i)), `about picture ${i}`);
+        else ++i;
+    }
     const second = await watch('/free?codec=h264');
     await until(() => second.pictures().length === sent.length);
     assert.equal(second.pictures()[0][0], 2);
