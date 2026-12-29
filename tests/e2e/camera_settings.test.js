@@ -18,7 +18,7 @@ before(async () => {
     fleet = await sen.connect();
     await fleet.watchCameras();
     await fleet.sen.watch('views', 'SELECT * FROM ig.env', {
-        added: (name, values, type) => views.set(name, { type, ...values }),
+        added: (name, values, type) => type.startsWith('iris.') && views.set(name, { type, ...values }), // the weather is there too
         changed: (name, values) => Object.assign(views.get(name) ?? {}, values),
         removed: name => views.delete(name),
     });

@@ -26,7 +26,7 @@ const setUp = async () => {
         event: (name, event) => events.push(`${name} ${event}`),
     });
     await there.watch('views', 'SELECT * FROM ig.env', {
-        added: (name, values, type) => views.set(name, { type, ...values }),
+        added: (name, values, type) => type.startsWith('iris.') && views.set(name, { type, ...values }),
         changed: (name, values) => Object.assign(views.get(name) ?? {}, values),
         removed: name => views.delete(name),
     });

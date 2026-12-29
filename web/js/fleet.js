@@ -7,7 +7,8 @@ export class Fleet extends EventTarget {
     aircraft = new Map();
     contacts = new Map(); // platforms of other programs: { name, kind, team, source, entityType, marking, instruments, ... }
     models = [];
-    weather = { windFromDeg: 0, windKt: 0, turbulence: 0 };
+    weather = { windFromDeg: 0, windKt: 0, turbulence: 0, clouds: [], precipitation: 'none', precipitationMmH: 0, visibilityKm: 0, fogTopFt: 0, fogVisibilityM: 300, seaState: 3 };
+    #dayTime = { unixSeconds: Date.now() / 1000, frozen: false, since: Date.now() };
     terrain = { connected: false, places: 0, questions: 0 }; // what is known of the ground from Iris
     flares = new Map();  // burning ones by name: { lat, lon, alt, velocity (m/s: north, east, down), time }
     shots = new Map();   // missiles and bullets in the air, by name: the same as a flare, and missile (whether it is one)
@@ -17,6 +18,7 @@ export class Fleet extends EventTarget {
     cameras = new Map();  // for Iris, by name, and the sensors that they see through. Only after watchCameras()
     sensors = new Map();
     feedback = new Map(); // what Iris makes of each camera (iris.ViewFeedback), by the name of the camera
+    videos = { port: 0, sources: [] }; // what videoManager can show of Iris: see docs/bus.md. Also after watchCameras()
     iris = null;          // the iris.IrisControl of the Iris that is there, or null
     connected = false;
     // What recordingManager does. state: idle, recording or playing; path: the recording; recordings: the ones in the folder
@@ -174,11 +176,22 @@ export class Fleet extends EventTarget {
         return this.sen.invoke('fleet', 'fleetManager', 'detonate', latitudeDeg, longitudeDeg, altitudeFt, size);
     }
 
-    setWeather(weather) {
-        return this.sen.invoke('fleet', 'fleetManager', 'setWeather', weather);
+    // Changes only what is given.
+    setWeather(change) {
+        return this.sen.invoke('fleet', 'fleetManager', 'setWeather', { ...this.weather, ...change });
     }
 
-    // Follows the cameras for Iris, and what Iris says about them. Tells `cameras`, `iris` and `feedback` (name).
+    // The date and time in the simulation, now: { unixSeconds, frozen }
+    get dayTime() {
+        const { unixSeconds, frozen, since } = this.#dayTime;
+        return { unixSeconds: frozen ? unixSeconds : unixSeconds + (Date.now() - since) / 1000, frozen };
+    }
+
+    setTime({ unixSeconds = this.dayTime.unixSeconds, frozen = this.dayTime.frozen }) {
+        return this.sen.invoke('fleet', 'fleetManager', 'setTime', { unixSeconds, frozen });
+    }
+
+    // Follows the cameras for Iris, and what Iris says about them. Tells `cameras`, `iris`, `videos` and `feedback` (name).
     async watchCameras() {
         let irisBus;
         const manager = (_, values) => {
@@ -194,6 +207,11 @@ export class Fleet extends EventTarget {
             changed: (_, values) => { Object.assign(this.iris ?? {}, values); this.#tell('iris'); },
             removed: () => { this.iris = null; this.#tell('iris'); },
         });
+        const video = (_, values) => {
+            for (const key of ['port', 'sources']) if (key in values) this.videos[key] = values[key];
+            this.#tell('videos');
+        };
+        await this.sen.watch('videos', `SELECT talos.VideoManager FROM ${this.#cameraBus}`, { added: video, changed: video, events: false });
         const views = new Map(); // name of the feedback to the one of its camera
         await this.sen.watch('feedback', `SELECT iris.ViewFeedback FROM ${irisBus}`, {
             events: false, rateHz: 5,
@@ -321,6 +339,7 @@ export class Fleet extends EventTarget {
             }
             if (values.models) this.models = values.models;
             if (values.weather) this.weather = values.weather;
+            if (values.dayTime) this.#dayTime = { ...values.dayTime, since: Date.now() };
             if (values.terrain) this.terrain = values.terrain;
         }
         if (name === 'commandManager') {

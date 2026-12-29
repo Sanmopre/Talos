@@ -72,6 +72,10 @@ Take the `#` away in front of the two lines about `ether` in [config/talos.yaml]
 
 Now and then a program there does not see another one, and starting them again helps. If it stays that way, look at [the port](bus.md#when-windows-refuses-the-port).
 
+**The live video from Iris stays black.**
+
+The window says what it waits for. If Iris runs on another computer, it needs [the address of this one](iris.md#live-video).
+
 **I have two copies of TALOS on one network.**
 
 Give their aircraft different names. sen hides the second of two objects with the same name.
@@ -82,6 +86,7 @@ TALOS is young and was tested mostly by machines, on computers without a graphic
 
 - a real microphone with a person's voice, and a real gamepad,
 - a real graphics card,
+- live video from an Iris with a graphics card, or on another computer,
 - Cesium ion with a real token,
 - LM Studio, and Claude with a real key.
 

@@ -32,6 +32,7 @@
 </header>
 
 <div id="lives" role="group" aria-label="Live cameras" hidden></div>
+<div id="videos" role="group" aria-label="Live video from Iris" hidden></div>
 <div id="hologram" role="region" aria-label="Hologram" hidden></div>
 <ol id="events" class="events" aria-hidden="true"></ol>
 
@@ -42,7 +43,7 @@
   <hr>
   <button id="cameras_open" aria-pressed="false">Cameras</button>
   <button data-open="ground">Ground</button>
-  <button data-open="weather">Weather</button>
+  <button data-open="weather">Weather and time</button>
   <button id="blast">Explosion</button>
   <button data-open="picture">Picture in the sky</button>
   <button data-open="effects_choice">Effects</button>
@@ -230,12 +231,27 @@
 
 <dialog id="weather">
   <form method="dialog">
-    <h2>Weather</h2>
+    <h2>Weather and time</h2>
+    <div id="skies" role="group" aria-label="Weather by name"></div>
     <label>Wind from, ° <input name="windFromDeg" type="number" min="0" max="360"></label>
     <label>Wind, kt <input name="windKt" type="number" min="0" max="150"></label>
     <label>Turbulence <select name="turbulence">
       <option value="0">Calm</option><option value="1">Light</option><option value="3">Moderate</option>
       <option value="5">Severe</option><option value="7">Extreme</option></select></label>
+    <h3>To be seen in Iris</h3>
+    <small>Clouds: kind, cover in %, base and top in ft</small>
+    <div id="cloud_layers"></div>
+    <label>Rain or snow <select name="precipitation"></select></label>
+    <label>How much, mm/h <input name="precipitationMmH" type="number" min="0" max="100" step="any"></label>
+    <label>Visibility, km (0 for clear) <input name="visibilityKm" type="number" min="0" max="100" step="any"></label>
+    <label>Top of the fog, ft (0 for none) <input name="fogTopFt" type="number" min="0" max="20000" step="any"></label>
+    <label>Visibility in the fog, m <input name="fogVisibilityM" type="number" min="10" max="10000" step="any"></label>
+    <label>Sea <select name="seaState"></select></label>
+    <h3>Time of day</h3>
+    <div id="day_times" role="group" aria-label="Time by the sun, in the middle of the view"></div>
+    <label>Date, UTC <input name="date" type="date" min="1950-01-01" max="2099-12-31" required></label>
+    <label>Time, UTC <input name="clock" type="time" step="1" required></label>
+    <label>Stands still <input name="frozen" type="checkbox"></label>
     <div class="row"><button value="cancel" formnovalidate class="quiet">Cancel</button><button value="ok">Set</button></div>
   </form>
 </dialog>
@@ -263,6 +279,7 @@
         <dt>JSBSim, the flight model</dt><dd>LGPL 2.1, some aircraft GPL</dd>
         <dt>3D models of Tacview, by Frantz “Vyrtuoz” Raia and contributors</dt><dd>GPL 3</dd>
         <dt>RPR FOM 2.0</dt><dd>SISO, with permission</dd>
+        <dt>NETN FOM, the weather, by the NATO Modelling and Simulation Group</dt><dd>CC BY-ND 4.0</dd>
         <dt>CesiumJS, the globe</dt><dd>Apache 2.0</dd>
         <dt>three.js</dt><dd>MIT</dd>
         <dt>milsymbol, the symbols</dt><dd>MIT</dd>

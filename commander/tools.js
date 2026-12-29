@@ -1,6 +1,7 @@
 // What the commander can do: the same commands that the web page has, but for several aircraft at a time.
 import { DISPLAYS, EXERCISES, FIGURES, FORMATIONS, SEARCHES, FAILURES, SMOKES, TACTICS, TEAM_TACTICS, kindOf, places, teamOrder, troublesOf } from '../web/js/catalog.js';
 import { distanceBetween, pointFrom } from '../web/js/fleet.js';
+import { CLOUDS, DAY_TIMES, PRECIPITATIONS, SKIES, dateText, skyOver, skyText, sunTime } from '../web/js/skies.js';
 
 const text = description => ({ type: 'string', description });
 const num = (description, minimum, maximum) => ({ type: 'number', description, minimum, maximum });
@@ -80,8 +81,17 @@ export const TOOLS = [
     tool('add_aircraft', 'Puts a new aircraft in the air, already flying, or with an airport on its runway, or about to land there.',
         object({ name: text('Unique, letters, digits and _, starting with a letter.'), model: text('One of the model ids in the picture.'), ...point, altitude_ft: altitude, heading_deg: num('True heading. 0 when left out.', 0, 360), airport: text('Its code or its name. Then no point, altitude or heading is needed.'), runway, about_to_land: { type: 'boolean', description: 'In the air before the runway rather than standing on it.' }, team: one(['neutral', 'blue', 'red'], 'neutral when left out.') }, ['name', 'model'])),
     tool('remove_aircraft', 'Takes aircraft out of the simulation. Only when the order asks for it.', object({ aircraft }, ['aircraft'])),
-    tool('set_weather', 'Sets wind and turbulence for everyone.',
-        object({ wind_from_deg: num('Where the wind comes from.', 0, 360), wind_kt: num('', 0, 150), turbulence: num('0 calm, 1 light, 3 moderate, 5 severe, 7 extreme.', 0, 7) }, ['wind_from_deg', 'wind_kt', 'turbulence'])),
+    tool('set_weather', 'Changes the weather for everyone. Only what is given changes. The aircraft feel wind and turbulence; the rest is only seen, in the image generator Iris. A kind of weather comes first, and the other values change it.',
+        object({
+            kind: one(Object.keys(SKIES), 'Sets clouds, rain, snow, hail, visibility and fog together; storm also wind and turbulence.'),
+            wind_from_deg: num('Where the wind comes from.', 0, 360), wind_kt: num('', 0, 150), turbulence: num('0 calm, 1 light, 3 moderate, 5 severe, 7 extreme.', 0, 7),
+            clouds: { ...list(object({ kind: one(Object.keys(CLOUDS)), cover_percent: num('25 few, 50 scattered, 75 broken, 100 overcast.', 0, 100), base_ft: num('', 0, 60000), top_ft: num('Above the base.', 0, 60000) }, ['kind', 'cover_percent', 'base_ft', 'top_ft']), 'All layers of clouds, an empty list for none. At most three, one of them cirrus.'), minItems: 0, maxItems: 3 },
+            precipitation: one(Object.keys(PRECIPITATIONS)), precipitation_mm_h: num('2 light, 8 heavy.', 0, 100),
+            visibility_km: num('0 for clear air.', 0, 100), fog_top_ft: num('Above the sea, so it has to be higher than the ground. 0 for no fog.', 0, 20000), fog_visibility_m: num('', 10, 10000),
+            sea_state: num('Douglas scale from 0 calm to 9; -1 for the one that goes with the wind.', -1, 9),
+        })),
+    tool('set_time', 'Sets the date and time of the simulation, which place the sun, moon and stars in the image generator Iris. Give a time of day by the sun at a point, or a date and time.',
+        object({ sun: one(Object.keys(DAY_TIMES), 'By the sun, at the point, on the day that it is there.'), ...point, utc: text('Date and time in UTC, such as 2026-06-21T20:30:00Z.'), frozen: { type: 'boolean', description: 'Whether the time stands still.' } })),
     tool('use_page', `Asks the page of the person to do one thing, in English words. It takes: ${PAGE.map(p => `"${p}"`).join(', ')}. Answers what the page says about it.`,
         object({ request: text('One of those, with the names that are meant.') }, ['request'])),
     tool('wait', 'Lets time pass before the next step of an order, then gives the new picture. Ends early when a new order comes in.', object({ seconds: num('', 1, 120) }, ['seconds'])),
@@ -153,9 +163,19 @@ export function wrong(schema, value, where = 'input') {
 const MOST_CONTACTS = 100;
 const near = (value, digits = 0) => Number(value.toFixed(digits));
 
+// What a call of set_weather changes, in the words of the bus.
+function weatherOf(input) {
+    const change = {
+        windFromDeg: input.wind_from_deg, windKt: input.wind_kt, turbulence: input.turbulence, precipitation: input.precipitation, precipitationMmH: input.precipitation_mm_h,
+        visibilityKm: input.visibility_km, fogTopFt: input.fog_top_ft, fogVisibilityM: input.fog_visibility_m, seaState: input.sea_state === undefined ? undefined : Math.round(input.sea_state),
+        clouds: input.clouds?.map(c => ({ kind: c.kind, coverPercent: c.cover_percent, baseFt: c.base_ft, topFt: c.top_ft })),
+    };
+    return { ...(input.kind ? skyOver(input.kind) : {}), ...Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined)) };
+}
+
 // The fleet as text, short enough to send with every order.
 export function picture(fleet) {
-    const { windFromDeg, windKt, turbulence } = fleet.weather;
+    const { windFromDeg, windKt, turbulence } = fleet.weather, sky = skyText(fleet.weather);
     const lines = [...fleet.aircraft.values()].map(a => {
         const i = a.instruments, m = a.mission;
         return JSON.stringify({
@@ -164,7 +184,7 @@ export function picture(fleet) {
             on_ground: m.onGround || undefined, runway: m.runway || undefined, broken: a.troubles?.length ? troublesOf(a) : undefined, task: m.phase ? `${m.task}, ${m.phase}` : m.task,
         });
     });
-    return `Weather: wind from ${near(windFromDeg)} at ${near(windKt)} kt, turbulence ${turbulence}\nAircraft (${lines.length}):\n${lines.join('\n')}${contactsText(fleet)}`;
+    return `Weather: wind from ${near(windFromDeg)} at ${near(windKt)} kt, turbulence ${turbulence}${sky && `, ${sky}`}\nTime: ${dateText(fleet.dayTime.unixSeconds)}${fleet.dayTime.frozen ? ', stands still' : ''}\nAircraft (${lines.length}):\n${lines.join('\n')}${contactsText(fleet)}`;
 }
 
 // The platforms of other programs. If there are very many, the ones closest to our aircraft.
@@ -385,7 +405,23 @@ export async function carryOut(fleet, name, given, wait, heard = [], order = 0) 
         for (const n of who) answers.push(`${n}: ${(await fleet.remove(n)).message}`);
         break;
     case 'set_weather':
-        return (await fleet.setWeather({ windFromDeg: input.wind_from_deg, windKt: input.wind_kt, turbulence: input.turbulence })).message;
+        return (await fleet.setWeather(weatherOf(input))).message;
+    case 'set_time': {
+        const time = { frozen: input.frozen };
+        if (input.sun) {
+            // Without a point, where the first aircraft is.
+            const first = fleet.aircraft.keys().next().value;
+            const given = ['latitude', 'longitude', 'relative_to'].some(key => input[key] !== undefined);
+            const seconds = sunTime(input.sun, fleet.dayTime.unixSeconds, place(given || !first ? input : { relative_to: first, bearing_deg: 0, distance_km: 0 }));
+            if (seconds === null) return `The sun has no ${input.sun} there on that day.`;
+            time.unixSeconds = seconds;
+        } else if (input.utc) {
+            time.unixSeconds = Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/.test(input.utc) ? input.utc : `${input.utc}Z`) / 1000;
+            if (!Number.isFinite(time.unixSeconds)) return 'utc has to be a date and time such as 2026-06-21T20:30:00Z.';
+        }
+        const reply = await fleet.setTime(time);
+        return reply.accepted && time.unixSeconds !== undefined ? `It is ${dateText(time.unixSeconds)}.` : reply.message;
+    }
     case 'wait':
         return `${await wait(input.seconds)}\n${picture(fleet)}`;
     }

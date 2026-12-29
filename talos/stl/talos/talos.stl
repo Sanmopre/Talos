@@ -162,7 +162,7 @@ class Contact
   var track      : ContactTrack;
 }
 
-// Runs the simulation: makes and removes aircraft and sets the weather.
+// Runs the simulation: makes and removes aircraft and sets the weather and the time of day.
 class FleetManager
 {
   // Folder with the aircraft models of this repository.
@@ -187,6 +187,12 @@ class FleetManager
   var terrainQuestionsPerSecond : f64 [static];
   // The runways of the world as they are published, for when Iris is not there to tell about them.
   var runwayFile    : string [static];
+  // Publishes the weather here as the objects of NETN-METOC, such as netn.Weather, and the time as ig_interface.CelestialSphere.
+  var environmentBus : string [static];
+  // The weather to begin with.
+  var startWeather  : Weather [static];
+  // The date and time to begin with, in UTC, such as 2026-06-21T10:00:00. Empty for the clock of this computer.
+  var startTime     : string [static];
   // Publishes recordingManager here.
   var recordingBus  : string [static];
   // What a recording holds: everything on these buses.
@@ -200,6 +206,8 @@ class FleetManager
 
   var models  : ModelList [static_no_config];
   var weather : Weather [confirmed];
+  // Told once a second, and at once when somebody sets it.
+  var dayTime : DayTime [confirmed];
   var terrain : TerrainStatus [confirmed];
 
   fn spawn(start : Start) -> Reply;
@@ -211,6 +219,9 @@ class FleetManager
   fn findAirports(latitudeDeg : f64, longitudeDeg : f64, rangeKm : f64, runwayM : f64) -> AirportInfoList;
   fn remove(name : string) -> Reply;
   fn setWeather(weather : Weather) -> Reply;
+
+  // Set the date and time of the simulation. It then runs on at the speed of a clock, unless it is frozen. Only Iris shows it.
+  fn setTime(time : DayTime) -> Reply;
 
   // Show an explosion somewhere. It is only there to be seen: no aircraft is harmed.
   fn detonate(latitudeDeg : f64, longitudeDeg : f64, altitudeFt : f64, size : BlastSize) -> Reply;

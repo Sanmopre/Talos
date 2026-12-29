@@ -1,5 +1,8 @@
 // The panel that makes the cameras of the image generator Iris: free, attached and on a gimbal, with their sensors.
+// It also switches on their live video (videos.js).
 // Every change goes out at once. The settings are the ones of Iris' own classes, see iris/stl.
+
+import { videoName } from './videos.js';
 
 const STRUCTS = {
     free: 'talos.FreeCamera', attached: 'talos.AttachedCamera', gimbal: 'talos.GimbalCamera',
@@ -41,7 +44,7 @@ const lat = { min: -90, max: 90 }, lon = { min: -180, max: 180 }, positive = { m
 export class CameraPanel {
     #app; #box; #picked = null; #draft = null; #sent = Promise.resolve(); #busy = 0; #open = new Set(['Where', 'What it does', 'Steer', 'Lens']);
     #edges = new Set(); // cameras whose field of view is edited edge by edge
-    #form; #says; #list; #sensors; #iris; #targets; #stick = null;
+    #form; #says; #list; #sensors; #iris; #video; #targets; #stick = null;
 
     constructor(app, box) {
         this.#app = app;
@@ -60,6 +63,8 @@ export class CameraPanel {
             return div;
         };
         this.#iris = element('p', 'note');
+        this.#video = element('div');
+        this.#video.id = 'camera_video';
         this.#list = element('ul', 'rows');
         this.#sensors = element('ul', 'rows');
         this.#form = element('form');
@@ -69,7 +74,7 @@ export class CameraPanel {
         const targets = element('datalist');
         targets.id = 'entities';
         box.append(
-            this.#iris, this.#list,
+            this.#iris, this.#video, this.#list,
             row('New camera', button('Free', () => this.create('free')), button('Attached', () => this.create('attached')), button('Gimbal', () => this.create('gimbal'))),
             this.#sensors,
             row('New sensor', button('Daylight', () => this.create('eo')), button('Infrared', () => this.create('ir'))),
@@ -83,6 +88,7 @@ export class CameraPanel {
         fleet.addEventListener('cameras', () => this.refresh());
         // Not the form: it would show the old settings if this comes between the answer to a change and the change itself.
         fleet.addEventListener('iris', () => this.#showLists());
+        app.videos.addEventListener('changed', () => this.#showVideo());
         fleet.addEventListener('feedback', ({ detail }) => { this.#showLists(); if (detail === this.#picked) this.#showFeedback(); });
     }
 
@@ -205,6 +211,7 @@ export class CameraPanel {
     refresh(anew = false) {
         if (!this.shown) return;
         this.#showLists();
+        this.#showVideo();
         const now = this.#item();
         if (this.#busy) return;
         if (!now) {
@@ -261,6 +268,32 @@ export class CameraPanel {
         });
     }
 
+    // The switch for the live video, and below it which of the pictures of Iris are shown.
+    #showVideo() {
+        if (!this.shown) return;
+        const { videos } = this.#app, { port } = this.#fleet.videos, had = this.#video.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+        const label = element('label', 'check'), box = Object.assign(element('input'), { type: 'checkbox', checked: videos.on, disabled: !port });
+        box.dataset.key = '';
+        box.onchange = () => { videos.on = box.checked; };
+        label.append(box, 'Live video from Iris');
+        const parts = [label];
+        if (!port) parts.push(element('p', 'note', 'Switched off: videoManager in config/talos.yaml has no pagePort.'));
+        else if (videos.on && !videos.sources.length) parts.push(element('p', 'note', 'Iris offers no video now. It begins by itself when Iris does.'));
+        else if (videos.on) {
+            parts.push(row(...videos.sources.map(source => {
+                const button = this.#button(videoName(source), () => videos.show(source, !videos.wants(source)));
+                button.dataset.key = source;
+                button.setAttribute('aria-pressed', videos.wants(source));
+                return button;
+            })));
+            const wanted = videos.sources.filter(s => videos.wants(s)).length;
+            if (wanted > videos.windows.size) parts.push(element('p', 'note', `Only the first ${videos.windows.size} are shown at once.`));
+        }
+        this.#video.replaceChildren(...parts);
+        if (had !== null) [...this.#video.querySelectorAll('[data-key]')].find(e => e.dataset.key === had)?.focus();
+        this.#form.querySelector('.video_on')?.setAttribute('aria-pressed', videos.on && videos.wants(this.#picked));
+    }
+
     #render() {
         this.#stick?.();
         const kind = kindOfCamera(this.#draft), sensor = kind === 'eo' || kind === 'ir';
@@ -276,6 +309,11 @@ export class CameraPanel {
             look.setAttribute('aria-pressed', this.#app.world.through === this.#picked);
             look.onclick = () => this.#preview(this.#app.world.through !== this.#picked);
             head.append(look);
+            const { videos } = this.#app, live = this.#button('Live video', () => videos.show(this.#picked, !(videos.on && videos.wants(this.#picked))));
+            live.className = 'video_on';
+            live.disabled = !this.#fleet.videos.port;
+            live.setAttribute('aria-pressed', videos.on && videos.wants(this.#picked));
+            head.append(live);
         }
         head.append(remove);
         const parts = { free: () => this.#freeForm(), attached: () => this.#attachedForm(), gimbal: () => this.#gimbalForm(), eo: () => this.#eoForm(), ir: () => this.#irForm() }[kind]();

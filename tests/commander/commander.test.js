@@ -13,6 +13,7 @@ import { bearingTo, distanceBetween, pointFrom } from '../../web/js/fleet.js';
 class StandInFleet extends EventTarget {
     connected = true;
     weather = { windFromDeg: 270, windKt: 12, turbulence: 0 };
+    dayTime = { unixSeconds: Date.UTC(2026, 5, 21, 10) / 1000, frozen: false };
     models = [
         { id: 'f16', name: 'F-16C', category: 'fighter', minSpeedKt: 170, maxSpeedKt: 750, cruiseSpeedKt: 350, cruiseAltitudeFt: 20000, ceilingFt: 50000, maxLoadG: 9, aerobatic: true },
         { id: 'c130', name: 'C-130H', category: 'transport', minSpeedKt: 115, maxSpeedKt: 280, cruiseSpeedKt: 220, cruiseAltitudeFt: 16000, ceilingFt: 33000, maxLoadG: 2.5, aerobatic: false },
@@ -421,4 +422,22 @@ test('points on the globe', () => {
     const huelva = { lat: 37.26, lon: -6.95 }, there = pointFrom(huelva, 60, 50000);
     assert.ok(Math.abs(distanceBetween(huelva, there) - 50000) < 1);
     assert.ok(Math.abs(bearingTo(huelva, there) - 60) < 0.01);
+});
+
+test('the weather and the time of day', async () => {
+    const fleet = new StandInFleet(), run = (name, input) => carryOut(fleet, name, input);
+    fleet.setWeather = async change => { Object.assign(fleet.weather, change); return { accepted: true, message: 'the weather has changed' }; };
+    fleet.setTime = async change => { for (const [key, value] of Object.entries(change)) if (value !== undefined) fleet.dayTime[key] = value; return { accepted: true, message: 'the time has changed' }; };
+    await run('set_weather', { kind: 'snow', visibility_km: 1 });
+    assert.deepEqual([fleet.weather.precipitation, fleet.weather.visibilityKm, fleet.weather.windKt], ['snow', 1, 12]);
+    await run('set_weather', { clouds: [{ kind: 'cirrus', cover_percent: 30, base_ft: 30000, top_ft: 31000 }], precipitation: 'none', wind_kt: 5 });
+    assert.deepEqual(fleet.weather.clouds, [{ kind: 'cirrus', coverPercent: 30, baseFt: 30000, topFt: 31000 }]);
+    assert.match(picture(fleet), /^Weather: wind from 270 at 5 kt, turbulence 0, a few clouds at 30,000 ft, 1 km of visibility\nTime: 2026-06-21 10:00 Z\n/);
+    assert.match(await run('set_time', { utc: '2026-12-24T20:15:00', frozen: true }), /2026-12-24 20:15 Z/);
+    assert.equal(fleet.dayTime.frozen, true);
+    assert.match(await run('set_time', { sun: 'noon' }), /2026-12-24 12:2/); // at 7 degrees west, where viper1 is
+    assert.match(await run('set_time', { sun: 'noon', latitude: 40, longitude: 15 }), /2026-12-24 1[01]:/);
+    assert.equal(fleet.dayTime.frozen, true, 'it still stands still');
+    assert.match(await run('set_time', { utc: 'tomorrow' }), /has to be a date/);
+    assert.match(await run('set_time', { sun: 'sunset', latitude: 80, longitude: 0 }), /no sunset there/);
 });

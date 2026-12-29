@@ -2,6 +2,7 @@
 #include "contacts.h"
 #include "convert.h"
 #include "effects.h"
+#include "environment.h"
 #include "iris_ground.h"
 #include "recordings.h"
 #include "smart_aircraft.h"
@@ -64,6 +65,10 @@ public:
         airports_.emplace(api, *this, getTerrainBus(), getRunwayFile());
         contacts_.emplace(api, getPlatformBus(), getContactBus());
 
+        environment_.emplace(api.getSource(getEnvironmentBus()), getStartTime());
+        if (const Reply reply = setWeatherImpl(getStartWeather()); !reply.accepted) throw std::runtime_error("startWeather: " + reply.message);
+        setNextDayTime(environment_->time());
+
         const auto recordingBus = api.getSource(getRecordingBus());
         recordings_ = std::make_shared<Recordings>("recordingManager", api, recordingBus, getRecordedBuses(), getRecordingFolder(), getControlBus(),
                                                    [this](bool show) { showFleet(show); });
@@ -89,6 +94,7 @@ public:
 
         contacts_->update(api, now, instruments);
         recordings_->advance(now);
+        if (environment_->advance(passed)) setNextDayTime(environment_->time());
         if (away_) return;
         ground_->update(std::clamp(passed, 0.0, kLongestStep));
         airports_->update(passed);
@@ -169,12 +175,19 @@ protected:
 
     Reply setWeatherImpl(const Weather& weather) override
     {
-        if (!(weather.windKt >= 0 && weather.windKt <= 150)) return {false, "the wind can be between 0 and 150 kt"};
-        if (!(weather.turbulence >= 0 && weather.turbulence <= 7)) return {false, "turbulence goes from 0 to 7"};
-        if (!std::isfinite(weather.windFromDeg)) return {false, "that is not a wind direction"};
+        if (const std::string wrong = whatIsWrong(weather); !wrong.empty()) return {false, wrong};
         fleet_->setWeather(toFlight(weather));
+        environment_->show(weather);
         setNextWeather(weather);
         return {true, "the weather has changed"};
+    }
+
+    Reply setTimeImpl(const DayTime& time) override
+    {
+        if (!(time.unixSeconds >= kEarliest && time.unixSeconds <= kLatest)) return {false, "the date can be from 1950 to 2100"};
+        environment_->setTime(time);
+        setNextDayTime(time);
+        return {true, "the time has changed"};
     }
 
     Reply detonateImpl(f64 latitudeDeg, f64 longitudeDeg, f64 altitudeFt, const BlastSize& size) override
@@ -432,6 +445,7 @@ private:
     std::optional<IrisGround> ground_;
     std::optional<Airports> airports_;
     std::optional<Contacts> contacts_;
+    std::optional<Environment> environment_;
     std::shared_ptr<sen::ObjectSource> aircraftBus_, entityBus_, effectBus_, detonationBus_;
     std::shared_ptr<Detonations> detonations_;
     std::shared_ptr<Recordings> recordings_;

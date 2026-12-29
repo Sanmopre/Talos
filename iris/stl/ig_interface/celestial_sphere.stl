@@ -1,0 +1,9 @@
+package ig_interface;
+
+// Time of the simulation, which places the sun, moon and stars. Published by the host on a bus that Iris queries
+// (ig.env). Iris' clock runs on by itself between two updates, so one a second is enough
+class CelestialSphere
+{
+  var currentTime : TimeStamp;  // Simulation time (UTC)
+  var frozen      : bool;       // The simulation time is stopped
+}

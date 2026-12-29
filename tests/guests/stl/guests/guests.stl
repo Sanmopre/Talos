@@ -44,6 +44,9 @@ class IrisStandIn
   var publishBus : string [static];
   // How many questions about the ground it has answered.
   var questions  : u32 [confirmed];
+
+  // Somebody else has it send this picture there.
+  fn send(source : string, url : string);
 }
 
 // Two aircraft in one picture.
