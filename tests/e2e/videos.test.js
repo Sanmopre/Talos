@@ -102,6 +102,9 @@ const watch = (path, headers = {}) => new Promise((resolve, reject) => {
     open.add(request);
 });
 
+// Iris has its own settings again. Before that, TALOS may still overwrite what a test tells Iris.
+const givenBack = source => until(() => !streams.get(source).enabled && !streams.get(source).url.includes('for=talos'));
+
 const colour = source => page.evaluate(source => {
     const canvas = document.querySelector(`.video[data-source="${source}"] canvas`);
     const [r, , b] = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
@@ -222,11 +225,12 @@ test('other web sites do not get to see it, and neither does nonsense', async ()
     assert.equal((await watch('/')).status, 404);
     const page = await watch('/window', { origin: 'http://127.0.0.1:1234', host: own });
     assert.equal(page.status, 200);
+    await until(() => streams.get('window').url.includes('for=talos'));
     page.close();
+    await givenBack('window');
 });
 
 test('a picture that Iris sends somewhere else is left alone', async () => {
-    await until(() => !streams.get('window').enabled);
     await there.invoke('standIn', 'standIn', 'send', 'window', 'udp://239.0.0.1:5000');
     await until(() => streams.get('window').enabled);
     await sleep(0.5);
@@ -239,8 +243,7 @@ test('a picture that Iris sends somewhere else is left alone', async () => {
 
 test('a stream that a TALOS left behind is stopped', async () => {
     await box.getByLabel('Live video from Iris').uncheck();
-    // Only when Iris also has its own address back, or that would overwrite the next one.
-    await until(() => !streams.get('free').enabled && !streams.get('free').url.includes('for=talos'));
+    await givenBack('free');
     await there.invoke('standIn', 'standIn', 'send', 'free', 'tcp://127.0.0.1:9?tcp_nodelay=1&for=talos');
     await until(() => streams.get('free').enabled);
     await until(() => !streams.get('free').enabled, 15);

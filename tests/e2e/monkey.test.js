@@ -94,7 +94,8 @@ test('the page and the fleet still work', async () => {
     await page.waitForFunction(() => document.querySelectorAll('#list button').length > 0);
     const [name] = fleet.aircraft.keys();
     assert.ok((await fleet.order(name, 'flyHeading', 123, 'shortest')).accepted);
-    await fleet.until(() => /123/.test(fleet.aircraft.get(name).mission.task), 5);
+    await fleet.until(() => /123/.test(fleet.aircraft.get(name).mission.task), 5)
+        .catch(() => assert.fail(`${name} was told to fly heading 123: ${JSON.stringify(fleet.aircraft.get(name)?.mission)}, recorder ${fleet.recorder.state}, after ${done.slice(-20).join(', ')}`));
     assert.deepEqual(problems, []);
     assert.ok(sen.running);
 });
