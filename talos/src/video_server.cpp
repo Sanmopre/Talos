@@ -383,9 +383,9 @@ private:
         if (it == feeds_.end()) {
             Feed feed;
             try {
-                const bool near = settings_.irisAddress == "localhost" || startsWith(settings_.irisAddress, "127.");
+                const bool sameComputer = settings_.irisAddress == "localhost" || startsWith(settings_.irisAddress, "127.");
                 std::uint16_t port = 0;
-                std::tie(feed.door, port) = listenFrom(near ? "127.0.0.1" : "0.0.0.0", settings_.firstIrisPort);
+                std::tie(feed.door, port) = listenFrom(sameComputer ? "127.0.0.1" : "0.0.0.0", settings_.firstIrisPort);
                 feed.url = "tcp://" + settings_.irisAddress + ":" + std::to_string(port) + "?tcp_nodelay=1&for=talos";
             } catch (const std::runtime_error&) {
                 return refuse("503 Service Unavailable");
