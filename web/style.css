@@ -231,3 +231,6 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
   #cockpit { grid-template-columns: 1fr; justify-items: center; }
   #radio { width: auto; right: var(--gap); height: 180px; }
 }
+
+/* Parts of a form that come and go together. */
+dialog [data-where]:not([hidden]) { display: grid; gap: inherit; }

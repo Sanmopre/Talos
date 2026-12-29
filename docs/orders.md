@@ -50,6 +50,8 @@ There are no taxiways: aircraft stay on the runway, where they are in the way of
 
 To put a new one on a runway, or in the air before it, press **More > Add aircraft** and choose **Where**.
 
+![Two F-16s on the runway of Seville](images/runway.jpg "Two F-16s wait on runway 27 of Seville, with an airliner behind them on its way in. They had better go.")
+
 ## Formation
 
 Pick a shape, the leader and the spacing, and press **Join up**. There are fourteen shapes: vic, echelon to either side, line abreast, trail, diamond, finger four, fluid four, box, wall, combat spread, arrow, a big V of nine, and a stack.

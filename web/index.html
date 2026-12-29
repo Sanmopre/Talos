@@ -139,11 +139,11 @@
     <label>How many <input name="count" type="number" min="1" max="12" value="1"></label>
     <label>Team <select name="team"><option>neutral</option><option>blue</option><option>red</option></select></label>
     <label>Where <select name="where"><option value="air">Flying, in the middle of the view</option><option value="runway">Standing on a runway</option><option value="final">About to land</option></select></label>
-    <div class="wide" data-where="air">
+    <div data-where="air">
       <label>Altitude, ft <input name="altitude" type="number" step="500"></label>
       <label>Heading, ° <input name="heading" type="number" min="0" max="360" value="90"></label>
     </div>
-    <div class="wide" data-where="runway final" hidden>
+    <div data-where="runway final" hidden>
       <label>Airport <select name="airport"></select></label>
       <label>Runway <select name="runway"><option value="">Into the wind</option></select></label>
     </div>
