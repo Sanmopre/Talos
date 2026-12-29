@@ -7,7 +7,8 @@ export class Fleet extends EventTarget {
     aircraft = new Map();
     contacts = new Map(); // platforms of other programs: { name, kind, team, source, entityType, marking, instruments, ... }
     models = [];
-    weather = { windFromDeg: 0, windKt: 0, turbulence: 0 };
+    weather = { windFromDeg: 0, windKt: 0, turbulence: 0, clouds: [], precipitation: 'none', precipitationMmH: 0, visibilityKm: 0, fogTopFt: 0, fogVisibilityM: 300, seaState: 3 };
+    #dayTime = { unixSeconds: Date.now() / 1000, frozen: false, since: Date.now() };
     terrain = { connected: false, places: 0, questions: 0 }; // what is known of the ground from Iris
     flares = new Map();  // burning ones by name: { lat, lon, alt, velocity (m/s: north, east, down), time }
     shots = new Map();   // missiles and bullets in the air, by name: the same as a flare, and missile (whether it is one)
@@ -165,8 +166,19 @@ export class Fleet extends EventTarget {
         return this.sen.invoke('fleet', 'fleetManager', 'detonate', latitudeDeg, longitudeDeg, altitudeFt, size);
     }
 
-    setWeather(weather) {
-        return this.sen.invoke('fleet', 'fleetManager', 'setWeather', weather);
+    // Changes only what is given.
+    setWeather(change) {
+        return this.sen.invoke('fleet', 'fleetManager', 'setWeather', { ...this.weather, ...change });
+    }
+
+    // The date and time in the simulation, now: { unixSeconds, frozen }
+    get dayTime() {
+        const { unixSeconds, frozen, since } = this.#dayTime;
+        return { unixSeconds: frozen ? unixSeconds : unixSeconds + (Date.now() - since) / 1000, frozen };
+    }
+
+    setTime({ unixSeconds = this.dayTime.unixSeconds, frozen = this.dayTime.frozen }) {
+        return this.sen.invoke('fleet', 'fleetManager', 'setTime', { unixSeconds, frozen });
     }
 
     // Follows the cameras for Iris, and what Iris says about them. Tells `cameras`, `iris`, `videos` and `feedback` (name).
@@ -317,6 +329,7 @@ export class Fleet extends EventTarget {
             }
             if (values.models) this.models = values.models;
             if (values.weather) this.weather = values.weather;
+            if (values.dayTime) this.#dayTime = { ...values.dayTime, since: Date.now() };
             if (values.terrain) this.terrain = values.terrain;
         }
         if (name === 'commandManager') {

@@ -2,7 +2,7 @@
 
 TALOS shows you a chart. [Iris](https://github.com/Sanmopre/Iris) shows you the world: landscape, sky, sea, and your aircraft in it. The two are separate programs that find each other over [sen](https://github.com/airbus/sen), on one computer or on two.
 
-They give each other something. TALOS tells Iris where everything is. Iris tells TALOS how high the ground is.
+They give each other something. TALOS tells Iris where everything is, [what the weather is and what time it is](weather.md). Iris tells TALOS how high the ground is.
 
 ## Connect them
 

@@ -24,6 +24,9 @@ build:
         platformBus: their.platforms
         terrainBus: their.iris
         terrainQuestionsPerSecond: 20
+        environmentBus: my.environment
+        startWeather: {windFromDeg: 90, windKt: 10, turbulence: 0, clouds: [], precipitation: rain, precipitationMmH: 3, visibilityKm: 12, fogTopFt: 0, fogVisibilityM: 300, seaState: 4}
+        startTime: "2026-06-21T10:00:00"
         recordingBus: my.recordings
         recordedBuses: [my.entities, my.aircraft]
         recordingFolder: build/recordings

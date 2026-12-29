@@ -344,10 +344,27 @@ test('when nobody can do it, the menu says why and stays', async () => {
 });
 
 test('weather and the conversation with the commander', async () => {
-    await more('Weather');
+    await more('Weather and time');
     await page.locator('#weather').getByLabel('Wind, kt').fill('35');
-    await page.locator('#weather').getByRole('button', { name: 'Set' }).click();
+    await page.locator('#weather').getByRole('button', { name: 'Set', exact: true }).click();
     await fleet.until(() => fleet.weather.windKt === 35, 5);
+
+    // By name, then changed by hand, together with a time of day.
+    await more('Weather and time');
+    const dialog = page.locator('#weather');
+    await dialog.getByRole('button', { name: 'Rain' }).click();
+    await dialog.getByLabel('Visibility, km').fill('6');
+    await dialog.getByRole('group', { name: 'Clouds 2' }).getByRole('combobox').selectOption('cirrus');
+    await dialog.getByLabel('Date, UTC').fill('2026-06-21');
+    await dialog.getByRole('button', { name: 'Sunset' }).click();
+    await dialog.getByLabel('Stands still').check();
+    await dialog.getByRole('button', { name: 'Set', exact: true }).click();
+    await fleet.until(() => fleet.weather.precipitation === 'rain' && fleet.dayTime.frozen, 5);
+    assert.equal(fleet.weather.visibilityKm, 6);
+    assert.equal(fleet.weather.windKt, 35, 'the wind stays');
+    assert.deepEqual(fleet.weather.clouds.map(c => c.kind), ['stratus', 'cirrus']);
+    assert.match(new Date(fleet.dayTime.unixSeconds * 1000).toISOString(), /^2026-06-21T19:[12]/); // over Innsbruck
+    await page.waitForFunction(() => /^19:.*stands still/.test(document.querySelector('#read_clock').textContent));
     await page.getByLabel('Order in plain language').fill('<b>climb</b>');
     await page.getByRole('button', { name: 'Send' }).click();
     await page.locator('#talk').waitFor(); // the radio comes to the front

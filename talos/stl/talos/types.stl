@@ -262,11 +262,51 @@ struct Start
 }
 sequence<Start> StartList;
 
+enum CloudKind: u8
+{
+  cumulus,       // heaps with blue sky between them
+  stratocumulus, // a low, lumpy layer
+  stratus,       // a flat grey sheet
+  cirrus         // thin ice clouds, high up
+}
+
+struct CloudLayer
+{
+  kind         : CloudKind,
+  coverPercent : f64,  // of the sky: about 25 few, 50 scattered, 75 broken, 100 overcast
+  baseFt       : f64,
+  topFt        : f64
+}
+sequence<CloudLayer> CloudList;
+
+enum Precipitation: u8
+{
+  none,
+  rain,
+  snow,
+  hail
+}
+
+// The weather everywhere. The aircraft feel the wind and the turbulence. The rest is there to be seen, in Iris.
 struct Weather
 {
-  windFromDeg : f64,
-  windKt      : f64,
-  turbulence  : f64  // 0 calm, 1 light, 3 moderate, 5 severe, 7 extreme (MIL-F-8785C)
+  windFromDeg    : f64,
+  windKt         : f64,
+  turbulence     : f64,           // 0 calm, 1 light, 3 moderate, 5 severe, 7 extreme (MIL-F-8785C)
+  clouds         : CloudList,     // up to three layers, and one of them can be cirrus
+  precipitation  : Precipitation,
+  precipitationMmH : f64,         // 2 is light, 8 heavy
+  visibilityKm   : f64,           // 0 for clear air
+  fogTopFt       : f64,           // 0 for no fog
+  fogVisibilityM : f64,           // inside the fog
+  seaState       : i32            // of the Douglas scale, 0 calm to 9; -1 for the one that goes with the wind
+}
+
+// The date and time in the simulation, which place the sun, the moon and the stars in Iris.
+struct DayTime
+{
+  unixSeconds : f64,  // since the beginning of 1970, UTC
+  frozen      : bool  // whether the time stands still
 }
 
 // What is known of the ground, and from whom.

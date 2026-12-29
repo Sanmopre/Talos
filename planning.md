@@ -49,7 +49,7 @@ keep flying their last task. The web page and the LLM use the same commands.
 |---|---|
 | `flight/` | C++ library: JSBSim aircraft, autopilot, pilot. Knows nothing about sen, so it is tested alone |
 | `models/` | One file per aircraft model: limits, cruise, gains, DIS code, moving parts. `models/jsbsim/` has two corrected JSBSim aircraft |
-| `fom/` | The RPR FOM 2.0 as a sen package, and the event sources of Iris |
+| `fom/` | The RPR FOM 2.0 and the weather of NETN as a sen package, and the event sources of Iris |
 | `iris/` | The cameras, sensors and answers of Iris as a sen package: Iris' own STL files, unmodified |
 | `talos/` | sen package: the STL interface and the objects that publish the library |
 | `web/` | The web page, plain JavaScript without a build step. `vendor/` has the packed libraries of others, and the shared look from [talos-style](https://github.com/Sanmopre/talos-style): colours, glass, font and controls. `style.css` has only what is special to this page. `js/sen.js` and `js/fleet.js` also serve the commander and the tests |
@@ -122,6 +122,8 @@ keep flying their last task. The web page and the LLM use the same commands.
 - **The ground is asked for, not loaded.** Iris answers one place at a time and only knows what it has loaded, so the flight library
   keeps what it has heard, and works out itself which places matter to somebody soon. The pilots get the highest ground in
   their way as if it were below them, so that whatever minded the ground before minds mountains too.
+- **The weather goes out as NETN has it**, not in words of our own, so others can follow it too. The time does not exist there and is a type of Iris. A change of the
+  weather sends all of it, so the page and the commander start from what there is and change only what was asked for.
 - **The buses are settings.** Each is a property in `config/talos.yaml`, read by sen itself. Page, commander and tests find them
   through `buses.json` and the fleet manager, so a name is not written down in the code of any of them.
 - **Recordings are made by sen's recorder, and played by the fleet.** The replayer of sen cannot share a program with live
@@ -181,11 +183,12 @@ keep flying their last task. The web page and the LLM use the same commands.
 - [x] 18. A person flies any aircraft, seen from behind, also in a mock fight
 - [x] 19. Failures: ten kinds, with fire and smoke on the page and for Iris. Not yet looked at in Iris itself
 - [x] 20. Effects: camera flights, target lock, live pictures, events on the map, a hologram of land and aircraft. Not yet tried on a real graphics card
+- [x] 21. Weather and time of day for Iris. Tried with the real one, without a graphics card
 
 Not done: take-off and landing. Of the manoeuvres and tactics:
 
 - **Cobra:** it needs an engine whose thrust can be turned, and none of the models has one. Pilots refuse it and say so.
-- **Hiding behind mountains or in clouds:** the pilots know the ground from Iris but not who can see whom, and there are no clouds.
+- **Hiding behind mountains or in clouds:** the pilots know the ground from Iris but not who can see whom, and do not mind the clouds.
 - **Smoke in colour in Iris:** the RPR FOM has no colour for it. Only the web page shows the colours.
 
 ## Tests
@@ -211,6 +214,7 @@ request GitHub runs the first part of them on a build (`test.yml`), and every en
     that extrapolates it (less than half a metre off). Flares come and go, and explosions and collisions arrive as events.
   - `cameras`: every kind of camera and sensor made on the page, as a second program (`tests/guests/iris.yaml`) receives them over the
     network. It answers like Iris but draws nothing, so what the picture looks like is only known once the real Iris is tried.
+  - `environment`: the objects of the weather and the time, as a second program gets them.
   - `videos`: the live video of Iris, from the switch on the page to the colour of the picture. The test itself sends what Iris would send, in pieces of every length, with the camera's data (KLV) of each picture.
   - `smooth`: a second program (`tests/guests/watcher.yaml`) dead reckons a close formation like Iris, and sees it as precisely as it is flown.
   - `terrain`: the stand-in for Iris knows a mountain. An aircraft climbs over it, and the questions are counted.

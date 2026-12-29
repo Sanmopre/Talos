@@ -33,6 +33,19 @@ build:
         platformBus: ig.result
         terrainBus: iris.control # where Iris answers how high the ground is: the publishBus of its configuration
         terrainQuestionsPerSecond: 20 # at most, for all aircraft together. 0 to take the sea level as the ground.
+        environmentBus: ig.env # the weather and the time of day, for Iris
+        startWeather: # more in docs/weather.md
+          windFromDeg: 0
+          windKt: 0
+          turbulence: 0
+          clouds: [{kind: cumulus, coverPercent: 40, baseFt: 8000, topFt: 20000}]
+          precipitation: none
+          precipitationMmH: 0
+          visibilityKm: 0 # clear air
+          fogTopFt: 0 # no fog
+          fogVisibilityM: 300
+          seaState: 3 # slight. 0 is calm, 9 the worst, -1 the one that goes with the wind
+        startTime: "" # the clock of this computer, or a date and time in UTC, such as "2026-06-21T10:00:00"
         recordingBus: talos.control # recordingManager, which records and plays
         recordedBuses: [ig.result, talos.aircraft] # what a recording holds
         recordingFolder: recordings

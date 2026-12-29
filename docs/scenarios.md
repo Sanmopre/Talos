@@ -23,7 +23,7 @@ Seven F-16s with smoke in the colours of the Spanish flag. They loop and roll to
 
 ## Weather
 
-**More > Weather** sets wind and turbulence for everybody. Try the display team in rough air, if you are feeling unkind. You can also say "Talos, make a storm".
+**More > Weather and time** sets [wind, clouds, rain and the time of day](weather.md) for everybody. Try the display team in rough air, if you are feeling unkind. You can also say "Talos, make a storm".
 
 ## Recording and playing
 

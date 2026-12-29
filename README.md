@@ -149,8 +149,8 @@ model. If the commander is off or slow, the aircraft go on with their last comma
 | `ig.result` | One `rpr.Aircraft` for each aircraft: position with dead reckoning, moving parts, engines, lights, team. One `rpr.Expendables` for each burning flare, and one `rpr.Munition` for each missile or bullet in the air. The `base.MunitionEventSource` called `detonationManager`, whose `munitionDetonation` events are the explosions. The aircraft that fires sends a `weaponFire`. For image generators such as Iris. The platforms of other programs are found here |
 | `talos.aircraft` | One [`talos.SmartAircraft`](talos/stl/talos/talos.stl) for each aircraft: instruments, task, and the commands |
 | `local.contacts` | One [`talos.Contact`](talos/stl/talos/talos.stl) for each platform of another program. Not sent over the network |
-| `ig.env` | The cameras and sensors for Iris: `iris.FreeView`, `iris.AttachView`, `iris.GimbalView`, `iris.ElectroOpticSensor`, `iris.InfraredSensor` |
-| `talos.control` | `fleetManager` (add and remove aircraft, weather, explosions), `commandManager` (orders in plain language), `cameraManager` (cameras for Iris), `videoManager` (their live video) and `recordingManager` (record and play) |
+| `ig.env` | The cameras and sensors for Iris: `iris.FreeView`, `iris.AttachView`, `iris.GimbalView`, `iris.ElectroOpticSensor`, `iris.InfraredSensor`. Also [the weather and the time of day](docs/bus.md#the-weather-and-the-time), as objects of NETN-METOC and an `ig_interface.CelestialSphere` |
+| `talos.control` | `fleetManager` (add and remove aircraft, weather, time of day, explosions), `commandManager` (orders in plain language), `cameraManager` (cameras for Iris), `videoManager` (their live video) and `recordingManager` (record and play) |
 
 Every one of these buses can be changed in [config/talos.yaml](config/talos.yaml). See [Choosing the buses](docs/bus.md#choosing-the-buses).
 

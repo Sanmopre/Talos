@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!--
-  Sen mapping for the RPR FOM 2.0 modules in rpr/ and the event sources in base/.
+  Sen mapping for the RPR FOM 2.0 modules in rpr/, the event sources in base/ and the weather in netn/.
   The events below are part of the types of these classes. They are declared exactly as Iris declares them, so that both
   programs agree on the types. The fleet emits munitionDetonation from its MunitionEventSource and WeaponFire from its
-  aircraft, and none of the others.
+  aircraft, and none of the others. The same goes for the weather: Iris lets others write these properties.
 -->
 <senMapping>
     <class name="MunitionEventSource">
@@ -18,5 +18,18 @@
         <event hlaInteraction="Collision"/>
         <event hlaInteraction="CollisionElastic"/>
         <event hlaInteraction="WeaponFire"/>
+    </class>
+    <class name="METOCRoot.EnvironmentCondition.Weather">
+        <property name="temperature" writable="true" checked="true"/>
+        <property name="wind" writable="true" checked="true"/>
+        <property name="precipitation" writable="true" checked="true"/>
+        <property name="haze" writable="true" checked="true"/>
+        <property name="humidity" writable="true" checked="true"/>
+        <property name="barometricPressure" writable="true" checked="true"/>
+        <property name="visibilityRange" writable="true" checked="true"/>
+    </class>
+    <class name="METOCRoot.EnvironmentCondition.Weather.TroposphereLayer">
+        <property name="layer" writable="true" checked="true"/>
+        <property name="cloud" writable="true" checked="true"/>
     </class>
 </senMapping>

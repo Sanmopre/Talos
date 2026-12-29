@@ -73,7 +73,7 @@ account with 30-day data retention. Orders are billed to your account.
 
 ## What goes where
 
-With each order the model gets the names, positions and tasks of all aircraft and contacts, the weather, what happened lately, who is picked on the page, and how
+With each order the model gets the names, positions and tasks of all aircraft and contacts, the weather, the time, what happened lately, who is picked on the page, and how
 Talos calls you. With a model on your own computer, that
 stays there. Your voice never goes to the model, only the text: see [the settings of the radio](radio.md#where-your-voice-goes).
 

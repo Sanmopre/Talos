@@ -71,6 +71,7 @@ nav:
           - Fly it yourself: flying-yourself.md
           - Break something: failures.md
           - Scenarios and recordings: scenarios.md
+          - Weather and time of day: weather.md
       - The map:
           - The map and its ground: map.md
           - Effects: effects.md
