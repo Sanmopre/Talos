@@ -1,0 +1,50 @@
+# Builds the documentation site (mkdocs.yml, docs/) and publishes it on GitHub Pages when main changes. Pull requests only build it.
+# Needs one setting of the repository: Settings > Pages > Source: GitHub Actions.
+name: Documentation
+on:
+  push:
+    branches: [main]
+    paths: [docs/**, mkdocs.yml, tools/site/**, web/logo.svg, web/icon.svg, web/vendor/manrope.woff2, .github/workflows/docs.yml]
+  pull_request:
+    paths: [docs/**, mkdocs.yml, tools/site/**, web/logo.svg, web/icon.svg, web/vendor/manrope.woff2, .github/workflows/docs.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r tools/site/requirements.txt
+      - id: pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+      - run: mkdocs build --strict
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          SITE_URL: ${{ steps.pages.outputs.base_url || 'http://127.0.0.1:8000' }}/
+          NO_MKDOCS_2_WARNING: "1"
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4

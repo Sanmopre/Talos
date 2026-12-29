@@ -1,8 +1,9 @@
-<a href="../README.md"><img src="../app/icon.svg" alt="TALOS" width="56" align="right"></a>
-
 # On the sen bus
 
-What the fleet publishes, and how to command it from another program. The full interface, with every field, is in
+This page is for you if you write programs. [sen](https://github.com/airbus/sen) is the network on which everything here meets: each aircraft is an object that others can find, read and command. The
+page and the commander have no other way in, so whatever they can do, your program can do too.
+
+Below is what the fleet publishes, and how to command it. The full interface, with every field, is in
 [talos.stl](../talos/stl/talos/talos.stl) and [types.stl](../talos/stl/talos/types.stl). The names of the buses are the
 ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#choosing-the-buses).
 
@@ -20,7 +21,7 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 | `ig.env` | one for each camera, with its name | `iris.FreeView`, `iris.AttachView`, `iris.GimbalView` | The cameras that Iris shows |
 | `ig.env` | one for each sensor, with its name | `iris.ElectroOpticSensor`, `iris.InfraredSensor` | What the cameras see through |
 | `talos.control` | `recordingManager` | `talos.RecordingManager` | [Recording and playing](#recordings) |
-| `talos.control` | `heightManager` | `talos.HeightManager` | [Heights of the ground from files](web-page.md#heights-without-internet), for the page |
+| `talos.control` | `heightManager` | `talos.HeightManager` | [Heights of the ground from files](map.md#heights-without-internet), for the page |
 
 ## Choosing the buses
 
@@ -50,7 +51,7 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | | `commandBus` | in | `commandManager`, for the page: the same as its `bus` | `talos.control` |
 | | `cameraBus` | in | `cameraManager`, for the page: the same as its `bus` | `talos.control` |
 | | `heightBus` | in | `heightManager`, for the page: the same as its `bus` | `talos.control` |
-| `heightManager` | `bus` | out | `heightManager` itself, which gives the page [heights from files](web-page.md#heights-without-internet) | `talos.control` |
+| `heightManager` | `bus` | out | `heightManager` itself, which gives the page [heights from files](map.md#heights-without-internet) | `talos.control` |
 
 - The web page, the commander and `tools/play.js` need no settings of their own. They read `fleetBus`, `commandBus`,
   `cameraBus` and `heightBus` from `buses.json`, which is served with the page, and the other buses from `fleetManager`.
@@ -173,7 +174,7 @@ SELECT base.MunitionEventSource FROM ig.result
 
 ### Cameras
 
-`cameraManager` publishes the cameras that Iris shows. The [web page](web-page.md#cameras-for-iris) makes them, and so can any program,
+`cameraManager` publishes the cameras that Iris shows. The [web page](iris.md#cameras) makes them, and so can any program,
 with the methods below. The interface is in [cameras.stl](../talos/stl/talos/cameras.stl), and the settings are the ones of Iris' own
 classes, copied unmodified into [iris/stl](../iris/stl/iris) from Iris with interface version 1.1.
 
@@ -209,7 +210,7 @@ Questions cost Iris time, so there are as few as possible:
 
 `terrain` of `fleetManager` tells whether Iris is there, how many places are known, and how many questions there were in the last second.
 
-What the pilots do with it, with [pictures](web-page.md#mountains):
+What the pilots do with it, with [pictures](iris.md#mountains):
 
 - They climb in time for what is ahead and stay about 300 m above it, then go back to the altitude that they were given. When the way
   is too short for that, they circle up in front of the mountains first.

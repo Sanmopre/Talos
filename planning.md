@@ -59,6 +59,7 @@ keep flying their last task. The web page and the LLM use the same commands.
 | `tools/` | `vendor` packs the libraries of the page (`npm ci && npm run build`), `tune` finds the gains of a model, `get-sen.sh` downloads sen, `play.js` plays the scenario without a browser |
 | `release/` | The release for Windows and Linux: what goes in |
 | `app/` | The window of the release, made with Electron: starts sen and the commander, shows the page, understands speech. `launcher.cpp` is the program in the top folder, `icons.js` draws its icons from the logo |
+| `docs/` | The documentation, which `mkdocs.yml` and `tools/site/` turn into a site in the look of the page |
 | `tests/` | Flight tests (C++), commander and end-to-end tests (JavaScript) |
 
 ## Decisions
