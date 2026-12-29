@@ -260,6 +260,13 @@ dialog :is(label, .line) { display: grid; grid-template-columns: 1fr 150px; alig
 dialog label.wide { grid-template-columns: 1fr; gap: 4px; }
 dialog .row { justify-content: end; }
 #ground { width: 420px; }
+#weather { width: 400px; max-height: 92vh; overflow-y: auto; }
+#weather form { gap: 8px; }
+#weather h3 { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
+:is(#skies, #day_times) { display: flex; flex-wrap: wrap; gap: 6px; }
+#cloud_layers { display: grid; gap: 6px; }
+.cloud { display: grid; grid-template-columns: 1fr 56px 70px 70px; gap: 6px; }
+.cloud:not(:has(input:not([hidden]))) select { grid-column: 1 / -1; }
 #effects_list { display: grid; gap: 9px; padding: 12px 0; border-block: 1px solid var(--line); }
 #effects_choice label { grid-template-columns: 1fr auto; }
 #effects_on { font-weight: 700; }

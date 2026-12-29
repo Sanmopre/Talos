@@ -14,6 +14,7 @@ import { parts } from './orders.js';
 import { flyPicture, picture } from './picture.js';
 import { drawHorizon } from './horizon.js';
 import { Radio } from './radio.js';
+import { sky } from './sky.js';
 import * as display from '../scenarios/display.js';
 import * as huelva from '../scenarios/huelva.js';
 
@@ -353,7 +354,7 @@ for (const b of $('views').children) b.onclick = () => setView(b.dataset.view);
 for (const button of document.querySelectorAll('[data-open]')) {
     button.onclick = () => {
         const dialog = $(button.dataset.open);
-        if (dialog.id === 'weather') for (const [key, value] of Object.entries(fleet.weather)) dialog.querySelector(`[name=${key}]`).value = value;
+        if (dialog.id === 'weather') skyForm.fill();
         if (dialog.id === 'spawn') aboutModel();
         if (dialog.id === 'ground') prepareGround();
         if (dialog.id === 'fly') prepareFlight();
@@ -365,6 +366,7 @@ for (const button of document.querySelectorAll('[data-open]')) {
 }
 
 picture(app, $('picture'));
+const skyForm = sky(app, $('weather'), tell);
 $('more').onclick = e => { if (e.target.closest('button')) $('more').hidePopover(); };
 
 const spawnForm = $('spawn').querySelector('form').elements;
@@ -407,13 +409,6 @@ async function addAircraft({ model, name, count = 1, team = 'neutral', heading =
     select(there);
     return there;
 }
-
-$('weather').onclose = async () => {
-    if ($('weather').returnValue !== 'ok') return;
-    const f = $('weather').querySelector('form').elements;
-    const reply = await fleet.setWeather({ windFromDeg: Number(f.windFromDeg.value), windKt: Number(f.windKt.value), turbulence: Number(f.turbulence.value) });
-    tell('Weather', reply.message);
-};
 
 // ---- the ground ----
 
@@ -514,7 +509,8 @@ setInterval(() => {
     write($('read_height'), at ? at.height : '');
     write($('read_from'), at ? at.from : '');
     write($('read_lines'), feet ? `Lines every ${feet} ft` : '');
-    write($('read_clock'), `${new Date().toISOString().slice(11, 19)} Z`);
+    const { unixSeconds, frozen } = fleet.dayTime;
+    write($('read_clock'), `${new Date(unixSeconds * 1000).toISOString().slice(11, 19)} Z${frozen ? ', stands still' : ''}`);
 }, 250);
 
 // ---- cameras for Iris ----

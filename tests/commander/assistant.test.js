@@ -6,10 +6,12 @@ import { Happenings } from '../../web/js/happenings.js';
 import { mend } from '../../web/js/mending.js';
 import { understand } from '../../web/js/phrases.js';
 import { inWords } from '../../web/js/saying.js';
+import { sunTime } from '../../web/js/skies.js';
 import { aloud } from '../../web/js/voice.js';
 
 class StandInFleet extends EventTarget {
-    weather = { windFromDeg: 270, windKt: 12, turbulence: 1 };
+    weather = { windFromDeg: 270, windKt: 12, turbulence: 1, clouds: [], precipitation: 'none', visibilityKm: 0, fogTopFt: 0 };
+    dayTime = { unixSeconds: Date.now() / 1000, frozen: false };
     recorder = { state: 'idle', path: '' };
     models = [{ id: 'f16', name: 'F-16C Fighting Falcon', engines: 1 }, { id: 'c130', name: 'C-130H Hercules', engines: 4 }];
     contacts = new Map([['fragata', { name: 'fragata', kind: 'surfaceVessel', team: 'red', instruments: { latitudeDeg: 47, longitudeDeg: 12, altitudeFt: 0, speedKt: 20, headingDeg: 0 } }]]);
@@ -19,7 +21,8 @@ class StandInFleet extends EventTarget {
     }]));
     get others() { return [...this.contacts.values()]; }
     find(name) { return this.aircraft.get(name) ?? this.contacts.get(name); }
-    async setWeather(weather) { this.weather = weather; return { accepted: true, message: '' }; }
+    async setWeather(change) { this.weather = { ...this.weather, ...change }; return { accepted: true, message: '' }; }
+    async setTime(change) { this.dayTime = { ...this.dayTime, ...change }; return { accepted: true, message: '' }; }
     async remove(name) { this.aircraft.delete(name); }
     async record() { return { accepted: true, message: '' }; }
     tell(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
@@ -83,6 +86,47 @@ test('the page does what it is told', async () => {
     }
     assert.match(await talos.answer('set the wind to 270 at 30 knots'), /30 kt from 270/);
     assert.deepEqual([fleet.weather.windFromDeg, fleet.weather.windKt], [270, 30]);
+});
+
+test('the weather and the time of day', async () => {
+    app.world.centre = { lat: 37.2, lon: -6.9 };
+    app.world.heightAt = () => 640;
+    const weather = async text => { const answer = await talos.answer(text); assert.ok(answer, text); return fleet.weather; };
+    assert.equal((await weather('make it rain')).precipitation, 'rain');
+    assert.equal(fleet.weather.windKt, 12, 'rain leaves the wind alone');
+    assert.match(await talos.answer('how is the weather'), /overcast at 3,500 ft, rain, 8 km/);
+    assert.equal((await weather('make it snow')).precipitation, 'snow');
+    assert.equal((await weather('stop the snow')).precipitation, 'none');
+    assert.equal((await weather('make it foggy')).fogTopFt, 2900, 'the fog lies on the ground: 2100 ft and 800 more');
+    assert.equal((await weather('make a storm')).windKt, 45);
+    assert.deepEqual([(await weather('clear the sky')).windKt, fleet.weather.clouds.length], [0, 0]);
+
+    fleet.dayTime = { unixSeconds: Date.UTC(2026, 5, 21, 10) / 1000, frozen: false };
+    const time = async text => { const answer = await talos.answer(text); assert.ok(answer, text); return new Date(fleet.dayTime.unixSeconds * 1000).toISOString().slice(0, 16); };
+    assert.equal(await time('set the time to 18:30'), '2026-06-21T18:30');
+    assert.equal(await time('set the time to 0645 zulu'), '2026-06-21T06:45');
+    assert.equal(await time('set the clock to 7'), '2026-06-21T07:00');
+    assert.equal(await talos.answer('set the time to 25:00'), null);
+    assert.match(await time('make it sunset'), /^2026-06-21T19:5/); // Huelva: 21:53 on the clock there
+    assert.match(await time('make it sunrise'), /^2026-06-21T05:0/);
+    assert.match(await time('make it night'), /^2026-06-22T00:[23]/);
+    assert.match(await talos.answer('what time is it'), /^It is \d\d:\d\d, and 2026-06-22 00:[23]\d Z in the simulation/);
+    await talos.answer('stop the clock');
+    assert.equal(fleet.dayTime.frozen, true);
+    await talos.answer('let the time run');
+    assert.equal(fleet.dayTime.frozen, false);
+    await talos.answer('back to the real time');
+    assert.ok(Math.abs(fleet.dayTime.unixSeconds - Date.now() / 1000) < 5);
+});
+
+test('the sun rises and sets when it does', () => {
+    const at = (which, day, lat, lon) => { const s = sunTime(which, Date.parse(day) / 1000, { lat, lon }); return s && new Date(s * 1000).toISOString().slice(0, 16); };
+    const near = (found, expected) => assert.ok(Math.abs(Date.parse(`${found}Z`) - Date.parse(`${expected}Z`)) < 4 * 60000, `${found} instead of ${expected}`);
+    near(at('sunrise', '2026-03-20T12:00Z', 51.48, 0), '2026-03-20T06:03'); // Greenwich
+    near(at('sunset', '2026-03-20T12:00Z', 51.48, 0), '2026-03-20T18:13');
+    near(at('sunset', '2026-12-21T12:00Z', 40.42, -3.7), '2026-12-21T16:51'); // Madrid
+    near(at('sunrise', '2026-06-21T20:00Z', -33.87, 151.21), '2026-06-21T21:00'); // Sydney, where it is the 22nd
+    assert.equal(at('sunset', '2026-06-21T12:00Z', 78, 15), null, 'the midnight sun of Svalbard');
 });
 
 test('what speech recognition really made of it is understood', async () => {

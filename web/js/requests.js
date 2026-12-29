@@ -3,6 +3,7 @@
 import { kindOf, troublesOf } from './catalog.js';
 import { bearingTo, distanceBetween } from './fleet.js';
 import { called, rawWords, withDigits } from './phrases.js';
+import { DAY_TIMES, SKIES, dateText, skyOver, skyText, sunTime } from './skies.js';
 
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 const compass = degrees => COMPASS[Math.round(degrees / 45) % 8];
@@ -81,7 +82,8 @@ function rules(app, me) {
     const wind = () => {
         const { windKt, windFromDeg, turbulence } = fleet.weather;
         const rough = turbulence >= 7 ? 'extreme' : turbulence >= 5 ? 'severe' : turbulence >= 3 ? 'moderate' : turbulence >= 1 ? 'light' : 'no';
-        return `${windKt >= 1 ? `The wind is ${Math.round(windKt)} kt from the ${compass(windFromDeg)}` : 'The air is calm'}, with ${rough} turbulence`;
+        const sky = skyText(fleet.weather);
+        return `${windKt >= 1 ? `The wind is ${Math.round(windKt)} kt from the ${compass(windFromDeg)}` : 'The air is calm'}, with ${rough} turbulence${sky && `. In the sky: ${sky}`}`;
     };
     const overview = () => {
         const all = ours();
@@ -127,6 +129,20 @@ function rules(app, me) {
     ];
     const recorder = async (what, done) => { const reply = await what(); return reply.accepted ? done : `It did not work: ${reply.message}`; };
     const set = async (weather, done) => { const reply = await fleet.setWeather({ ...fleet.weather, ...weather }); return reply.accepted ? done : reply.message; };
+    // One of the kinds of weather. The fog lies on the ground that is in view.
+    const sky = (id, done) => set(skyOver(id, SKIES[id].weather.fogTopFt ? groundInView() : 0), done);
+    const groundInView = () => { const { centre } = app.world; return (centre && app.world.heightAt?.(centre) / 0.3048) || 0; };
+    const setTime = async (time, done) => { const reply = await fleet.setTime(time); return reply.accepted ? done : reply.message; };
+    const sunny = which => {
+        const seconds = sunTime(which, fleet.dayTime.unixSeconds, app.world.centre ?? { lat: 0, lon: 0 });
+        return seconds === null ? `There is no ${which} here on this day` : setTime({ unixSeconds: seconds }, `${DAY_TIMES[which]} it is: ${dateText(seconds)}`);
+    };
+    const TIMES = { sunrise: 'sunrise', dawn: 'sunrise', morning: 'sunrise', noon: 'noon', midday: 'noon', day: 'noon', daytime: 'noon', sunset: 'sunset', dusk: 'sunset', evening: 'sunset', night: 'night', nighttime: 'night', midnight: 'night' };
+    const atClock = (hours, minutes = '0') => {
+        if (Number(hours) > 23 || Number(minutes) > 59) return null;
+        const seconds = Math.floor(fleet.dayTime.unixSeconds / 86400) * 86400 + Number(hours) * 3600 + Number(minutes) * 60;
+        return setTime({ unixSeconds: seconds }, `It is ${dateText(seconds)}`);
+    };
     const all = async (names, method, args, done) => {
         const replies = await app.order(method, args, names), no = replies.filter(r => !r.accepted);
         return no.length === replies.length ? `That cannot be done: ${no[0].message}` : `${done}${no.length ? `. ${listed(no.map(r => r.name))} could not` : ''}`;
@@ -186,8 +202,19 @@ function rules(app, me) {
         [/^(?:stop|end|cancel) (?:the )?(?:scenario|fight|battle|show|display|air show)$/, () => (app.stopScenario() ? 'The scenario has stopped. The aircraft go on by themselves' : 'There is no scenario to stop')],
         [/^(?:start (?:a |the )?recording|record(?: this| it| everything)?|start to record)$/, () => (fleet.recorder.state === 'recording' ? 'I am recording already' : recorder(() => fleet.record(), 'Recording'))],
         [/^(?:stop|end) (?:the )?(?:recording|playing|replay|playback)$/, () => (fleet.recorder.state === 'idle' ? 'Nothing is being recorded' : recorder(() => fleet.stopRecorder(), 'Stopped, and kept'))],
-        [/^(?:calm (?:down )?the (?:wind|air|weather)|no wind|(?:make it|give me) (?:calm|good weather|calm air)|clear the weather|stop the (?:wind|storm))$/, () => set({ windKt: 0, turbulence: 0 }, 'The air is calm')],
-        [/^(?:make|give me|start|i want) (?:a |some )?(?:storm|bad weather|rough air|turbulence)$/, () => set({ windKt: 45, turbulence: 5 }, 'A storm it is. The pilots will not thank you')],
+        [/^(?:calm (?:down )?the (?:wind|air|weather)|no wind|(?:make it|give me) (?:calm|good weather|calm air)|stop the wind)$/, () => set({ windKt: 0, turbulence: 0 }, 'The air is calm')],
+        [/^(?:make|give me|start|i want) (?:a |some )?(?:storm|bad weather|rough air|turbulence)$/, () => sky('storm', 'A storm it is. The pilots will not thank you')],
+        [/^(?:clear (?:the )?(?:weather|sky|skies|clouds|fog)|(?:make it|give me|i want) (?:a )?(?:clear|sunny)(?: sky| skies| weather)?|stop the (?:rain|snow|hail|storm|fog)|no (?:clouds|rain|snow|fog))$/, () => (fleet.weather.windKt > 30 || fleet.weather.turbulence > 1 ? set({ ...skyOver('clear'), windKt: 0, turbulence: 0 }, 'The sky is clear, and the air is calm') : sky('clear', 'The sky is clear'))],
+        [/^(?:make it|let it|give me|i want|start|set the weather to) (?:be |some |a |an )*(rain|raining|rainy|snow|snowing|snowy|hail|hailing|fog|foggy|overcast|cloudy|fair|storm|stormy)(?: weather| sky)?$/, kind => {
+            const id = { raining: 'rain', rainy: 'rain', snowing: 'snow', snowy: 'snow', hailing: 'hail', foggy: 'fog', cloudy: 'overcast', stormy: 'storm' }[kind] ?? kind;
+            return sky(id, { rain: 'It is raining', snow: 'It is snowing', hail: 'It is hailing', fog: 'The fog is in', overcast: 'The sky is overcast', fair: 'Fair weather, with some clouds', storm: 'A storm it is. The pilots will not thank you' }[id]);
+        }],
+        [/^(?:make it|set (?:the )?time (?:of day )?to|change (?:the )?time (?:of day )?to|go to|skip to|i want) (?:the |be |a )*(sunrise|dawn|morning|noon|midday|day|daytime|sunset|dusk|evening|night|nighttime|midnight)(?: time)?$/, word => sunny(TIMES[word])],
+        [/^(?:set|change) (?:the )?(?:time|clock)(?: of day)? to (\d{1,2})(?:[ :](\d{2}))?(?: (?:hundred|o clock|zulu|utc|z))*$/, atClock],
+        [/^(?:set|change) (?:the )?(?:time|clock)(?: of day)? to (\d{2})(\d{2})(?: (?:hours|zulu|utc|z))*$/, atClock],
+        [/^(?:freeze|stop) (?:the )?(?:time|clock)$/, () => setTime({ frozen: true }, 'The time stands still. The aircraft do not')],
+        [/^(?:unfreeze|start|resume|continue) (?:the )?(?:time|clock)$|^let (?:the )?(?:time|clock) (?:run|go on)$/, () => setTime({ frozen: false }, 'The time runs again')],
+        [/^(?:go )?back to the (?:real|present) time$|^set (?:the )?(?:time|clock) to (?:the )?(?:real|present)(?: time)?$/, () => setTime({ unixSeconds: Date.now() / 1000, frozen: false }, 'Back to the present')],
         [/^(?:set |change |make )?(?:the )?wind (?:to |from )*(\d{1,3})(?: degrees)?(?: at| with)? (\d{1,3})(?: knots| kt)?$/, (from, kt) => (Number(from) <= 360 && Number(kt) <= 150 ? set({ windFromDeg: Number(from), windKt: Number(kt) }, `The wind is ${Number(kt)} kt from ${Number(from)} degrees`) : null)],
         [/^(?:repair|fix|mend) (.+)$/, words => {
             if (/^(?:everything|everybody|everyone|all|all of them|the damage|all damage)$/.test(words)) return troubled().length ? all(troubled().map(a => a.name), 'repair', [], 'Everything works again') : 'Nothing is broken';
@@ -246,7 +273,7 @@ function rules(app, me) {
             return others?.length ? `${others[0].name}, ${far(apart(a, others[0]))} away` : null;
         }],
         [/^(?:how is|what is|tell me|give me) (?:the )?(?:weather|wind)(?: like)?$|^(?:the )?(?:weather|wind)$/, wind],
-        [/^what (?:time is it|is the time)(?: now)?$|^(?:the )?time$/, () => `It is ${new Date().toTimeString().slice(0, 5)}`],
+        [/^what (?:time is it|is the time)(?: now)?$|^(?:the )?time$/, () => `It is ${new Date().toTimeString().slice(0, 5)}${Math.abs(fleet.dayTime.unixSeconds - Date.now() / 1000) > 60 ? `, and ${dateText(fleet.dayTime.unixSeconds)} in the simulation` : ''}`],
         // ---- between us ----
         [/^(?:hello|hi|hey|good (?:morning|afternoon|evening|day))(?: there)?$/, () => { const h = new Date().getHours(); return `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}${me.person}. ${overview().split('. ')[0]}`; }],
         [/^(?:are you (?:there|awake|listening|online|up)|you there|wake up|can you hear me|do you (?:read|hear) me|radio check|test)$/, () => pick([`At your service${me.person}`, `Always${me.person}`, `Loud and clear${me.person}`])],
