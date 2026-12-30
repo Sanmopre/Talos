@@ -21,7 +21,7 @@ Everything happens on one page. The map fills it, and a few panels of glass lie 
 | **Behind** | From behind the aircraft, going where it goes |
 | **Tour** | The camera goes by itself to where the most is going on |
 
-The wheel zooms. Drag with ++shift++ or the right mouse button to move the view. A right-click without a drag opens the menu of an aircraft.
+The wheel zooms. Drag with ++shift++ or the right mouse button to move the view. A right-click without a drag opens the menu of an aircraft, or, where nobody is, the menu of that place on the ground.
 
 ## Choosing aircraft
 
@@ -37,8 +37,8 @@ Click on one, in the list or in the view. With ++ctrl++ or ++shift++ you add mor
 | **Scenario** | [The fight over Huelva and the display team](scenarios.md) |
 | **Fly yourself** | [Taking the stick](flying-yourself.md), and the settings of a joystick |
 | **Cameras** | [What Iris shows](iris.md#cameras), and its [live video](iris.md#live-video) |
-| **Ground** | [What the map is made of](map.md#choosing-the-ground), and what is drawn on it |
-| **Weather and time** | [Wind, clouds, rain, fog, the sea and the time of day](weather.md), for everybody |
+| **World > Ground** | [What the map is made of](map.md#choosing-the-ground), and what is drawn on it |
+| **World > Weather and time** | [Wind, clouds, rain, fog, the sea and the time of day](weather.md), for everybody |
 | **Explosion** | One where you click on the ground. It harms nobody |
 | **Picture in the sky** | Up to sixty aircraft as the dots of a picture or a text |
 | **Effects** | [The camera flights, target locks and the rest](effects.md), one switch each |

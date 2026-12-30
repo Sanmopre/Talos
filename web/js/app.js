@@ -159,9 +159,13 @@ world.onPick = (name, add) => {
 // ---- the menu ----
 
 // Opens the menu for an aircraft, and for all that are chosen if it is one of them. A contact can only be what an order is about.
+// Where nobody is, it is about that place on the ground.
 function openMenu(name, x, y) {
     if (app.flying.name) return;
-    if (!name) return menu.close();
+    if (!name) {
+        const at = world.earth && world.groundAt(x, y);
+        return at ? menu.openGround(x, y, at) : menu.close();
+    }
     if (touring) setView('around', name);
     if (fleet.aircraft.has(name)) {
         if (!selected.has(name)) select([name]);
@@ -369,7 +373,20 @@ for (const button of document.querySelectorAll('[data-open]')) {
 
 picture(app, $('picture'));
 const skyForm = sky(app, $('weather'), tell);
-$('more').onclick = e => { if (e.target.closest('button')) $('more').hidePopover(); };
+// The parts of "More" open in place; everything else in it is done with one click.
+function openPart(chosen) {
+    for (const button of $('more').querySelectorAll('[data-part]')) {
+        const part = $(button.dataset.part);
+        part.hidden = button !== chosen || !part.hidden;
+        button.setAttribute('aria-expanded', !part.hidden);
+    }
+}
+$('more').onclick = e => {
+    const button = e.target.closest('button');
+    if (button?.dataset.part) openPart(button);
+    else if (button) $('more').hidePopover();
+};
+$('more').addEventListener('toggle', e => { if (e.newState === 'closed') openPart(null); });
 
 const spawnForm = $('spawn').querySelector('form').elements;
 

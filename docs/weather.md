@@ -4,7 +4,7 @@ TALOS decides what the weather is and what time it is. Your aircraft feel the wi
 
 ## Set it on the page
 
-Open **More > Weather and time**.
+Open **More > World > Weather and time**.
 
 ![The dialog for the weather and the time](images/weather.jpg "Rain, and the sun about to go down.")
 
