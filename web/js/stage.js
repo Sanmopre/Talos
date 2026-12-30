@@ -3,7 +3,7 @@ import { Cesium } from './cesium.js';
 
 const { BlendingState, BoundingSphere, Buffer, BufferUsage, Color, ComponentDatatype, DrawCommand, IndexDatatype, Matrix4, Pass, PrimitiveType, RenderState, ShaderProgram, VertexArray } = Cesium;
 const OUTSIDE = -1; // Cesium's Intersect.OUTSIDE
-const PLACES = { position: 0, normal: 1, color: 2, size: 3 };
+const PLACES = { position: 0, normal: 1, color: 2, size: 3, wire: 4 };
 
 const VERTEX = `
 in vec3 position;
@@ -18,10 +18,32 @@ out vec4 v_colour;
 #ifdef DOTS
 in float size;
 #endif
+#ifdef WIRE
+in vec3 normal;
+in vec4 wire;
+uniform vec3 u_offset;
+uniform float u_size;
+out vec3 v_normal;
+out vec3 v_eye;
+out vec3 v_edge;
+flat out float v_strong;
+out float v_long;
+out float v_deep;
+#endif
 void main() {
     gl_Position = czm_modelViewProjection * vec4(position, 1.0);
 #ifdef LIT
     v_normal = mat3(czm_model) * normal;
+#endif
+#ifdef WIRE
+    vec4 there = czm_modelView * vec4(position, 1.0);
+    v_normal = mat3(czm_modelView) * normal;
+    v_eye = -there.xyz;
+    v_edge = wire.xyz;
+    v_strong = wire.w;
+    v_long = (position.z + u_offset.z) / u_size;
+    // How far behind the middle of the whole, in lengths of it.
+    v_deep = ((czm_modelView * vec4(-u_offset, 1.0)).z - there.z) / (u_size * length(czm_modelView[0].xyz));
 #endif
 #ifdef COLOURS
     v_colour = color;
@@ -44,8 +66,33 @@ uniform vec3 u_sun;
 #ifdef COLOURS
 in vec4 v_colour;
 #endif
+#ifdef WIRE
+in vec3 v_normal;
+in vec3 v_eye;
+in vec3 v_edge;
+flat in float v_strong;
+in float v_long;
+in float v_deep;
+uniform float u_time;
+// Lines of light with a soft glow, a thin skin that shines at its rim, and a pulse that runs from the nose to the tail.
+vec4 hologram(vec3 colour) {
+    vec3 slope = max(fwidth(v_edge), vec3(1e-6)), away = v_edge / slope / czm_pixelRatio; // px to each edge
+    vec3 strong = mod(floor(v_strong / vec3(1.0, 3.0, 9.0) + 0.01), 3.0) * vec3(0.5);
+    strong *= mix(vec3(0.8), vec3(1.0), step(0.75, strong)) * smoothstep(0.7, 5.0, 1.0 / slope); // the faint ones are less than half as strong, and where the net gets too dense it fades
+    vec3 thin = (1.0 - smoothstep(0.35, 1.25, away)) * strong, soft = exp(-away * 0.55) * strong;
+    float line = max(thin.x, max(thin.y, thin.z)), glow = max(soft.x, max(soft.y, soft.z));
+    float rim = 1.0 - abs(dot(normalize(v_normal), normalize(v_eye)));
+    float near = clamp(0.75 - 0.9 * v_deep, 0.3, 1.0), pulse = u_time < 0.0 ? 0.0 : exp(-abs(v_long - (fract(u_time / 4.0) * 2.4 - 1.2)) * 28.0);
+    float scan = 0.88 + 0.12 * sin(gl_FragCoord.y / czm_pixelRatio * 2.1);
+    float alpha = (0.9 * line + 0.3 * glow) * near + (0.08 + 0.55 * rim * rim * rim) * scan + pulse * (0.22 + 0.5 * line);
+    return vec4(mix(colour, vec3(1.0), 0.45 * line * near + 0.5 * pulse), min(alpha, 1.0));
+}
+#endif
 void main() {
     vec4 colour = u_colour;
+#ifdef WIRE
+    colour = hologram(colour.rgb);
+#endif
 #ifdef COLOURS
     colour *= v_colour;
 #endif
@@ -70,9 +117,10 @@ export class Stage {
     up = { x: 0, y: 0, z: 1 };  // where the light comes from: towards the sky, and towards the sun
     sun = { x: 0, y: 0, z: 1 };
     heat = 0;                   // 1 draws an infrared picture
+    time = -1;                  // s, for the pulse that runs over holograms, or -1 for none
     #root;
     #frame = null;
-    #commands = new WeakMap(); // of an object of three.js
+    #commands = new WeakMap(); // of an object of three.js, for each material that it had
     #arrays = new Map();       // of a geometry: { array, buffers: { name: { buffer, version } } }
 
     constructor(root) {
@@ -106,8 +154,10 @@ export class Stage {
             sphere.radius = radius * object.matrixWorld.getMaxScaleOnAxis();
             if (cullingVolume.computeVisibility(sphere) === OUTSIDE) return;
         }
-        let command = this.#commands.get(object);
-        if (!command) this.#commands.set(object, (command = this.#command(object, context)));
+        let known = this.#commands.get(object);
+        if (!known) this.#commands.set(object, (known = new WeakMap()));
+        let command = known.get(material);
+        if (!command) known.set(material, (command = this.#command(object, context)));
         const array = this.#array(geometry, context);
         if (command.vertexArray !== array) command.vertexArray = array;
         if (command.count !== count) command.count = count;
@@ -119,11 +169,12 @@ export class Stage {
     }
 
     #command(object, context) {
-        const { material } = object, { transparent, vertexColors, isMeshLambertMaterial: lit, isPointsMaterial: dots } = material;
-        const defines = `${lit ? '#define LIT\n' : ''}${vertexColors ? '#define COLOURS\n' : ''}${dots ? '#define DOTS\n' : ''}`;
+        const { material } = object, { transparent, vertexColors, isMeshLambertMaterial: lit, isPointsMaterial: dots, userData: { wire } } = material;
+        const defines = `${lit ? '#define LIT\n' : ''}${vertexColors ? '#define COLOURS\n' : ''}${dots ? '#define DOTS\n' : ''}${wire ? '#define WIRE\n' : ''}`;
         const colour = new Color();
         const u_colour = () => { const { color: { r, g, b }, opacity } = material; return Object.assign(colour, { red: r, green: g, blue: b, alpha: opacity }); };
         const uniformMap = { u_colour, u_up: () => this.up, u_sun: () => this.sun, u_heat: () => this.heat };
+        if (wire) Object.assign(uniformMap, { u_offset: () => object.position, u_size: () => wire.length, u_time: () => this.time });
         return new DrawCommand({
             owner: this, cull: false, modelMatrix: new Matrix4(), boundingVolume: new BoundingSphere(), uniformMap,
             primitiveType: object.isPoints ? PrimitiveType.POINTS : object.isLineSegments ? PrimitiveType.LINES : object.isLine ? PrimitiveType.LINE_STRIP : PrimitiveType.TRIANGLES,

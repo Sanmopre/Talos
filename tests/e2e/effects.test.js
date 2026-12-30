@@ -141,6 +141,35 @@ test('the hologram comes apart, and what breaks turns red', async () => {
     await fleet.order('airbus', 'repair');
 });
 
+test('everybody becomes a hologram of lines, and solid again', async () => {
+    await page.evaluate(() => { talosPage.app.effects.lock('herky'); talosPage.world.hurry(); });
+    await until(() => talosPage.world.away <= 700.1);
+    await page.evaluate(() => { talosPage.world.camera = { turn: 40, tilt: 20, away: 90 }; });
+    // How many points in the middle of the view are neither ground nor the plain colour of a solid aircraft: bright, nearly white lines.
+    const lines = () => page.evaluate(() => {
+        const { world } = talosPage, { canvas } = world, w = Math.round(canvas.width * 0.3), h = Math.round(canvas.height * 0.3), pen = new OffscreenCanvas(w, h).getContext('2d');
+        world.draw(performance.now());
+        pen.drawImage(canvas, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h, 0, 0, w, h);
+        const { data } = pen.getImageData(0, 0, w, h);
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) count += Math.min(data[i], data[i + 1], data[i + 2]) > 130;
+        return count;
+    });
+    assert.equal((await state()).wire, false, 'nobody asked for it yet');
+    const solid = await lines();
+    await on.more(page, 'Effects');
+    const dialog = page.locator('#effects_choice');
+    await dialog.getByLabel('Everybody as a hologram').check();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    assert.equal((await state()).wire, true);
+    const drawn = await lines();
+    await shot('wire');
+    assert.ok(drawn > solid + 300, `${drawn} bright points, and ${solid} of the solid one`);
+    await page.evaluate(() => talosPage.app.effects.set({ wire: false }));
+    const again = await lines();
+    assert.ok(again < solid + 100, `${again} bright points, and ${solid} before`);
+});
+
 test('one switch turns all of it off, and the browser remembers', async () => {
     await on.more(page, 'Effects');
     const dialog = page.locator('#effects_choice');

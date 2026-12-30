@@ -10,7 +10,7 @@ import { Sounds } from './sounds.js';
 
 export const EFFECTS = {
     dive: 'Flight down from space', lock: 'Target lock', windows: 'Live cameras', feed: 'Events on the map', sounds: 'Sounds',
-    terrain: 'Hologram of the land', sweep: 'Radar sweep', paths: 'Predicted paths',
+    terrain: 'Hologram of the land', sweep: 'Radar sweep', paths: 'Predicted paths', wire: 'Everybody as a hologram',
 };
 const KEPT = 'talos.effects';
 
@@ -36,7 +36,7 @@ export class Effects {
     #pen;
     #feed;
     #card;
-    #taste = { on: true, ...Object.fromEntries(Object.keys(EFFECTS).map(key => [key, true])) };
+    #taste = { on: true, ...Object.fromEntries(Object.keys(EFFECTS).map(key => [key, key !== 'wire'])) }; // the holograms take the place of the solid models, so only for who asks
     #still = matchMedia('(prefers-reduced-motion: reduce)');
     #sounds = new Sounds();
     #paths;
@@ -69,6 +69,7 @@ export class Effects {
         happenings.addEventListener('happened', ({ detail }) => this.#happened(detail));
         world.onScene = eye => this.#scene(eye);
         world.onSnap = snap => this.#lives.draw(this.#shows('windows') && !app.videos.shown && this.#quiet && this.#roomy && world.diving === null, snap);
+        world.holograms = this.#shows('wire');
         const before = world.onDrawn;
         world.onDrawn = (w, h) => { before(w, h); this.#draw(w, h); };
     }
@@ -84,6 +85,7 @@ export class Effects {
         for (const [key, on] of Object.entries(values)) if (key in this.#taste) this.#taste[key] = Boolean(on);
         if (values.windows) this.#lives.open();
         try { localStorage.setItem(KEPT, JSON.stringify(this.#taste)); } catch { /* then only until the page closes */ }
+        this.#app.world.holograms = this.#shows('wire');
         if (!this.on) this.hologram(null);
     }
 
@@ -141,7 +143,7 @@ export class Effects {
 
     // What there is to see now, for the tests.
     get state() {
-        return { lock: this.#lock?.name ?? null, events: this.#events.map(e => headOf(e.what)), pulses: this.#pulses.length, windows: this.#lives.names, hologram: this.#hologram.shown, targets: [...this.#targets.values()], glow: this.#land.glow, beam: this.#beam.strong };
+        return { lock: this.#lock?.name ?? null, events: this.#events.map(e => headOf(e.what)), pulses: this.#pulses.length, windows: this.#lives.names, wire: this.#app.world.holograms, hologram: this.#hologram.shown, targets: [...this.#targets.values()], glow: this.#land.glow, beam: this.#beam.strong };
     }
 
     // ---- what is wanted and possible ----
@@ -162,6 +164,7 @@ export class Effects {
         const { world } = this.#app, { chart } = world, now = performance.now(), seconds = Math.min(0.25, (now - this.#last) / 1000);
         this.#last = now;
         world.soft = this.#moves;
+        world.stage.time = this.#moves ? (now / 1000) % 3600 : -1;
         world.marked = this.#lock && this.#shows('lock') && this.#quiet ? this.#lock.name : null;
         const to = (from, goal, each) => from + Math.max(-each * seconds, Math.min(each * seconds, goal - from));
         // The land rises as light when one looks at it from the side.

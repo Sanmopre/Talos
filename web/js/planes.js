@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Double
 import { unseen, versionFor } from './lod.js';
 import { piecesOf } from './model.js';
 import { SHAPES } from './shapes.js';
+import { wiredOf } from './wire.js';
 
 // By the force identifier: friendly, opposing, and all others.
 const TEAM = { blue: 0x3f8fe8, red: 0xe5533f, neutral: 0xe0b64a };
@@ -18,8 +19,12 @@ export function buildPlane(id, team) {
         disc: new MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false, side: DoubleSide }),
         flame: new MeshBasicMaterial({ color: 0xffb25a, transparent: true, opacity: 0.75 }),
         fire: new MeshBasicMaterial({ color: 0xff7a1e, transparent: true, opacity: 0.8, depthWrite: false }),
+        wire: new MeshBasicMaterial({ color, transparent: true, depthWrite: false }),
     };
-    let gone = false, model = null;
+    looks.wire.userData.wire = { length: (s.tail - s.nose) * k };
+    let gone = false, model = null, wired = false;
+    const added = []; // { mesh, geometry } of what is solid and not in the model
+    const dress = (mesh, geometry) => { mesh.geometry = wired ? wiredOf(geometry) : geometry; mesh.material = wired ? looks.wire : looks.body; };
     const surfaces = []; // { mesh, piece, angle }
     const whole = new Mesh(new BufferGeometry(), looks.body); // the solid pieces in one, for when it is small in the window
     whole.visible = false;
@@ -47,6 +52,7 @@ export function buildPlane(id, team) {
         mesh.position.set(x, y, z);
         to.add(mesh);
         own.push(geometry);
+        if (material === looks.body) added.push({ mesh, geometry });
         return mesh;
     };
     const lying = geometry => geometry.rotateX(-Math.PI / 2); // from along y to along -z
@@ -125,6 +131,12 @@ export function buildPlane(id, team) {
                 flame.scale.z = 0.85 + 0.3 * Math.random();
             }
         },
+        // As a hologram of lines, or solid.
+        hologram(on) {
+            if (on === wired) return;
+            wired = on;
+            for (const { mesh, geometry } of added) dress(mesh, geometry);
+        },
         // Draws no more of the model than can be seen, with so many pixels of the picture for each of its metres.
         detail(pixels) {
             if (!model) return;
@@ -132,10 +144,13 @@ export function buildPlane(id, team) {
             const still = surfaces.every(({ piece, angle }) => !piece.reach || unseen(2 * piece.reach * Math.abs(Math.sin(angle / 2)), pixels));
             const one = still && versionFor(model.whole, pixels);
             whole.visible = Boolean(one);
-            if (one) whole.geometry = one.geometry;
+            if (one) dress(whole, one.geometry);
             for (const { mesh, piece } of surfaces) {
                 mesh.visible = Boolean(piece.disc) || !one;
-                if (mesh.visible) mesh.geometry = versionFor(piece.versions, pixels).geometry;
+                if (!mesh.visible) continue;
+                const { geometry } = versionFor(piece.versions, pixels);
+                if (piece.disc) mesh.geometry = geometry;
+                else dress(mesh, geometry);
             }
         },
         // The pieces of the model stay, for the next aircraft of its kind.

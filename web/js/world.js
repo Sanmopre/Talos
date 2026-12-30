@@ -92,6 +92,7 @@ export class World {
     #glide = null;        // while the camera flies: { begin, ms, from, dive }
     #scene = new Scene();
     #last = 0;
+    holograms = false;    // whether the 3D models are lines of light instead of solid
     best = false;         // whether to draw as well as it can, however long it takes: for pictures
     #effort = 0;
     #least = 0;           // what it comes back to when the computer is fast again
@@ -332,6 +333,7 @@ export class World {
             plane.zoom = Math.max(1, (away * 0.036) / plane.shape.length);
             plane.group.scale.setScalar(plane.zoom);
             plane.pixels = (plane.zoom * canvas.height) / 2 / Math.tan((this.#lens.fov / 2) * RAD) / Math.max(1, away - plane.shape.length * plane.zoom); // for each metre of it
+            plane.shape.hologram(this.holograms);
             plane.shape.detail(plane.pixels);
             plane.group.visible = !flat && !this.#high; // on the flat map the symbol stands for it
             plane.shape.update(aircraft.parts ?? [], aircraft.instruments.afterburner, seconds, aircraft.troubles);
@@ -381,7 +383,10 @@ export class World {
         lens.lookAt(group.position);
         lens.updateMatrixWorld();
         const pixels = high / 2 / Math.tan((lens.fov / 2) * RAD);
-        for (const { group: body, shape } of bodies.values()) shape.detail(pixels / Math.max(1, body.position.distanceTo(lens.position) - shape.length));
+        for (const { group: body, shape } of bodies.values()) {
+            if (heat) shape.hologram(false); // warmth shows on what is solid
+            shape.detail(pixels / Math.max(1, body.position.distanceTo(lens.position) - shape.length));
+        }
         this.#show(lens, plane.at, false);
         this.chart.prepare({ from: 6000, centre: plane.at });
         const coarse = this.cesium.globe.maximumScreenSpaceError;
@@ -395,6 +400,7 @@ export class World {
             o.visible = visible;
             if (!bodies.has(o)) continue;
             o.scale.setScalar(bodies.get(o).zoom);
+            bodies.get(o).shape.hologram(this.holograms);
             bodies.get(o).shape.detail(bodies.get(o).pixels);
         }
         return true;
@@ -768,11 +774,11 @@ export class World {
         for (const [name, { lat, lon, alt, velocity: [north, east, down], time, missile }] of this.fleet.shots) {
             let shot = this.#shots.get(name);
             if (!shot) {
-                const { group: body, dispose } = missile ? buildPlane('missile') : streak(this.#rod);
+                const { group: body, dispose, hologram, detail } = missile ? buildPlane('missile') : streak(this.#rod);
                 const trail = new Line(new BufferGeometry(), new LineBasicMaterial({ color: 0xf4f4f0, transparent: true, opacity: 0.7 }));
                 trail.frustumCulled = false;
                 this.#scene.add(body, trail);
-                shot = { body, trail, dispose, path: [] };
+                shot = { body, trail, dispose, hologram, detail, path: [] };
                 this.#shots.set(name, shot);
             }
             const { body, trail, path } = shot, t = Math.max(0, Math.min(5, (Date.now() - time) / 1000));
@@ -783,6 +789,8 @@ export class World {
                 body.scale.set(thick, thick, Math.max(12, thick * 12));
                 continue;
             }
+            shot.hologram(this.holograms);
+            shot.detail(1e9);
             body.rotateY(Math.PI); // its nose is at -z
             body.scale.set(thick / 0.08, thick / 0.08, Math.max(1, thick * 4)); // the real one is 3 m long and 0.13 m thick
             path.push(body.position.clone());

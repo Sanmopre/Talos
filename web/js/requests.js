@@ -190,6 +190,12 @@ function rules(app, me) {
             effects().watch(a.name);
             return `A camera is on ${a.name}`;
         }],
+        [/^(?:turn |switch )?(?:the )?(?:holograms?|wire ?frames?)(?: mode| view)? (on|off)$|^(?:turn|switch) (on|off) (?:the )?(?:holograms?|wire ?frames?)(?: mode| view)?$|^(?:show (?:me )?|draw )?(?:everybody|everyone|everything|all aircraft|all) (?:as|in) (?:a )?(?:holograms?|wire ?frames?|(solid))$/, (a, b, solid) => {
+            if (!app.effects?.set) return null;
+            const on = !solid && (a ?? b) !== 'off';
+            app.effects.set(on ? { on: true, wire: true } : { wire: false });
+            return on ? 'Everybody, in lines of light' : 'Solid again';
+        }],
         [/^(?:turn |switch )?(?:the )?effects (on|off)$|^(?:turn|switch) (on|off) the effects$/, (a, b) => (app.effects?.set ? (app.effects.set({ on: (a ?? b) === 'on' }), (a ?? b) === 'on' ? 'With pleasure' : 'Effects off. Plain and simple') : null)],
         [/^(?:unlock|release the lock|let go)$/, () => (effects()?.unlock ? (effects().unlock(), 'Unlocked') : null)],
         [/^(?:follow|ride with|fly along with|go behind|get behind|view from behind|chase view of) (.+)$/, words => { const a = one(words); return a && show([a.name], 'behind'); }],

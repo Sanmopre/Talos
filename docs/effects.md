@@ -40,6 +40,14 @@ Missiles, impacts, failures and losses appear beside the list, and their place o
 
 Drag to turn it. **Put together** closes it up again, and ++escape++ ends it. The shapes come from 3D models that only have an outside, so engine, tank and landing gear are simple shapes and not drawings of the real ones.
 
+## Everybody as a hologram
+
+Switch on **More > Effects > Everybody as a hologram**, and all 3D models on the map become see-through lines of light: aircraft, ships, vehicles and missiles. They keep the colour of their side, and a pulse of light runs from nose to tail. Or say "holograms on" and "holograms off" to [Talos](assistant.md).
+
+![An F-15 as lines of light over the coast of Huelva](images/wireframe.jpg "The same F-15, but from a film.")
+
+It is off until you ask for it. Infrared pictures always show solid shapes, because that is where the warmth is.
+
 ## When it stays calm
 
 The effects never change the simulation. A computer without a graphics card leaves out what moves by itself. So does the page if your system asks for less motion.
