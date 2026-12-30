@@ -23,6 +23,13 @@ public:
     rpr::ForceIdentifierEnum8 getForceIdentifier() const { return read<rpr::ForceIdentifierEnum8>(force_); }
     rpr::EntityTypeStruct getEntityType() const { return read<rpr::EntityTypeStruct>(type_); }
     rpr::MarkingStruct getMarking() const { return read<rpr::MarkingStruct>(marking_); }
+    rpr::EntityIdentifierStruct getEntityIdentifier() const { return read<rpr::EntityIdentifierStruct>(identifier_); }
+    // Empty for a platform that is only of the RPR FOM.
+    Id getId() const
+    {
+        const Id id = toId(read<netn::UuidArrayOfHLAbyte16>(uniqueId_));
+        return id.size() == 16 && id != Id(16, '\0') ? id : Id {};
+    }
 
 private:
     const sen::Property* find(const char* name) const { return object_->getClass()->searchPropertyByName(name); }
@@ -38,10 +45,13 @@ private:
     const sen::Property* force_ = find("forceIdentifier");
     const sen::Property* type_ = find("entityType");
     const sen::Property* marking_ = find("marking");
+    const sen::Property* identifier_ = find("entityIdentifier");
+    const sen::Property* uniqueId_ = find("uniqueId");
 };
 
 using Reckoner = sen::util::DeadReckoner<Platform>;
 
+constexpr double kHandover = 0.5; // s that nobody may have an aircraft while it changes hands
 constexpr double kClockError = 1; // s that the clock of another computer may be off before we stop trusting it
 
 ContactKind kindOf(const sen::Object& platform)
@@ -100,8 +110,8 @@ class ContactImpl final : public ContactBase {
     SEN_NOCOPY_NOMOVE(ContactImpl)
 
 public:
-    ContactImpl(const std::string& source, const std::shared_ptr<sen::Object>& object)
-        : ContactBase(object->getName()), platform_(object), reckoner_(platform_), kind_(kindOf(*object))
+    ContactImpl(const std::string& source, const Program& program, const std::shared_ptr<sen::Object>& object)
+        : ContactBase(object->getName()), platform_(object), reckoner_(platform_), kind_(kindOf(*object)), program_(program), id_(platform_.getId())
     {
         setNextKind(kind_);
         setNextSource(source);
@@ -141,6 +151,31 @@ public:
         return visitor;
     }
 
+    const Id& id() const { return id_; }
+
+    Foreign foreign() const
+    {
+        const flight::Visitor now = visitor();
+        const auto& o = now_.orientation;
+        const auto& w = now_.angularVelocity;
+        const rpr::EntityTypeStruct t = platform_.getEntityType();
+        Foreign f;
+        f.name = getName();
+        f.program = program_;
+        f.identity = {id_, platform_.getEntityIdentifier()};
+        f.type = {t.entityKind, t.domain, t.countryCode, t.category, t.subcategory, t.specific, t.extra};
+        f.team = teamOf(platform_.getForceIdentifier());
+        f.aircraft = kind_ == ContactKind::aircraft;
+        f.moment = {now.position, now.velocity, double(o.psi), double(o.theta), double(o.phi), {double(w.x), double(w.y), double(w.z)}};
+        for (double* n : {&f.moment.heading, &f.moment.pitch, &f.moment.roll, &f.moment.rates.x, &f.moment.rates.y, &f.moment.rates.z})
+            if (!std::isfinite(*n)) *n = 0;
+        f.acceleration = now.acceleration;
+        f.time = now_.timeStamp;
+        return f;
+    }
+
+    void showFederate(const std::string& name) { setNextFederate(name); }
+
     void show(const flight::Visitor& visitor)
     {
         const auto& o = now_.orientation;
@@ -167,6 +202,8 @@ private:
     Platform platform_;
     Reckoner reckoner_;
     ContactKind kind_;
+    Program program_;
+    Id id_;
     sen::util::GeodeticSituation now_;
 };
 
@@ -180,10 +217,24 @@ Contacts::~Contacts() = default;
 
 bool Contacts::has(const std::string& name) const
 {
-    return std::any_of(visitors_.begin(), visitors_.end(), [&](const flight::Visitor& v) { return v.name == name; });
+    return std::any_of(contacts_.begin(), contacts_.end(), [&](const auto& c) { return c.second->shown && c.second->getName() == name; });
 }
 
-void Contacts::update(sen::kernel::KernelApi& api, sen::TimeStamp time, bool show)
+std::optional<Foreign> Contacts::find(const Id& id) const
+{
+    for (const auto& [object, contact] : contacts_)
+        if (contact->shown && !id.empty() && contact->id() == id) return contact->foreign();
+    return {};
+}
+
+std::optional<Foreign> Contacts::findNamed(const std::string& name) const
+{
+    for (const auto& [object, contact] : contacts_)
+        if (contact->shown && !contact->id().empty() && contact->getName() == name) return contact->foreign();
+    return {};
+}
+
+void Contacts::update(sen::kernel::KernelApi& api, sen::TimeStamp time, bool show, const std::function<std::string(const Foreign&)>& federateOf)
 {
     std::set<const sen::Object*> here;
     for (const auto& object : platforms_->list.getUntypedObjects()) {
@@ -191,14 +242,17 @@ void Contacts::update(sen::kernel::KernelApi& api, sen::TimeStamp time, bool sho
         here.insert(object.get());
         if (contacts_.count(object.get())) continue;
         const auto* owner = api.fetchOwnerInfo(object.get());
-        contacts_[object.get()] = std::make_shared<ContactImpl>(owner ? owner->appName : api.getAppName(), object);
+        contacts_[object.get()] = std::make_shared<ContactImpl>(owner ? owner->appName : api.getAppName(), programOf(api, *object), object);
     }
     for (auto it = contacts_.begin(); it != contacts_.end();) {
         if (here.count(it->first)) {
             ++it;
             continue;
         }
-        if (it->second->shown) bus_->remove(it->second);
+        if (it->second->shown) {
+            bus_->remove(it->second);
+            gone_.push_back({it->second->visitor(), time_, time_});
+        }
         it = contacts_.erase(it);
     }
 
@@ -206,10 +260,21 @@ void Contacts::update(sen::kernel::KernelApi& api, sen::TimeStamp time, bool sho
     for (const auto& [object, contact] : contacts_) {
         if (!contact->update(time)) continue;
         visitors_.push_back(contact->visitor());
-        if (show || !contact->shown) contact->show(visitors_.back());
+        if (show || !contact->shown) {
+            contact->show(visitors_.back());
+            contact->showFederate(contact->id().empty() ? std::string() : federateOf(contact->foreign()));
+        }
         if (!contact->shown) bus_->add(contact);
         contact->shown = true;
     }
+
+    gone_.erase(std::remove_if(gone_.begin(), gone_.end(), [&](const Gone& g) { return has(g.visitor.name) || (time - g.since).toSeconds() > kHandover; }), gone_.end());
+    for (auto& [visitor, since, at] : gone_) {
+        visitor.position = flight::moved(visitor.position, visitor.velocity * (time - at).toSeconds());
+        at = time;
+        visitors_.push_back(visitor);
+    }
+    time_ = time;
 }
 
 } // namespace talos

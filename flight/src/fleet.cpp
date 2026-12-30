@@ -1,6 +1,7 @@
 #include "flight/fleet.h"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -81,6 +82,19 @@ Aircraft::Aircraft(std::string name, const Model& model, const std::string& jsbs
     wrecked_ = false;
     shown_ = 0;
     span_ = airframe_.property("metrics/bw-ft") * kFoot;
+}
+
+void Aircraft::goOnFrom(const Moment& moment)
+{
+    airframe_.goOnFrom(moment);
+    const State& s = state();
+    pilot_.takeOver(s);
+    pilot_.setHeading(std::atan2(s.airVelocity.y, s.airVelocity.x), Side::shortest);
+    pilot_.setAltitude(s.position.alt - 4 * s.velocity.z); // coming out of a climb gently
+    if (!pilot_.setSpeed(s.calibrated).accepted) pilot_.setSpeed(model_.cruiseSpeed);
+    pilot_.takeNews();
+    clear_ = wasClear_ = false;
+    shown_ = 0;
 }
 
 Reply Aircraft::fail(Failure failure, int engine)
@@ -322,6 +336,32 @@ Aircraft& Fleet::spawnOn(const Runway& runway, const std::string& name, const st
 
 Aircraft& Fleet::spawn(const std::string& name, const std::string& modelId, const Start& start)
 {
+    auto aircraft = prepare(name, modelId, start);
+    return *(aircraft_[name] = std::move(aircraft));
+}
+
+Aircraft& Fleet::adopt(std::unique_ptr<Aircraft> aircraft, const Moment& moment)
+{
+    const std::string name = aircraft->name();
+    if (aircraft_.count(name)) throw std::invalid_argument("there already is an aircraft called " + name);
+    aircraft->airframe().setWeather(weather_);
+    aircraft->goOnFrom(moment);
+    return *(aircraft_[name] = std::move(aircraft));
+}
+
+const Model* Fleet::findModel(const std::array<int, 7>& type) const
+{
+    const Model* best = nullptr;
+    int most = 4; // that fit
+    for (const Model& m : models_) {
+        const int same = int(std::mismatch(type.begin(), type.end(), m.dis.begin()).first - type.begin());
+        if (same > most) best = &m, most = same;
+    }
+    return best;
+}
+
+std::unique_ptr<Aircraft> Fleet::prepare(const std::string& name, const std::string& modelId, const Start& start)
+{
     const Model* model = &modelFor(name, modelId);
     if (std::abs(start.position.lat) > 85 || std::abs(start.position.lon) > 180)
         throw std::invalid_argument("that is not a position on the map");
@@ -332,8 +372,7 @@ Aircraft& Fleet::spawn(const std::string& name, const std::string& modelId, cons
     if (start.calibrated < model->minSpeed || start.calibrated > model->maxSpeed)
         throw std::invalid_argument(model->name + " flies between " + std::to_string(int(std::lround(model->minSpeed / kKnot))) +
                                     " and " + std::to_string(int(std::lround(model->maxSpeed / kKnot))) + " kt");
-    auto aircraft = std::make_unique<Aircraft>(name, *model, jsbsimRoot_, start, weather_, ++seed_);
-    return *(aircraft_[name] = std::move(aircraft));
+    return std::make_unique<Aircraft>(name, *model, jsbsimRoot_, start, weather_, ++seed_);
 }
 
 void Fleet::setWeather(const Weather& weather)

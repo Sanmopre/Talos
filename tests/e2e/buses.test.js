@@ -34,7 +34,7 @@ test('everything is on the bus that the configuration names', async () => {
     });
     const heard = {};
     for (const bus of ['my.manager', 'my.commands', 'my.aircraft', 'my.entities', 'my.effects', 'my.detonations', 'my.contacts', 'my.recordings',
-        'my.cameras', 'my.heights', 'my.views', 'my.environment', 'ig.env', 'ig.result', 'talos.aircraft', 'talos.control', 'local.contacts']) heard[bus] = await listen(bus);
+        'my.cameras', 'my.heights', 'my.views', 'my.environment', 'my.federation', 'ig.netn', 'ig.env', 'ig.result', 'talos.aircraft', 'talos.control', 'local.contacts']) heard[bus] = await listen(bus);
 
     await fleet.until(() => fleet.aircraft.has('viper1') && fleet.contacts.has('rafale'));
     assert.ok((await fleet.order('viper1', 'chase', 'rafale', 300)).accepted);
@@ -54,7 +54,7 @@ test('everything is on the bus that the configuration names', async () => {
         'my.manager': { fleetManager: 'talos.FleetManager' },
         'my.commands': { commandManager: 'talos.CommandPost' },
         'my.aircraft': { viper1: 'talos.SmartAircraft' },
-        'my.entities': { viper1: 'rpr.Aircraft' },
+        'my.entities': { viper1: 'netn.NETNAircraft' },
         'my.effects': { flare_1: 'rpr.Expendables', bullet_1: 'rpr.Munition' },
         'my.detonations': { detonationManager: 'base.MunitionEventSource' },
         'my.contacts': { rafale: 'talos.Contact' },
@@ -66,7 +66,8 @@ test('everything is on the bus that the configuration names', async () => {
             talos_clouds_1: 'netn.TroposphereLayer', talos_clouds_2: 'netn.TroposphereLayer', talos_clouds_3: 'netn.TroposphereLayer',
         },
         'my.recordings': { recordingManager: 'talos.RecordingManager' },
-        'ig.env': {}, 'ig.result': {}, 'talos.aircraft': {}, 'talos.control': {}, 'local.contacts': {},
+        'my.federation': { talos: 'federation.Participant' },
+        'ig.netn': {}, 'ig.env': {}, 'ig.result': {}, 'talos.aircraft': {}, 'talos.control': {}, 'local.contacts': {},
     });
     // The weather and the time to begin with come from there too.
     assert.deepEqual([fleet.weather.precipitation, fleet.weather.windKt, fleet.weather.seaState], ['rain', 10, 4]);

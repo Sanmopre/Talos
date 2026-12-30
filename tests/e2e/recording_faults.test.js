@@ -67,7 +67,7 @@ test('another program sees the same objects and events, in the same order and at
     const when = list => new Map(list.map(([ms, what]) => [what, ms - list[0][0]]));
     const [a, b] = [when(live), when(played)];
     for (const [what, ms] of a) assert.ok(Math.abs(b.get(what) - ms) < 600, `${what.slice(0, 80)}: ${b.get(what)} instead of ${ms} ms`);
-    for (const pattern of [/late rpr\.Aircraft/, /- late/, /rpr\.Expendables/, /rpr\.Munition/, /weaponFire/, /munitionDetonation/]) assert.ok(live.some(([, what]) => pattern.test(what)), String(pattern));
+    for (const pattern of [/late netn\.NETNAircraft/, /- late/, /rpr\.Expendables/, /rpr\.Munition/, /weaponFire/, /munitionDetonation/]) assert.ok(live.some(([, what]) => pattern.test(what)), String(pattern));
 });
 
 test('it is found however its path is written', { timeout: 60000 }, async () => {

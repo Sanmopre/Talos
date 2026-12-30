@@ -8,7 +8,7 @@ TALOS itself is under the [Apache License 2.0](LICENSE), the license of sen. The
 |---|---|---|
 | `talos/sen_replayer/` | [sen](https://github.com/airbus/sen) 0.7.2, with one change, see its `source.txt` | Apache 2.0 |
 | `fom/rpr/` | RPR FOM 2.0 by [SISO](https://www.sisostandards.org/), unmodified | SISO's own, in each file. Reprinted with permission from SISO Inc. |
-| `fom/netn/` | [NETN FOM](https://github.com/AMSP-04/NETN-FOM), its modules BASE and METOC, by the NATO Modelling and Simulation Group, unmodified | [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/) |
+| `fom/netn/` | [NETN FOM](https://github.com/AMSP-04/NETN-FOM), its modules BASE, METOC, Physical, ETR and TMR, by the NATO Modelling and Simulation Group, unmodified | [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/) |
 | `models/jsbsim/f16/` | The F-16 of [JSBSim](https://github.com/JSBSim-Team/jsbsim) 1.3.1, with the change that `f16.xml` describes | GPL, as `f16.xml` says: [version 2](licenses/GPL-2.0.txt) or any other |
 | `models/jsbsim/C130/` | The C-130 of JSBSim 1.3.1, with the change that `C130.xml` describes | LGPL 2.1, the license of JSBSim: the file names none of its own |
 | `submodules/jsbsim/` (a link to its repository) | JSBSim 1.3.1, unmodified | LGPL 2.1 (`COPYING` there). Some of its aircraft, engines and systems are under the GPL, as their files say |

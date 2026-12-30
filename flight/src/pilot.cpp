@@ -20,6 +20,7 @@ void Pilot::become(Task task)
     task_ = std::move(task);
     overhead_ = {};
     phase_.clear();
+    ++changes_;
 }
 
 // ---------------------------------------------------------------------------------------------------- commands

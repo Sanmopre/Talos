@@ -24,6 +24,10 @@ Turn, climb, descend, go faster or slower. A new altitude or speed does not end 
 
 ![Flares falling behind an F-16](images/flares.jpg "Six flares, one breath apart.")
 
+## Handover
+
+Only there while another program can do it: it flies the aircraft on from where it is, or you go on with one of theirs. See [Orders and handover between programs](orders-and-handover.md).
+
 ## Go to
 
 **A route.** Press **Mark points**, click along the way on the ground, and then **Fly the route**. The pilot begins each turn early enough to come out on the next line.

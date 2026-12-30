@@ -72,6 +72,14 @@ struct Start {
     bool standing = false;  // on its wheels at this place, where the altitude is that of the ground
 };
 
+// One moment of a flight that somebody else has simulated so far.
+struct Moment {
+    GeoPoint position;
+    Vec3 velocity;          // over the ground, NED, m/s
+    double heading = 0, pitch = 0, roll = 0; // rad
+    Vec3 rates;             // p, q, r in body axes, rad/s
+};
+
 // One JSBSim aircraft.
 class Airframe {
 public:
@@ -83,6 +91,8 @@ public:
     Airframe& operator=(const Airframe&) = delete;
 
     void start(const Start& start, const Weather& weather);
+    // Goes on from this moment, with the engines as they run now. Only for an aircraft that nobody has seen yet.
+    void goOnFrom(const Moment& moment);
     void setWeather(const Weather& weather);
     // Where a rope is made fast: under the tail of the aircraft that tows, or under the nose of a glider. NED from its middle, m.
     Vec3 hook() const;

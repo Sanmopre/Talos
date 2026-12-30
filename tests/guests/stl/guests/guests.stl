@@ -66,3 +66,50 @@ class FormationWatcher
   var wingman     : string [static];
   var sight       : Sight;
 }
+
+struct Point
+{
+  latitudeDeg  : f64,
+  longitudeDeg : f64,
+  altitudeM    : f64
+}
+sequence<Point> PointList;
+
+// An order of NETN-ETR. Only what goes with its kind counts.
+struct Order
+{
+  kind       : string, // such as TurnToHeading
+  taskee     : string, // the name of an aircraft
+  whom       : string,
+  value      : f64,
+  type       : u8,     // of the altitude, or of the patrol
+  points     : PointList,
+  seconds    : i32,
+  interval   : i32,
+  concurrent : bool,
+  when       : string  // 18 letters
+}
+
+// A program that gives orders, and hands over aircraft, with NETN. It has one of its own.
+class Ally
+{
+  var entityBus     : string [static];
+  var federationBus : string [static];
+  var federateName  : string [static];
+  var aircraft      : Guest  [static];
+  // Those that it moves now.
+  var flown         : string [confirmed];
+  // What came of the last handover that it has asked for.
+  var result        : string [confirmed];
+
+  // Answers with the id of the order, in hexadecimal numbers.
+  fn give(order : Order) -> string;
+  fn cancel(taskee : string, orders : string);
+  fn askCapabilities(taskee : string);
+  // How it answers when it is asked for a handover: well, refuse, silent, or lose for saying yes and doing nothing.
+  fn behave(how : string);
+  // Asks for a handover to it (acquire), or from it (divest).
+  fn request(from : string, name : string, acquire : bool);
+  // Tells two others to do it.
+  fn initiate(asks : string, answers : string, name : string, acquire : bool);
+}

@@ -159,6 +159,8 @@ class Contact
   // The DIS type, such as "1.1.225.1.1.3.0".
   var entityType : string [confirmed];
   var marking    : string [confirmed];
+  // Whom takeOver of fleetManager asks for it, or empty if it cannot be taken over.
+  var federate   : string [confirmed];
   var track      : ContactTrack;
 }
 
@@ -201,6 +203,12 @@ class FleetManager
   var recordingFolder : string [static];
   // Where sen's web server listens. It has to see the fleet leave before a recording plays.
   var controlBus    : string [static];
+  // Where programs give orders (NETN-ETR) and hand over aircraft (NETN-TMR): each has a federation.Participant there.
+  var federationBus : string [static];
+  // The name of ours, which is what other programs call this one. It has to be the only one with it on that bus.
+  var federateName  : string [static];
+  // How often each aircraft reports its position there, in seconds. 0 for never.
+  var positionReportSeconds : f64 [static];
   // The aircraft to begin with.
   var scenario      : StartList [static];
 
@@ -209,6 +217,8 @@ class FleetManager
   // Told once a second, and at once when somebody sets it.
   var dayTime : DayTime [confirmed];
   var terrain : TerrainStatus [confirmed];
+  // The other programs there now, to which an aircraft can be handed over.
+  var federates : NameList [confirmed];
 
   fn spawn(start : Start) -> Reply;
   // Make an aircraft that stands on a runway, or that is about to land on it. Iris is asked first where the runway is; if it cannot be made after
@@ -218,6 +228,14 @@ class FleetManager
   // @param runwayM only those with a runway of this length
   fn findAirports(latitudeDeg : f64, longitudeDeg : f64, rangeKm : f64, runwayM : f64) -> AirportInfoList;
   fn remove(name : string) -> Reply;
+
+  // Have another program go on with an aircraft, from where it is. It is asked first; news tells what comes of it.
+  // @param federate one of federates
+  fn handOver(name : string, federate : string) -> Reply;
+  // Go on with an aircraft of another program, from where it is. That program is asked first; news tells what comes of it.
+  // @param contact name of a contact that has a federate
+  fn takeOver(contact : string) -> Reply;
+
   fn setWeather(weather : Weather) -> Reply;
 
   // Set the date and time of the simulation. It then runs on at the speed of a clock, unless it is frozen. Only Iris shows it.

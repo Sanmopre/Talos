@@ -1,5 +1,7 @@
 #include "environment.h"
 
+#include "netn_tools.h"
+
 #include "flight/math.h"
 
 #include "ig_interface/celestial_sphere.stl.h"
@@ -11,7 +13,6 @@
 #include <chrono>
 #include <cmath>
 #include <iomanip>
-#include <random>
 #include <sstream>
 #include <stdexcept>
 
@@ -32,21 +33,10 @@ public:
     ~Published() override = default;
 };
 
-// A random UUID, version 4.
-netn::UUID makeId()
-{
-    static std::mt19937 random {std::random_device {}()};
-    netn::UUID id;
-    for (int i = 0; i < 16; ++i) id.push_back(static_cast<std::uint8_t>(random()));
-    id[6] = static_cast<std::uint8_t>((id[6] & 0x0f) | 0x40);
-    id[8] = static_cast<std::uint8_t>((id[8] & 0x3f) | 0x80);
-    return id;
-}
-
 template <typename T>
 std::shared_ptr<Published<T>> make(const std::string& name, const netn::UUID& service)
 {
-    return std::make_shared<Published<T>>(name, makeId(), hla::MaybeString {}, service, netn::MaybeGeoReferenceVariant {});
+    return std::make_shared<Published<T>>(name, idAs<netn::UUID>(makeId()), hla::MaybeString {}, service, netn::MaybeGeoReferenceVariant {});
 }
 
 float metres(double feet) { return static_cast<float>(feet * flight::kFoot); }
@@ -132,7 +122,7 @@ std::string whatIsWrong(const Weather& weather)
 }
 
 struct Environment::Objects {
-    netn::UUID id = makeId();
+    netn::UUID id = idAs<netn::UUID>(makeId());
     std::shared_ptr<Published<netn::ServiceBase<>>> service = std::make_shared<Published<netn::ServiceBase<>>>(
         "talos_metoc", id, hla::MaybeString {"TALOS"}, netn::WeatherModelTypeEnum32::simulated);
     std::shared_ptr<Published<netn::WeatherBase<>>> weather = make<netn::WeatherBase<>>("talos_weather", id);

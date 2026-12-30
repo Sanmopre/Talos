@@ -16,14 +16,14 @@ bool onTheMap(double latitude, double longitude) { return std::abs(latitude) <= 
 
 } // namespace
 
-SmartAircraftImpl::SmartAircraftImpl(flight::Aircraft& aircraft, Team team, std::uint16_t number,
+SmartAircraftImpl::SmartAircraftImpl(flight::Aircraft& aircraft, Team team, const Identity& identity,
                                      std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land)
     : SmartAircraftBase(aircraft.name()),
       aircraft_(&aircraft),
       isFlying_(std::move(isFlying)),
       ropes_(std::move(ropes)),
       land_(std::move(land)),
-      entity_(std::make_shared<Entity>(aircraft, team, number))
+      entity_(std::make_shared<Entity>(aircraft, team, identity))
 {
     setNextTeam(team);
     setNextModel(describe(aircraft.model()));
@@ -64,7 +64,9 @@ Reply SmartAircraftImpl::tell(std::initializer_list<double> numbers,
     for (const double n : numbers)
         if (!std::isfinite(n)) return {false, "that is not a number"};
     // On the ground it may have to wait for the take-off, longer than the caller is here: `command` holds copies.
+    const unsigned before = aircraft_->pilot().changes();
     const Reply reply = toReply(aircraft_->pilot().order(command));
+    if (aircraft_->pilot().changes() != before) ++redirected_;
     if (reply.accepted) setNextMission(busyWith());
     return reply;
 }

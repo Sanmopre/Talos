@@ -51,6 +51,9 @@ build:
         recordedBuses: [ig.result, talos.aircraft] # what a recording holds
         recordingFolder: recordings
         controlBus: local.jsonrpc_control # controlBusName of jsonrpc, if that is set above
+        federationBus: ig.netn # where other programs give orders to the aircraft and hand over theirs. More in docs/orders-and-handover.md.
+        federateName: talos # what they call this program. Each needs a name of its own there.
+        positionReportSeconds: 10 # how often each aircraft reports its position there. 0 for never
         # Over the Alps near Innsbruck. More can be added from the web page.
         scenario:
           - {name: viper1, model: f16, latitudeDeg: 47.10, longitudeDeg: 11.20, altitudeFt: 20000, headingDeg: 90, speedKt: 0, team: blue}

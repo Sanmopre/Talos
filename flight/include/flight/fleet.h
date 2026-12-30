@@ -7,6 +7,7 @@
 #include "flight/systems.h"
 #include "flight/terrain.h"
 
+#include <array>
 #include <map>
 #include <memory>
 #include <optional>
@@ -24,6 +25,9 @@ public:
     // Standing on a runway, so many metres from its beginning.
     Aircraft(std::string name, const Model& model, const std::string& jsbsimRoot, const Runway& runway, double along, const Weather& weather,
              std::uint32_t seed);
+
+    // Goes on from this moment, straight and level. Only for an aircraft that nobody has seen yet.
+    void goOnFrom(const Moment& moment);
 
     // `terrain` is what is known of the ground; without it the ground is the sea level.
     void step(const std::vector<Traffic>& traffic, Terrain* terrain = nullptr);
@@ -127,6 +131,12 @@ public:
 
     // Puts an aircraft in the air, in settled level flight. Throws std::invalid_argument if that cannot be.
     Aircraft& spawn(const std::string& name, const std::string& modelId, const Start& start);
+    // The same in two steps, to take over from another simulation: makes the aircraft, which takes a moment, and lets it go on from where
+    // the other one has it by then.
+    std::unique_ptr<Aircraft> prepare(const std::string& name, const std::string& modelId, const Start& start);
+    Aircraft& adopt(std::unique_ptr<Aircraft> aircraft, const Moment& moment);
+    // The model with this type, as in Model::dis, or nothing. What comes after the first five numbers need not be the same.
+    const Model* findModel(const std::array<int, 7>& type) const;
     // Puts it on a runway, so many metres from its beginning, to take off when it is told to.
     Aircraft& spawnOn(const Runway& runway, const std::string& name, const std::string& modelId, double along = 0);
     bool remove(const std::string& name) { return aircraft_.erase(name) > 0; }

@@ -181,6 +181,30 @@ void Airframe::start(const Start& start, const Weather& weather)
     read();
 }
 
+void Airframe::goOnFrom(const Moment& m)
+{
+    auto& fdm = *impl_->fdm;
+    auto ic = fdm.GetIC();
+    ic->InitializeIC();
+    ic->SetGeodLatitudeDegIC(m.position.lat);
+    ic->SetLongitudeDegIC(m.position.lon);
+    ic->SetAltitudeASLFtIC(m.position.alt / kFoot);
+    ic->SetPsiRadIC(m.heading);
+    ic->SetThetaRadIC(m.pitch);
+    ic->SetPhiRadIC(m.roll);
+    ic->SetVNorthFpsIC(m.velocity.x / kFoot);
+    ic->SetVEastFpsIC(m.velocity.y / kFoot);
+    ic->SetVDownFpsIC(m.velocity.z / kFoot);
+    ic->SetWindNEDFpsIC(weather_.wind.x / kFoot, weather_.wind.y / kFoot, weather_.wind.z / kFoot);
+    ic->SetPRadpsIC(m.rates.x);
+    ic->SetQRadpsIC(m.rates.y);
+    ic->SetRRadpsIC(m.rates.z);
+    ground_ = std::min(ground_, m.position.alt - 3);
+    if (!fdm.RunIC()) throw std::runtime_error("JSBSim cannot go on with " + impl_->model.jsbsim);
+    setWeather(weather_); // which JSBSim forgets here
+    read();
+}
+
 void Airframe::startEngines()
 {
     using namespace JSBSim;

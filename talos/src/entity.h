@@ -4,7 +4,9 @@
 
 #include "flight/fleet.h"
 
-#include "rpr/rpr-physical_v2.0.xml.h"
+#include "netn_tools.h"
+
+#include "netn/netn-physical.xml.h"
 
 #include <cstdint>
 #include <string>
@@ -12,13 +14,22 @@
 
 namespace talos {
 
-// The aircraft as the rest of the simulation sees it: an rpr.Aircraft with everything JSBSim knows about it.
-class Entity final : public rpr::AircraftBase<> {
+// Who an aircraft is for the others. It keeps this when another program takes it over.
+struct Identity {
+    Id id;
+    rpr::EntityIdentifierStruct number;
+};
+
+// The aircraft as the rest of the simulation sees it: the rpr.Aircraft of NETN, which also has a UUID for orders and handovers, with
+// everything JSBSim knows about it.
+class Entity final : public netn::NETNAircraftBase<> {
     SEN_NOCOPY_NOMOVE(Entity)
 
 public:
-    Entity(const flight::Aircraft& aircraft, Team team, std::uint16_t number);
+    Entity(const flight::Aircraft& aircraft, Team team, const Identity& identity);
     ~Entity() override = default;
+
+    Id id() const { return toId(getUniqueId()); }
 
     // Copies the state of the aircraft, which is `late` seconds old.
     //

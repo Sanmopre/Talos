@@ -3,9 +3,12 @@
 #include "convert.h"
 #include "effects.h"
 #include "environment.h"
+#include "federation.h"
 #include "iris_ground.h"
 #include "recordings.h"
 #include "smart_aircraft.h"
+#include "tasking.h"
+#include "transfers.h"
 
 #include "stl/talos/talos.stl.h"
 
@@ -34,10 +37,20 @@ constexpr double kRunwayRange = 40000;   // m
 
 constexpr const char* kAway = "a recording is playing, and the fleet waits until it is over";
 
+// The calibrated airspeed that goes with a true one, in the standard atmosphere.
+double calibratedOf(double airspeed, double altitude)
+{
+    const double t = std::max(216.65, 288.15 - 0.0065 * altitude);
+    const double p = altitude < 11000 ? std::pow(t / 288.15, 5.2559) : 0.22336 * std::exp(-(altitude - 11000) / 6341.6);
+    const double mach = airspeed / std::sqrt(1.4 * 287.05 * t);
+    const double q = p * (std::pow(1 + 0.2 * mach * mach, 3.5) - 1);
+    return 340.294 * std::sqrt(5 * (std::pow(q + 1, 1 / 3.5) - 1));
+}
+
 } // namespace
 
 // Runs all aircraft in step with the clock of sen and puts them on their buses.
-class FleetManagerImpl final : public FleetManagerBase {
+class FleetManagerImpl final : public FleetManagerBase, private Hangar {
     SEN_NOCOPY_NOMOVE(FleetManagerImpl)
 
 public:
@@ -74,6 +87,12 @@ public:
                                                    [this](bool show) { showFleet(show); });
         recordingBus->add(recordings_);
 
+        if (!(getPositionReportSeconds() >= 0 && std::isfinite(getPositionReportSeconds()))) throw std::runtime_error("positionReportSeconds cannot be less than 0");
+        if (getFederateName().empty()) throw std::runtime_error("federateName is empty");
+        federation_.emplace(api, getFederationBus(), getFederateName());
+        transfers_.emplace(*federation_, *this, static_cast<Hangar&>(*this), *contacts_);
+        tasking_.emplace(*federation_, *this, world(), getPositionReportSeconds());
+
         ModelList models;
         for (const flight::Model& m : fleet_->models()) models.push_back(describe(m));
         setNextModels(models);
@@ -92,10 +111,18 @@ public:
         const bool instruments = sinceInstruments_ >= kInstrumentPeriod - 1e-6;
         if (instruments) sinceInstruments_ = 0;
 
-        contacts_->update(api, now, instruments);
+        if (federation_->update(api)) {
+            const auto others = federation_->others();
+            setNextFederates(NameList(others.begin(), others.end()));
+        }
+        contacts_->update(api, now, instruments, [this](const Foreign& foreign) { return transfers_->federateOf(foreign); });
         recordings_->advance(now);
         if (environment_->advance(passed)) setNextDayTime(environment_->time());
         if (away_) return;
+        // The aircraft are still where they were at the end of the last step.
+        shown_ = now - sen::Duration(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<double>(std::clamp(passed, 0.0, kLongestStep) + fleet_->pending())));
+        transfers_->update(passed);
+        tasking_->update(passed);
         ground_->update(std::clamp(passed, 0.0, kLongestStep));
         airports_->update(passed);
         if ((sinceRunways_ += passed) >= kRunwayPeriod) {
@@ -106,7 +133,9 @@ public:
             sinceTerrain_ = 0;
             setNextTerrain({ground_->connected(), static_cast<u32>(fleet_->terrain().known()), ground_->takeCount()});
         }
-        fleet_->setVisitors(contacts_->visitors());
+        auto visitors = contacts_->visitors();
+        visitors.erase(std::remove_if(visitors.begin(), visitors.end(), [this](const flight::Visitor& v) { return aircraft_.count(v.name) > 0; }), visitors.end()); // just taken over
+        fleet_->setVisitors(std::move(visitors));
         fleet_->advance(std::clamp(passed, 0.0, kLongestStep));
         for (const flight::Shot& first : fleet_->takeLaunches())
             if (const auto it = aircraft_.find(first.from); it != aircraft_.end()) it->second->entity()->tellFire(first);
@@ -172,6 +201,9 @@ protected:
         fleet_->remove(name);
         return {true, name + " has left"};
     }
+
+    Reply handOverImpl(const std::string& name, const std::string& federate) override { return transfers_->handOver(name, federate); }
+    Reply takeOverImpl(const std::string& contact) override { return transfers_->takeOver(contact); }
 
     Reply setWeatherImpl(const Weather& weather) override
     {
@@ -300,9 +332,130 @@ private:
             });
     }
 
+    // ------------------------------------------------------------------------------------------------ orders and handovers of others
+
+    const std::string* nameWith(const Id& id) const
+    {
+        for (const auto& [name, aircraft] : aircraft_)
+            if (aircraft->entity()->id() == id) return &name;
+        return nullptr;
+    }
+
+    Tasking::World world()
+    {
+        const auto taskee = [this](const std::string& name) { return Taskee {aircraft_.at(name).get(), fleet_->find(name)}; };
+        Tasking::World world;
+        world.find = [this, taskee](const Id& id) -> std::optional<Taskee> {
+            const std::string* name = nameWith(id);
+            return name ? std::optional(taskee(*name)) : std::nullopt;
+        };
+        world.all = [this, taskee] {
+            std::vector<Taskee> all;
+            for (const auto& [name, aircraft] : aircraft_)
+                if (!hidden_.count(name)) all.push_back(taskee(name));
+            return all;
+        };
+        world.nameOf = [this](const Id& id) {
+            if (const std::string* name = nameWith(id)) return *name;
+            const auto foreign = contacts_->find(id);
+            return foreign ? foreign->name : std::string();
+        };
+        world.where = [this](const std::string& name) -> std::optional<flight::GeoPoint> {
+            if (const flight::Aircraft* one = fleet_->find(name)) return one->state().position;
+            for (const flight::Visitor& v : contacts_->visitors())
+                if (v.name == name) return v.position;
+            return {};
+        };
+        world.ground = [this](const flight::GeoPoint& p) { return fleet_->terrain().height(p).value_or(0); };
+        world.now = [this] { return environment_->time().unixSeconds; };
+        world.busy = [this] { return busy(); };
+        return world;
+    }
+
+    std::string ours(const Id& id) const override
+    {
+        const std::string* name = nameWith(id);
+        return name ? *name : std::string();
+    }
+
+    Id idOf(const std::string& name) const override
+    {
+        const auto it = aircraft_.find(name);
+        return it == aircraft_.end() ? Id {} : it->second->entity()->id();
+    }
+
+    std::string held(const std::string& name) const override
+    {
+        const flight::Aircraft& one = *fleet_->aircraft().at(name);
+        if (one.pilot().onGround()) return name + " is on the ground";
+        if (waiting_.count(name) || !fleet_->towedBy(name).empty()) return name + " has a glider on its rope";
+        for (const auto& [tug, other] : fleet_->aircraft())
+            if (fleet_->towedBy(tug) == name) return name + " hangs on the rope of " + tug;
+        return {};
+    }
+
+    void hide(const std::string& name) override
+    {
+        if (const auto it = aircraft_.find(name); it != aircraft_.end() && hidden_.insert(name).second) {
+            entityBus_->remove(it->second->entity());
+            aircraftBus_->remove(it->second);
+        }
+    }
+
+    void show(const std::string& name) override
+    {
+        if (!hidden_.erase(name)) return;
+        entityBus_->add(aircraft_.at(name)->entity());
+        aircraftBus_->add(aircraft_.at(name));
+    }
+
+    void forget(const std::string& name) override
+    {
+        if (const auto it = aircraft_.find(name); it != aircraft_.end()) withdraw(it);
+        fleet_->remove(name);
+    }
+
+    std::unique_ptr<flight::Aircraft> prepare(const Foreign& foreign) override
+    {
+        if (aircraft_.count(foreign.name) || coming_.count(foreign.name)) throw std::runtime_error("there already is an aircraft called " + foreign.name);
+        const flight::Model* model = fleet_->findModel(foreign.type);
+        if (!model) throw std::runtime_error("there is no model here that flies like " + foreign.name);
+        const flight::Moment& m = foreign.moment;
+        const double calibrated = calibratedOf(norm(m.velocity - fleet_->weather().wind), m.position.alt);
+        if (calibrated < 0.9 * model->minSpeed || calibrated > 1.1 * model->maxSpeed) throw std::runtime_error(foreign.name + " is too slow or too fast for the " + model->name + " here");
+        flight::Start start;
+        start.position = m.position;
+        start.heading = m.heading;
+        start.calibrated = std::clamp(calibrated, model->minSpeed, model->maxSpeed);
+        return fleet_->prepare(foreign.name, model->id, start);
+    }
+
+    Reply adopt(std::unique_ptr<flight::Aircraft> aircraft, const Foreign& foreign) override
+    {
+        if (const Reply reply = canCome(foreign.name); !reply.accepted) return reply;
+        // It was seen a moment ago, and flew on since.
+        flight::Moment moment = foreign.moment;
+        const double t = std::clamp((shown_ - foreign.time).toSeconds(), -1.0, 1.0);
+        moment.position = flight::moved(moment.position, moment.velocity * t + foreign.acceleration * (t * t / 2));
+        moment.velocity = moment.velocity + foreign.acceleration * t;
+        const flight::Model model = aircraft->model();
+        return put(foreign.name, model, foreign.team, [&]() -> flight::Aircraft& { return fleet_->adopt(std::move(aircraft), moment); }, foreign.identity);
+    }
+
+    void say(const std::string& text) override
+    {
+        log_->info("{}", text);
+        news(text);
+    }
+
+    std::string busy() const override { return away_ ? kAway : ""; }
+
+    // ------------------------------------------------------------------------------------------------ coming and going
+
     // Takes everything that flies off the buses, where it waits, or puts it back.
     void showFleet(bool show)
     {
+        if (!show) transfers_->stop();
         away_ = !show;
         for (const auto& [name, aircraft] : aircraft_) {
             if (show) {
@@ -326,12 +479,13 @@ private:
     }
 
     // `make` makes it in the fleet, or throws why it cannot.
-    Reply put(const std::string& name, const flight::Model& model, Team team, const std::function<flight::Aircraft&()>& make)
+    Reply put(const std::string& name, const flight::Model& model, Team team, const std::function<flight::Aircraft&()>& make,
+              const std::optional<Identity>& identity = {})
     {
         try {
             flight::Aircraft& flying = make();
             auto aircraft = std::make_shared<SmartAircraftImpl>(
-                flying, team, ++number_,
+                flying, team, identity ? *identity : Identity{makeId(), identifier(++number_)},
                 [this](const std::string& other) { return aircraft_.count(other) > 0 || contacts_->has(other); },
                 Ropes{[this](const std::string& tug) { return towGlider(tug); }, [this](const std::string& end) { return release(end); },
                       [this](const std::string& tug) { return fleet_->towedBy(tug); }},
@@ -391,8 +545,10 @@ private:
     void withdraw(Flying::iterator it)
     {
         it->second->retire();
-        entityBus_->remove(it->second->entity());
-        aircraftBus_->remove(it->second);
+        if (!hidden_.erase(it->first)) {
+            entityBus_->remove(it->second->entity());
+            aircraftBus_->remove(it->second);
+        }
         aircraft_.erase(it);
     }
 
@@ -446,11 +602,16 @@ private:
     std::optional<Airports> airports_;
     std::optional<Contacts> contacts_;
     std::optional<Environment> environment_;
+    std::optional<Federation> federation_;
+    std::optional<Transfers> transfers_;
+    std::optional<Tasking> tasking_;
     std::shared_ptr<sen::ObjectSource> aircraftBus_, entityBus_, effectBus_, detonationBus_;
     std::shared_ptr<Detonations> detonations_;
     std::shared_ptr<Recordings> recordings_;
     bool away_ = false; // off the buses, because a recording plays
     Flying aircraft_;
+    std::set<std::string> hidden_; // off the buses, because another program is about to publish them
+    sen::TimeStamp shown_;         // the time of the states of the fleet
     std::set<std::string> coming_; // to an airport, as soon as Iris has answered
     Shown<FlareEntity> flares_;
     Shown<ShotEntity> shots_;

@@ -1,0 +1,21 @@
+# Another program that gives orders to the aircraft of config/talos.yaml and hands over its own. It talks over the network, like any other.
+load:
+  - name: ether
+    group: 2
+  - name: jsonrpc
+    address: 127.0.0.1
+    port: 8081
+
+build:
+  - name: allies
+    freqHz: 60
+    imports: [rpr_fom, guests]
+    group: 3
+    objects:
+      - class: guests.AllyImpl
+        name: ally
+        bus: local.guests
+        entityBus: ig.result
+        federationBus: ig.netn
+        federateName: ally
+        aircraft: {name: eagle, kind: aircraft, latitudeDeg: 47.20, longitudeDeg: 11.20, altitudeFt: 22000, headingDeg: 90, speedKt: 420, turnDegPerS: 0, force: 2, marking: EAGLE}
