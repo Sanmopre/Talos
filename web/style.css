@@ -65,7 +65,7 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 .choices [data-part][aria-expanded=true]::after { rotate: 90deg; }
 .choices .part { margin: 2px 0 4px 14px; padding-left: 6px; border-left: 1px solid var(--line); }
 #menu .quick:not([hidden]) { display: flex; gap: 6px; padding: 0 16px 10px; }
-#menu .quick button { white-space: nowrap; padding-inline: 11px; font-size: 13px; }
+#menu .quick button { white-space: nowrap; }
 #menu .quick .quiet { margin: 0 -8px 0 auto; padding-inline: 8px; }
 #menu_note { padding: 0 16px 12px; white-space: pre-line; }
 #choices { display: grid; gap: 5px; padding: 0 16px 12px; }
@@ -73,6 +73,7 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #choices select { min-width: 0; color: var(--ink); }
 #menu_says { padding: 0 16px 12px; color: var(--alarm); white-space: pre-line; }
 #menu_says:empty { display: none; }
+#menu .quick button { padding-inline: 11px; font-size: 13px; } /* all four fit in one line */
 
 #more { inset: 72px var(--gap) auto auto; margin: 0; width: 200px; }
 
