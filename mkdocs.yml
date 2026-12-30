@@ -72,6 +72,7 @@ nav:
           - Break something: failures.md
           - Scenarios and recordings: scenarios.md
           - Weather and time of day: weather.md
+          - Buildings and lights: buildings-and-lights.md
       - The map:
           - The map and its ground: map.md
           - Effects: effects.md

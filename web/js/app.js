@@ -14,6 +14,7 @@ import { chooseAirport, parts } from './orders.js';
 import { flyPicture, picture } from './picture.js';
 import { drawHorizon } from './horizon.js';
 import { Radio } from './radio.js';
+import { sceneryPanel } from './scenery_panel.js';
 import { sky } from './sky.js';
 import { Videos } from './videos.js';
 import * as display from '../scenarios/display.js';
@@ -164,7 +165,8 @@ function openMenu(name, x, y) {
     if (app.flying.name) return;
     if (!name) {
         const at = world.earth && world.groundAt(x, y);
-        return at ? menu.openGround(x, y, at) : menu.close();
+        // Where the view shows houses, the line of sight tells which one is meant.
+        return at ? menu.openGround(x, y, { ...at, ...(world.ground.source !== 'relief' && world.sight(x, y, at)) }) : menu.close();
     }
     if (touring) setView('around', name);
     if (fleet.aircraft.has(name)) {
@@ -361,6 +363,7 @@ for (const button of document.querySelectorAll('[data-open]')) {
     button.onclick = () => {
         const dialog = $(button.dataset.open);
         if (dialog.id === 'weather') skyForm.fill();
+        if (dialog.id === 'scenery') sceneryForm.show();
         if (dialog.id === 'spawn') prepareSpawn();
         if (dialog.id === 'ground') prepareGround();
         if (dialog.id === 'fly') prepareFlight();
@@ -373,6 +376,7 @@ for (const button of document.querySelectorAll('[data-open]')) {
 
 picture(app, $('picture'));
 const skyForm = sky(app, $('weather'), tell);
+const sceneryForm = sceneryPanel(app, $('scenery'), tell);
 // The parts of "More" open in place; everything else in it is done with one click.
 function openPart(chosen) {
     for (const button of $('more').querySelectorAll('[data-part]')) {
@@ -828,6 +832,7 @@ fleet.addEventListener('removed', ({ detail: name }) => {
     showSelection();
 });
 fleet.addEventListener('news', ({ detail: { name, text } }) => tell(name, text));
+fleet.scenery.addEventListener('buildings', ({ detail: { text } }) => tell('Buildings', text));
 fleet.addEventListener('detonated', ({ detail: [lat, lon, altitudeFt, size, text] }) => {
     world.explode({ lat, lon, alt: altitudeFt * 0.3048, size });
     if (text) tell('Explosion', text);

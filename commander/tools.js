@@ -27,6 +27,7 @@ const speed = num('Knots of calibrated airspeed. Keeps the speed when left out.'
 const PAGE = [
     'show viper1', 'follow viper1', 'show the blue team', 'show everybody', 'go to the map', '2D map', 'take the tour', 'stop the tour', 'show the whole earth', 'select viper1 and viper2',
     'hologram of viper1', 'take it apart', 'close the hologram', 'camera on viper1', 'effects on', 'effects off', 'start the Huelva scenario', 'start the air show', 'stop the scenario', 'start recording', 'stop the recording',
+    'blackout in Sevilla', 'lights off at Sevilla airport', 'all lights on', 'repair all buildings',
 ];
 
 export const TOOLS = [

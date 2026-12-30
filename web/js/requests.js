@@ -152,6 +152,31 @@ function rules(app, me) {
         return id && names?.length ? all(names, 'fail', [id, 0], `As you wish. ${listed(names)} ${names.length > 1 ? 'have' : 'has'} a problem now`) : null;
     };
 
+    // The lights in Iris: of a town or an airport that is named, around the middle of the view, or of all towns.
+    const DARK = 5000; // m around a place
+    const lights = async (level, words = '') => {
+        const { scenery } = fleet, how = level ? 'on' : 'off', name = words.replace(/^the (?:airport|airfield) (?:of |at |in )?(.+)$/, '$1 airport').replace(/^the /, '');
+        const say = (reply, text) => (reply.accepted ? text : `That did not work: ${reply.message}`);
+        if (!scenery) return null;
+        if (/^(?:|all|everywhere|(?:whole )?(?:city|world)|(?:all )?(?:cities|towns))$/.test(name)) {
+            return level ? say(await scenery.resetLights(), 'All lights are on again') : say(await scenery.setEverywhere('city', 0), 'Every town is dark now');
+        }
+        const here = /^(?:here|this place|this area)$/.test(name), found = here ? app.world.centre && { ...app.world.centre, name: 'this place' } : app.world.chart.find?.(name);
+        if (!found) return null;
+        if (found.kind === 'airport' && (/ (?:airport|airfield)$/.test(name) || rawWords(found.code).join(' ') === name)) {
+            const airport = scenery.airportAt(found);
+            return airport ? say(await scenery.setLights(airport.group, level), `The lights of ${airport.name} are ${how}`) : `Iris shows no lights at ${found.name} now`;
+        }
+        // "Seville" is only in the name of the airport of Sevilla.
+        const near = found.kind === 'airport' && app.world.chart.nearest(found), town = near && near.metres < 20000 ? near : found;
+        if (!level) return say(await scenery.setArea(town, DARK, 0), `${capital(town.name)} is dark now`);
+        const areas = scenery.areasAt(town);
+        if (!areas.length) return `The lights of ${town.name} are not off`;
+        let reply;
+        for (const { name: area } of areas) reply = await scenery.removeArea(area);
+        return say(reply, `${capital(town.name)} is lit again`);
+    };
+
     const modelCalled = words => {
         const same = text => rawWords(text).join(' '), kind = words.replace(/ (?:fighter|jet|plane|aircraft)s?$/, ''), wanted = [kind, kind.replace(/ ?s$/, '')];
         return fleet.models.find(m => [m.id, ...m.name.split(/[ ,/]+/), m.name].some(n => wanted.includes(same(n)) || wanted.includes(same(n).replace(/ [a-z]$/, ''))));
@@ -221,6 +246,16 @@ function rules(app, me) {
         [/^(?:unfreeze|start|resume|continue) (?:the )?(?:time|clock)$|^let (?:the )?(?:time|clock) (?:run|go on)$/, () => setTime({ frozen: false }, 'The time runs again')],
         [/^(?:go )?back to the (?:real|present) time$|^set (?:the )?(?:time|clock) to (?:the )?(?:real|present)(?: time)?$/, () => setTime({ unixSeconds: Date.now() / 1000, frozen: false }, 'Back to the present')],
         [/^(?:set |change |make )?(?:the )?wind (?:to |from )*(\d{1,3})(?: degrees)?(?: at| with)? (\d{1,3})(?: knots| kt)?$/, (from, kt) => (Number(from) <= 360 && Number(kt) <= 150 ? set({ windFromDeg: Number(from), windKt: Number(kt) }, `The wind is ${Number(kt)} kt from ${Number(from)} degrees`) : null)],
+        [/^(?:black ?out|(?:start|make|give me|cause) (?:a )?black ?out)(?: (?:in|at|over|around|of))?(?: (.+))?$|^black out (.+)$/, (a, b) => lights(0, a ?? b)],
+        [/^(?:end|stop) (?:the )?black ?out(?: (?:in|at|over|around|of))?(?: (.+))?$/, words => lights(1, words)],
+        [/^(?:turn |switch )?(?:the |all )?(?:the )?(?:city |town )?lights (?:back )?(on|off)(?: again)?(?: (?:in|at|over|around|of) (.+))?$/, (how, words) => lights(how === 'on' ? 1 : 0, words)],
+        [/^(?:turn|switch) (?:back )?(on|off) (?:the |all )?(?:the )?(?:city |town )?lights(?: again)?(?: (?:in|at|over|around|of) (.+))?$/, (how, words) => lights(how === 'on' ? 1 : 0, words)],
+        [/^(?:turn |switch )?(?:the |all )?(?:the )?lights (?:in|at|over|around|of) (.+?) (?:back )?(on|off)(?: again)?$/, (words, how) => lights(how === 'on' ? 1 : 0, words)],
+        [/^(?:repair|fix|mend|rebuild|restore) (?:all |every |the )*buildings?$/, async () => {
+            if (!fleet.scenery?.changed.length) return 'All buildings stand as they were built';
+            const reply = await fleet.scenery.resetBuildings();
+            return reply.accepted ? 'All buildings are intact again' : `That did not work: ${reply.message}`;
+        }],
         [/^(?:repair|fix|mend) (.+)$/, words => {
             if (/^(?:everything|everybody|everyone|all|all of them|the damage|all damage)$/.test(words)) return troubled().length ? all(troubled().map(a => a.name), 'repair', [], 'Everything works again') : 'Nothing is broken';
             const names = mine(words);

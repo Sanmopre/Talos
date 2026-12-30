@@ -10,7 +10,7 @@ const YES = /^(?:yes|yes please|yeah|yep|sure|of course|do it|go ahead|go on|aff
 const NO = /^(?:no|no thanks|nope|cancel|never mind|forget it|do not|negative|stop)$/;
 
 // What is told by itself, and how many seconds have to pass before the same kind is told again. alarms: also with "only trouble".
-const TELLS = { lost: 0, failure: 0, noFuel: 0, lowFuel: 10, missile: 25, impact: 25, tail: 30, contact: 12, contactLost: 12, repaired: 5, explosion: 10 };
+const TELLS = { lost: 0, failure: 0, noFuel: 0, lowFuel: 10, missile: 25, impact: 25, tail: 30, contact: 12, contactLost: 12, repaired: 5, explosion: 10, building: 10 };
 export const AMOUNTS = { all: 'What matters', alarms: 'Only trouble', none: 'Nothing' };
 
 const pick = list => list[Math.floor(Math.random() * list.length)];

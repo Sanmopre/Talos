@@ -46,6 +46,7 @@
   <div id="more_world" class="part" role="group" aria-label="World" hidden>
     <button data-open="ground">Ground</button>
     <button data-open="weather">Weather and time</button>
+    <button data-open="scenery">Buildings and lights</button>
   </div>
   <button id="blast">Explosion</button>
   <button data-open="picture">Picture in the sky</button>
@@ -256,6 +257,26 @@
     <label>Time, UTC <input name="clock" type="time" step="1" required></label>
     <label>Stands still <input name="frozen" type="checkbox"></label>
     <div class="row"><button value="cancel" formnovalidate class="quiet">Cancel</button><button value="ok">Set</button></div>
+  </form>
+</dialog>
+
+<dialog id="scenery">
+  <form method="dialog">
+    <h2>Buildings and lights</h2>
+    <p class="note" id="scenery_note" hidden></p>
+    <h3>Lights</h3>
+    <div id="scenery_lights" role="group" aria-label="Lights everywhere"></div>
+    <ul id="scenery_areas" class="things" aria-label="Places with other lights"></ul>
+    <button type="button" id="scenery_normal">All lights back to normal</button>
+    <div id="scenery_buildings">
+      <h3>Buildings</h3>
+      <label>Explosion damage <input id="scenery_damage" type="checkbox"></label>
+      <ul id="scenery_changed" class="things" aria-label="Damaged buildings"></ul>
+      <p class="note" id="scenery_more" hidden></p>
+      <button type="button" id="scenery_repair">Repair all</button>
+    </div>
+    <p class="note">Right-click a place on the map for its building and the lights around it.</p>
+    <div class="row"><button>Close</button></div>
   </form>
 </dialog>
 

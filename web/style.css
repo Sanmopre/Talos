@@ -63,6 +63,9 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 .choices [data-part]::after { content: "›"; float: right; margin-left: 18px; color: var(--soft); transition: rotate .18s; }
 .choices [data-part][aria-expanded=true]::after { rotate: 90deg; }
 .choices .part { margin: 2px 0 4px 14px; padding-left: 6px; border-left: 1px solid var(--line); }
+#scenery_lights, #scenery_buildings:not([hidden]) { display: grid; gap: 8px; }
+.things { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto; }
+.things li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 #menu .quick:not([hidden]) { display: flex; gap: 6px; padding: 0 16px 10px; }
 #menu .quick button { white-space: nowrap; }
 #menu .quick .quiet { margin: 0 -8px 0 auto; padding-inline: 8px; }

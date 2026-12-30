@@ -302,6 +302,10 @@ it can answer, and any other program can ask it too.
   gets finer when a camera comes closer, and the wheels follow what it shows, gently.
 - `runway` and `onGround` of the `mission` tell which runway an aircraft uses, and whether it is on its wheels.
 
+### Buildings and lights, in Iris
+
+The page changes them directly in the objects of Iris on `irisBus`, so TALOS has none of its own for this. Your programs can do the same: `setBuildingState` and `resetBuildings` of `iris.BuildingManager`, and `setLightGroup`, `setLightArea`, `removeLightArea` and `resetLightGroups` of `iris.IrisControl`. The page names its areas `talos_1`, `talos_2` and so on. Everybody sees what the others have changed. What it is for is in [Buildings and lights](buildings-and-lights.md).
+
 ## Flying with other programs
 
 Whatever is an `rpr.Platform` on the `platformBus` and comes from another program is a **contact**: `Aircraft`, `GroundVehicle`,
