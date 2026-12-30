@@ -3,7 +3,7 @@ import { CameraPanel } from './cameras.js';
 import { Fleet } from './fleet.js';
 import { World } from './world.js';
 import { LAYERS, layers, setLayer } from './chart.js';
-import { kindOf, troublesOf } from './catalog.js';
+import { kindOf, sensorsOf, troublesOf } from './catalog.js';
 import { EFFECTS, Effects } from './effects.js';
 import { Flying } from './flying.js';
 import { choice, setChoice } from './ground.js';
@@ -308,6 +308,10 @@ function showInstruments() {
     [...$('numbers').querySelectorAll('dd')].forEach((dd, i) => write(dd, values[i](a.instruments)));
     write($('task'), selected.size === 1 ? mission(a) : `Orders go to all of them. Instruments: ${a.name}.`);
     showTroubles(selected.size === 1 ? troublesOf(a) : []);
+    const sensing = selected.size === 1 ? sensorsOf(a) : '';
+    $('sensing').hidden = !sensing;
+    write($('sensing'), sensing);
+    $('sensing').classList.toggle('alarm', Boolean(a.sensors?.warnings.some(w => w.locked)));
     drawHorizon($('horizon'), a.instruments);
     if ($('moving').open) moving.refresh(a);
 }

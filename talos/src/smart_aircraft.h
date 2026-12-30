@@ -28,7 +28,7 @@ class SmartAircraftImpl final : public SmartAircraftBase {
 public:
     // `isFlying` tells whether an aircraft or a contact with that name exists.
     SmartAircraftImpl(flight::Aircraft& aircraft, Team team, std::uint16_t number,
-                      std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land);
+                      std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land, flight::Radars& radars);
     ~SmartAircraftImpl() override = default;
 
     const std::shared_ptr<Entity>& entity() const { return entity_; }
@@ -73,6 +73,8 @@ protected:
     Reply fireBulletsImpl(u32 count) override;
     Reply failImpl(const Failure& failure, u32 engine) override;
     Reply repairImpl() override;
+    Reply useRadarImpl(const RadarMode& mode, const std::string& target) override;
+    Reply useJammerImpl(bool on) override;
     Reply takeOffImpl(f64 altitudeFt) override;
     Reply landImpl(const std::string& airport, const std::string& runway, bool touchAndGo) override;
     Reply levelOffImpl() override;
@@ -88,6 +90,8 @@ private:
     std::function<bool(const std::string&)> isFlying_;
     Ropes ropes_;
     Land land_;
+    flight::Radars& radars_;
+    int untilSensors_ = 0; // looks at the instruments
     std::shared_ptr<Entity> entity_;
     Smoke smoke_ = Smoke::white; // the colour, whether it is on or not
 };

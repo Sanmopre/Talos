@@ -50,6 +50,8 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #horizon { width: 150px; height: 150px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(255 255 255 / .3), 0 0 0 5px rgb(255 255 255 / .08), 0 4px 18px rgb(0 8 20 / .35); }
 #list button.broken small { color: var(--alarm); }
 #troubles { padding: 0 16px 12px; }
+#sensing { padding: 0 16px 12px; font-size: 13px; }
+#sensing.alarm { color: var(--alarm); }
 #moving { border-top: 1px solid var(--line); padding: 10px 16px; }
 #moving summary { font-size: 13px; cursor: pointer; }
 #moving .parts { margin-top: 8px; }

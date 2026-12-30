@@ -1,13 +1,13 @@
 // The chart over the ground, as in a command centre: the grid of the earth, height lines, the highest points, airports with their runways,
 // radio beacons, towns, and range rings round the chosen aircraft. The lines on the ground are drawn by Cesium, the rest on a canvas.
-import { colour, font as FONT, map } from '../vendor/talos-style/tokens.js';
+import { colour, font as FONT, hud, map } from '../vendor/talos-style/tokens.js';
 import { Vector3 } from '../vendor/three.js';
 import { Cesium } from './cesium.js';
 import { bearingTo, distanceBetween } from './fleet.js';
 
 const RAD = Math.PI / 180, FOOT = 0.3048, MILE = 1852;
 
-export const LAYERS = { grid: 'Grid', heights: 'Height lines', peaks: 'Highest points', airports: 'Airports', beacons: 'Radio beacons', towns: 'Towns', rings: 'Range rings' };
+export const LAYERS = { grid: 'Grid', heights: 'Height lines', peaks: 'Highest points', airports: 'Airports', beacons: 'Radio beacons', towns: 'Towns', rings: 'Range rings', radar: 'Radar' };
 const KEPT = 'talos.layers';
 export const layers = Object.fromEntries(Object.keys(LAYERS).map(key => [key, true]));
 try { Object.assign(layers, JSON.parse(localStorage.getItem(KEPT))); } catch { /* nothing kept */ }
@@ -16,7 +16,7 @@ export function setLayer(key, on) {
     try { localStorage.setItem(KEPT, JSON.stringify(layers)); } catch { /* then only until the page closes */ }
 }
 
-const INK = { ...map, ring: colour.amber };
+const INK = { ...map, ring: colour.amber, radar: hud.green, alarm: hud.alarm };
 const VERY = 40; // at most so many names of each kind, so that a slow computer keeps up
 // Up to which distance of the view, km, airports are shown, by their size.
 const REACH = { 1: 90, 2: 400, 3: 2200 };
@@ -195,6 +195,7 @@ export class Chart {
         if (now - this.#near.asked > 400) this.#gather(now);
         pen.lineJoin = 'round';
         if (layers.rings) this.#rings();
+        if (layers.radar) this.#radar(now);
         const { airports, beacons, towns, peaks } = this.#near;
         // No name may cover a sign that comes later.
         for (const { lat, lon, ground } of [...airports, ...beacons, ...towns]) {
@@ -427,6 +428,92 @@ export class Chart {
             const p = this.#at(...this.#off(centre, 0, k * step * MILE), alt);
             pen.globalAlpha = 0.85;
             if (p) this.#write([`${k * step} NM`], p, INK.ring, { middle: true });
+        }
+        pen.globalAlpha = 1;
+    }
+
+    // What the radar of the first of the chosen aircraft sees, and who looks at it. Nothing while there is nothing of it.
+    #radar(now) {
+        const world = this.#world, me = world.fleet.aircraft.get([...world.selected][0]), i = me?.instruments, s = me?.sensors;
+        if (!i || !s || world.away > 2e6) return;
+        const pen = this.#pen, own = { lat: i.latitudeDeg, lon: i.longitudeDeg }, alt = i.altitudeFt * FOOT, reach = me.model.radarKm * 1000, side = me.model.radarSideDeg;
+        const from = this.#at(own.lat, own.lon, alt);
+        const to = (degrees, metres) => this.#at(...this.#off(own, degrees, metres), alt);
+        // Cut into pieces, as its end may lie outside of the window.
+        const ray = (degrees, metres) => {
+            let was = from;
+            pen.beginPath();
+            for (let k = 1; k <= 24; ++k) {
+                const p = to(degrees, (metres * k) / 24);
+                if (was && p) { pen.moveTo(was.x, was.y); pen.lineTo(p.x, p.y); }
+                was = p;
+            }
+            pen.stroke();
+        };
+        if (s.radar !== 'off') {
+            pen.strokeStyle = INK.radar;
+            pen.lineWidth = 1.2;
+            pen.globalAlpha = 0.45;
+            for (const edge of [-side, side]) ray(i.headingDeg + edge, reach);
+            let was = null;
+            pen.beginPath();
+            for (let k = -20; k <= 20; ++k) {
+                const p = to(i.headingDeg + (side * k) / 20, reach);
+                if (p) pen[was ? 'lineTo' : 'moveTo'](p.x, p.y);
+                was = p;
+            }
+            pen.stroke();
+            // The beam on its way from side to side, with what it leaves behind on a screen.
+            if (s.radar === 'search') {
+                const phase = (now / 1000 / me.model.radarSweepS) % 2, there = phase < 1, turn = side * (there ? 2 * phase - 1 : 3 - 2 * phase);
+                for (let k = 0; k < 6; ++k) {
+                    const at = turn - (there ? 1 : -1) * k * 1.5;
+                    if (Math.abs(at) > side) break;
+                    pen.globalAlpha = 0.5 * (1 - k / 6);
+                    ray(i.headingDeg + at, reach);
+                }
+            }
+        }
+        for (const c of s.contacts) {
+            const p = this.#at(c.latitudeDeg, c.longitudeDeg, c.altitudeFt * FOOT), locked = s.radar === 'track' && c.name === s.target;
+            if (!p) continue;
+            pen.strokeStyle = INK.radar;
+            pen.globalAlpha = Math.max(0.3, 1 - c.ageS / 12);
+            pen.lineWidth = 1.6;
+            const r = locked ? 15 : 12, corner = r / 2.4;
+            pen.beginPath();
+            for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+                pen.moveTo(p.x + x * r, p.y + y * (r - corner));
+                pen.lineTo(p.x + x * r, p.y + y * r);
+                pen.lineTo(p.x + x * (r - corner), p.y + y * r);
+            }
+            if (locked && from) { pen.moveTo(from.x, from.y); pen.lineTo(p.x, p.y); }
+            pen.stroke();
+        }
+        // Who looks at it: the direction is all that is known, not how far away.
+        const spoke = world.away * 0.22;
+        pen.setLineDash([6, 5]);
+        for (const { from: who, bearingDeg, locked } of s.warnings) {
+            pen.strokeStyle = locked ? INK.alarm : INK.ring;
+            pen.globalAlpha = locked ? 0.55 + 0.4 * Math.sin(now / 120) : 0.6;
+            pen.lineWidth = locked ? 2.4 : 1.4;
+            ray(bearingDeg, spoke);
+            const p = to(bearingDeg, spoke * 1.06);
+            pen.globalAlpha = 0.95;
+            if (p) this.#write([locked ? `${who} LOCK` : who], p, locked ? INK.alarm : INK.ring, { middle: true, bold: locked });
+        }
+        pen.setLineDash([]);
+        // Noise: a bright strip on the screen of the radar, as far as it sees.
+        for (const bearing of s.jammedFrom) {
+            pen.strokeStyle = INK.radar;
+            pen.lineWidth = 1.4;
+            for (let k = -3; k <= 3; ++k) {
+                pen.globalAlpha = 0.12 + 0.4 * Math.random();
+                ray(bearing + k * 0.7, reach);
+            }
+            const p = to(bearing, reach * 0.5);
+            pen.globalAlpha = 0.95;
+            if (p) this.#write(['JAMMED'], p, INK.radar, { gap: 12, bold: true });
         }
         pen.globalAlpha = 1;
     }

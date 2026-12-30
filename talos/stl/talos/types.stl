@@ -203,7 +203,11 @@ struct ModelInfo
   maxLoadG        : f64,
   aerobatic       : bool,
   engines         : u32,
-  failures        : FailureList  // what can go wrong with it
+  failures        : FailureList, // what can go wrong with it
+  radarKm         : f64,     // how far its radar finds a fighter, 0 without one
+  radarSideDeg    : f64,     // how far to each side of the nose it looks
+  radarSweepS     : f64,     // from one side to the other
+  jammer          : bool     // whether it can jam radars
 }
 sequence<ModelInfo> ModelList;
 
@@ -416,3 +420,44 @@ struct Message
   finished : bool     // the last line about this order
 }
 sequence<Message> Conversation;
+
+// What a radar does. Off until somebody turns it on, as others notice it.
+enum RadarMode : u8
+{
+  off,
+  search,  // sweeps from side to side
+  track    // stays on one target, which notices
+}
+
+// Somebody whom the radar has seen lately.
+struct RadarContact
+{
+  name         : string,
+  team         : Team,
+  latitudeDeg  : f64,   // where it was then
+  longitudeDeg : f64,
+  altitudeFt   : f64,
+  ageS         : f64
+}
+sequence<RadarContact> RadarContactList;
+
+// A radar of somebody else that looks at this aircraft.
+struct RadarWarning
+{
+  from       : string,
+  bearingDeg : f64,
+  locked     : bool     // on this aircraft
+}
+sequence<RadarWarning> RadarWarningList;
+sequence<f64> BearingList;
+
+// What the sensors of an aircraft tell.
+struct Sensors
+{
+  radar      : RadarMode,
+  target     : string,            // whom the radar is locked on, or empty
+  jammer     : bool,              // whether it is on
+  contacts   : RadarContactList,
+  warnings   : RadarWarningList,
+  jammedFrom : BearingList        // the bearings from which its radar is jammed, in degrees
+}

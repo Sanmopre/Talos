@@ -35,6 +35,8 @@ class GuestHost
   var guests    : GuestList [static];
 
   fn leave(name : string);
+  // A radar of a platform goes on, locked on somebody unless that is empty, with a jammer against a beam unless that is empty.
+  fn emit(name : string, tracks : string, jams : string);
 }
 
 // Stands in for the image generator Iris: takes the cameras and sensors from a bus and answers like Iris, without drawing anything.

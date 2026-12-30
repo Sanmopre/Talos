@@ -20,10 +20,12 @@ build:
         entityBus: my.entities
         effectBus: my.effects
         detonationBus: my.detonations
+        emitterBus: my.emitters
         contactBus: my.contacts
         platformBus: their.platforms
         terrainBus: their.iris
         terrainQuestionsPerSecond: 20
+        sightQuestionsPerSecond: 20
         runwayFile: web/data/runways.txt
         environmentBus: my.environment
         startWeather: {windFromDeg: 90, windKt: 10, turbulence: 0, clouds: [], precipitation: rain, precipitationMmH: 3, visibilityKm: 12, fogTopFt: 0, fogVisibilityM: 300, seaState: 4}
@@ -48,6 +50,8 @@ build:
         bus: my.cameras
         viewBus: my.views
         irisBus: their.iris
+        platformBus: my.entities
+        sightQuestionsPerSecond: 5
         startSensors: []
         startCameras: []
       - class: talos.WebFolderImpl

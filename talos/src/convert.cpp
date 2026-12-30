@@ -93,6 +93,10 @@ ModelInfo describe(const flight::Model& m)
     info.maxLoadG = m.maxLoad;
     info.aerobatic = m.aerobatic;
     info.engines = static_cast<u32>(m.engines);
+    info.radarKm = m.radar.range / 1000;
+    info.radarSideDeg = toDegrees(m.radar.side);
+    info.radarSweepS = m.radar.sweep;
+    info.jammer = m.jammer.burnThrough > 0;
     for (const flight::Failure f : flight::Systems::possible(m)) info.failures.push_back(static_cast<Failure>(f));
     return info;
 }
@@ -225,6 +229,21 @@ rpr::VelocityVectorStruct velocityOf(const flight::Vec3& velocity, const flight:
     v.yVelocity = speed.y.get();
     v.zVelocity = speed.z.get();
     return v;
+}
+
+Sensors readSensors(const flight::SensorPicture& picture)
+{
+    // Rounded, as every change goes over the network.
+    const auto whole = [](double bearing) { return std::fmod(std::round(toBearing(bearing)), 360); };
+    Sensors now;
+    now.radar = static_cast<RadarMode>(picture.mode);
+    now.target = picture.target;
+    now.jammer = picture.jammer;
+    for (const flight::Echo& e : picture.echoes)
+        now.contacts.push_back({e.name, static_cast<Team>(e.team), e.position.lat, e.position.lon, std::round(e.position.alt / kFoot), std::floor(e.age)});
+    for (const flight::Warning& w : picture.warnings) now.warnings.push_back({w.from, whole(w.bearing), w.locked});
+    for (const double bearing : picture.noise) now.jammedFrom.push_back(whole(bearing));
+    return now;
 }
 
 rpr::EntityIdentifierStruct identifier(std::uint16_t number)

@@ -20,6 +20,7 @@ Say **who**, then **what**. If you leave out who, it goes to those who are chose
 | Runways | "cleared for take-off", "take off and climb to 5,000 feet", "land", "land at Seville, runway two seven", "touch and go at lima echo zulu lima" |
 | Figures | "do a barrel roll to the left", "Immelmann", "fly a zoom climb" |
 | With others | "join on Viper two", "follow Herky", "high yo-yo on Toro one", "attack the red team", "shake off Toro one", "fox two on Toro one" |
+| [Radar and jammer](sensors.md) | "radar on", "lock red1", "break lock", "jammer on" |
 | For show | "drop six flares", "smoke on", "guns" |
 | Questions | "status", "say fuel", "what's your position", "radio check" |
 

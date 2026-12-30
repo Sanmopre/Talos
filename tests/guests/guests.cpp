@@ -1,5 +1,6 @@
 #include "stl/guests/guests.stl.h"
 
+#include "rpr/rpr-der_v2.0.xml.h"
 #include "rpr/rpr-physical_v2.0.xml.h"
 
 #include "sen/kernel/component_api.h"
@@ -55,6 +56,18 @@ private:
 
     sen::util::SettableDeadReckoner<rpr::BaseEntityBase<>> spatial_;
 };
+
+template <typename Base>
+class Emitter final : public Base {
+    SEN_NOCOPY_NOMOVE(Emitter)
+
+public:
+    using Base::Base;
+    ~Emitter() override = default;
+};
+using System = Emitter<rpr::EmitterSystemBase<rpr::EmbeddedSystemBase<>>>;
+using Radar = Emitter<rpr::RadarBeamBase<rpr::EmitterBeamBase<>>>;
+using Jammer = Emitter<rpr::JammerBeamBase<rpr::EmitterBeamBase<>>>;
 
 template <typename Base>
 Mover make(const Guest& guest, std::uint8_t domain, std::uint16_t number)
@@ -130,7 +143,29 @@ protected:
         movers_.erase(it);
     }
 
+    void emitImpl(const std::string& name, const std::string& tracks, const std::string& jams) override
+    {
+        const std::string system = name + "_set";
+        if (!radar_) {
+            system_ = std::make_shared<System>(system, rpr::EntityIdentifierStruct {}, name, rpr::EmitterTypeEnum16::anApg68, rpr::Octet {1});
+            radar_ = std::make_shared<Radar>(name + "_beam", rpr::Octet {1}, system);
+            jammer_ = std::make_shared<Jammer>(name + "_noise", rpr::Octet {2}, system);
+            bus_->add(system_);
+            bus_->add(radar_);
+            bus_->add(jammer_);
+        }
+        const auto list = [](const std::string& one) { rpr::RTIobjectIdArray ids; if (!one.empty()) ids.push_back(one); return ids; };
+        radar_->setNextBeamFunctionCode(tracks.empty() ? rpr::BeamFunctionCodeEnum8::search : rpr::BeamFunctionCodeEnum8::tracking);
+        radar_->setNextEffectiveRadiatedPower(100.0f);
+        radar_->setNextTrackObjectIdentifiers(list(tracks));
+        jammer_->setNextBeamFunctionCode(rpr::BeamFunctionCodeEnum8::jammer);
+        jammer_->setNextJammedObjectIdentifiers(list(jams));
+    }
+
 private:
+    std::shared_ptr<System> system_;
+    std::shared_ptr<Radar> radar_;
+    std::shared_ptr<Jammer> jammer_;
     std::shared_ptr<sen::ObjectSource> bus_;
     std::map<std::string, Mover> movers_;
     sen::TimeStamp time_;

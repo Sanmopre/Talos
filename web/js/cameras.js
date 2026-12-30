@@ -639,6 +639,13 @@ export class CameraPanel {
 
     // ---- what comes back ----
 
+    // Whom it sees, and who is hidden behind something.
+    #sights() {
+        const all = this.#fleet.sights.filter(s => s.camera === this.#picked), text = list => list.map(s => `${s.target} (${s.rangeKm.toFixed(1)} km)`).join(', ');
+        const [clear, hidden] = [true, false].map(is => text(all.filter(s => s.clear === is)));
+        return { ...(clear && { Sees: clear }), ...(hidden && { Hidden: hidden }) };
+    }
+
     #showFeedback() {
         const list = this.#form.querySelector('.feedback');
         if (!list) return;
@@ -671,6 +678,7 @@ export class CameraPanel {
                 });
             }
         }
+        Object.assign(lines, this.#sights());
         list.replaceChildren(...Object.entries(lines).flatMap(([name, text]) => [element('dt', '', name), element('dd', '', text)]));
     }
 

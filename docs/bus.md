@@ -13,6 +13,8 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 | `ig.result` | `flare_<n>` | `rpr.Expendables` | A burning flare, for as long as it burns |
 | `ig.result` | `missile_<n>`, `bullet_<n>` | `rpr.Munition` | A missile or a bullet, for as long as it flies |
 | `ig.result` | `detonationManager` | `base.MunitionEventSource` | Explosions, as events |
+| `ig.result` | `<aircraft>_radar`, `<aircraft>_jammer` | `rpr.EmitterSystem` | [The radar and the jammer of an aircraft](#radars-and-jammers), if it has them |
+| `ig.result` | `<aircraft>_radar_beam`, `<aircraft>_jammer_beam` | `rpr.RadarBeam`, `rpr.JammerBeam` | Their beams, for as long as they radiate |
 | `talos.aircraft` | one for each aircraft, with its name | `talos.SmartAircraft` | Instruments, task and commands |
 | `local.contacts` | one for each platform of another program, with its name | `talos.Contact` | What it is, who publishes it, and where it is. Only within this program |
 | `talos.control` | `fleetManager` | `talos.FleetManager` | Adding and removing aircraft, weather, time of day, explosions |
@@ -38,9 +40,10 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | | `entityBus` | out | `rpr.Aircraft` | `ig.result` |
 | | `effectBus` | out | Flares, missiles and bullets | `ig.result` |
 | | `detonationBus` | out | `detonationManager` | `ig.result` |
+| | `emitterBus` | out, in | Radars and jammers, ours and those of other programs | `ig.result` |
 | | `contactBus` | out | `talos.Contact` | `local.contacts` |
 | | `platformBus` | in | The platforms of other programs | `ig.result` |
-| | `terrainBus` | in | The `RequestManager` and the `AirportManager` of Iris, which know the ground and the runways: the `publishBus` of its configuration | `iris.control` |
+| | `terrainBus` | in | The `RequestManager` and the `AirportManager` of Iris, which know the ground, what is in the way of a line of sight, and the runways: the `publishBus` of its configuration | `iris.control` |
 | | `environmentBus` | out | The weather and the time of day | `ig.env` |
 | | `recordingBus` | out | `recordingManager` | `talos.control` |
 | | `recordedBuses` | in | What a recording holds: everything on these buses | `[ig.result, talos.aircraft]` |
@@ -49,6 +52,7 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | `cameraManager` | `bus` | out | `cameraManager` itself | `talos.control` |
 | | `viewBus` | out | The cameras and sensors for Iris | `ig.env` |
 | | `irisBus` | in | What Iris answers: the `publishBus` of its configuration | `iris.control` |
+| | `platformBus` | in | The platforms that the cameras may see: the one that Iris takes them from | `ig.result` |
 | `videoManager` | `bus` | out | `videoManager` itself. The page looks for it on the `cameraBus` of `pageManager` | `talos.control` |
 | | `irisBus` | in | The video streams of Iris: the `publishBus` of its configuration | `iris.control` |
 | `pageManager` | `bus` | out | `pageManager` itself | `local.talos_page` |
@@ -125,6 +129,41 @@ with quick corrections evened out, and exact as soon as the part rests. Rolling 
 
 - Only what is seen is smoothed. The aircraft fly with the real positions.
 - The rudder of the F-16 still swings to and fro in strong turbulence, two to three times a second. JSBSim's model of its flight control system flies it so.
+
+## Radars and jammers
+
+How they behave is in [line of sight, radar and jamming](sensors.md). On the bus they are the objects of the RPR FOM, so any simulator that knows its Distributed Emission module can follow them.
+
+| Object | Property | What |
+|---|---|---|
+| `<aircraft>_radar`, `<aircraft>_jammer` | `hostObjectIdentifier` | The name of the aircraft |
+| | `emitterType` | The type from the [model file](../models), such as `anApg68` |
+| `<aircraft>_radar_beam` | `emitterSystemIdentifier` | `<aircraft>_radar` |
+| | `beamFunctionCode` | `search`, or `tracking` while it is locked |
+| | `beamAzimuthCenter`, `beamAzimuthSweep`, `beamElevationCenter`, `beamElevationSweep` | Where it looks, from the nose of the aircraft, in radians. The sweeps are half of the whole width |
+| | `effectiveRadiatedPower` | 100 dBm stands for a range of 90 km against a fighter, and 12 dB more for twice as much |
+| | `trackObjectIdentifiers` | Whom it is locked on |
+| `<aircraft>_jammer_beam` | `emitterSystemIdentifier` | `<aircraft>_jammer` |
+| | `jammedObjectIdentifiers` | The names of the beams that it jams |
+| | `effectiveRadiatedPower` | 80 dBm hides a fighter from a radar of 90 km until 15 km, and 6 dB more until half of that |
+
+Identifiers are names of sen objects. TALOS reads the same from others:
+
+- A beam counts if its `emitterSystemIdentifier` leads to an `rpr.EmitterSystem`, whose `hostObjectIdentifier` names a platform on `platformBus`.
+- Our pilots are warned of a `RadarBeam`, and of a lock if they are in its `trackObjectIdentifiers`. Beams for identification, navigation, weather and data do not count.
+- A `JammerBeam` disturbs the radars whose beams it names in `jammedObjectIdentifiers`, or all of them with `highDensityJam`.
+- Without a power, a radar counts as one of 90 km and a jammer as one of 80 dBm. Without a width, a beam looks everywhere.
+
+Each `talos.SmartAircraft` has what it knows from them in `sensors`: the mode of the radar, its contacts, the warnings and the bearings of noise. `useRadar(mode, target)` and `useJammer(on)` command them. `sights` of `cameraManager` tells whom each camera sees.
+
+### Lines of sight, from Iris
+
+TALOS asks the `RequestManager` of Iris with `requestSegmentLineOfSight`. Ground, water, buildings and trees are in the way, other entities are not.
+
+- One answer serves both ends, and pilots, radars and warnings alike.
+- Only pairs that matter are asked about: rivals in a fight, and those in the field and range of a radar. Whoever the earth itself hides, and those who are both higher than any mountain, need no question.
+- `sightQuestionsPerSecond` is the most that Iris gets in a second, 20 for `fleetManager` and 5 for `cameraManager`. With more to ask, answers are renewed less often. 0 asks nothing.
+- When Iris leaves, everybody sees everybody again after 15 seconds, down to the horizon.
 
 ## Recordings
 
@@ -379,6 +418,7 @@ A refused command changes nothing.
 | `towGlider`, `releaseRope` | A light aircraft tows a glider, called `<tug>_glider`. Either end can let go |
 | `joinFormation` | Metres to the right, behind and above a leader, which can be a contact |
 | `chase`, `evade`, `mockFight` | Contests of flying, also with contacts |
+| `useRadar`, `useJammer` | [Radar and jammer](#radars-and-jammers): `off`, `search` or `track` with a target, and on or off |
 | `dropFlares` | 1 to 20 flares, four a second |
 | `fireMissile` | A missile after another aircraft or a contact, only for the picture |
 | `fireBullets` | 1 to 50 bullets straight ahead, ten a second, only for the picture |

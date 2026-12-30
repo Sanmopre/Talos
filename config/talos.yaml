@@ -28,11 +28,13 @@ build:
         entityBus: ig.result # the aircraft as rpr.Aircraft
         effectBus: ig.result # flares, missiles and bullets
         detonationBus: ig.result # detonationManager, which tells about explosions
+        emitterBus: ig.result # radars and jammers, ours and those of other programs
         contactBus: local.contacts # the platforms of other programs, as the fleet sees them
         # What it receives: every platform of another program on this bus can be followed and chased.
         platformBus: ig.result
         terrainBus: iris.control # where Iris answers how high the ground is and where runways are: the publishBus of its configuration
         terrainQuestionsPerSecond: 20 # at most, for all aircraft together. 0 to take the sea level as the ground.
+        sightQuestionsPerSecond: 20 # at most, about who is behind a mountain, a building or a tree. 0 to let everybody see everything above the horizon.
         runwayFile: web/data/runways.txt # the runways of the world, for when Iris is not there to tell about them
         environmentBus: ig.env # the weather and the time of day, for Iris
         startWeather: # more in docs/weather.md
@@ -72,6 +74,8 @@ build:
         bus: talos.control # The page has to know it too: cameraBus below.
         viewBus: ig.env # the cameras and sensors for Iris, which listens there
         irisBus: iris.control # what Iris answers: the publishBus of its configuration
+        platformBus: ig.result # the platforms that the cameras may see
+        sightQuestionsPerSecond: 5 # at most, about what is in the way. 0 to not ask.
         # The cameras to begin with. More can be made on the web page, which can also copy them for these two lists.
         startSensors: []
         startCameras: []

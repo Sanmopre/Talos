@@ -13,6 +13,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <optional>
 
 namespace guests {
 
@@ -42,6 +43,14 @@ public:
 
     u32 answered = 0;
 
+    static std::optional<double> groundAt(double latitude, double longitude)
+    {
+        const double north = (latitude - 47.10) * 111200, east = (longitude - 11.20) * 75700;
+        const double away = std::hypot(north, east - 12000);
+        if (away >= 100000) return {};
+        return 600 + 100 * std::sin(north / 900) + 3400 * std::exp(-std::pow(away / 5000, 2));
+    }
+
 protected:
     ig_interface::HatHotResponseBody requestHatHotImpl(const ig_interface::HatHotRequest& request) override
     {
@@ -49,14 +58,27 @@ protected:
         const auto* point = std::get_if<ig_interface::GeodeticHatHotRequest>(&request);
         ++answered;
         if (!point) return body;
-        const double north = (point->source.lat.get() - 47.10) * 111200, east = (point->source.lon.get() - 11.20) * 75700;
-        const double away = std::hypot(north, east - 12000);
-        body.valid = away < 100000;
-        if (body.valid) body.hot = 600 + 100 * std::sin(north / 900) + 3400 * std::exp(-std::pow(away / 5000, 2));
+        const std::optional<double> hot = groundAt(point->source.lat.get(), point->source.lon.get());
+        body.valid = hot.has_value();
+        if (hot) body.hot = *hot;
         return body;
     }
-    ig_interface::LineOfSightResponseList requestSegmentLineOfSightImpl(const ig_interface::RequestPosition&, const ig_interface::RequestPosition&,
-                                                                        const ig_interface::MaterialMask&, const ig_interface::CoordinateSystemType&) override { return {}; }
+    ig_interface::LineOfSightResponseList requestSegmentLineOfSightImpl(const ig_interface::RequestPosition& source, const ig_interface::RequestPosition& destination,
+                                                                        const ig_interface::MaterialMask& mask, const ig_interface::CoordinateSystemType&) override
+    {
+        const auto* from = std::get_if<ig_interface::GeodeticSituation>(&source);
+        const auto* to = std::get_if<ig_interface::GeodeticSituation>(&destination);
+        if (!from || !to) return {};
+        ig_interface::LineOfSight line;
+        line.visible = true;
+        constexpr int kSteps = 200;
+        for (int i = 0; i <= kSteps && mask.solidGround; ++i) {
+            const auto between = [f = double(i) / kSteps](double a, double b) { return a + (b - a) * f; };
+            const auto ground = groundAt(between(from->position.lat.get(), to->position.lat.get()), between(from->position.lon.get(), to->position.lon.get()));
+            if (ground && *ground > between(from->position.alt.get(), to->position.alt.get())) line.visible = false;
+        }
+        return {line};
+    }
     ig_interface::LineOfSightResponseList requestVectorLineOfSightImpl(const ig_interface::RequestPosition&, ig_interface::AzimuthDeg, ig_interface::ElevationDeg,
                                                                        ig_interface::RangeM, ig_interface::RangeM, const ig_interface::MaterialMask&,
                                                                        const ig_interface::CoordinateSystemType&) override { return {}; }

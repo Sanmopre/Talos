@@ -35,4 +35,9 @@
     <part type="propellerNumber3" metric="rotationRate" property="propulsion/engine[2]/set-running" scale="106.8"/>
     <part type="propellerNumber4" metric="rotationRate" property="propulsion/engine[3]/set-running" scale="106.8"/>
   </parts>
+  <!-- Round numbers, made up for exercises: they say nothing about the real ones. -->
+  <!-- It can stand off and jam for others, as some of its kind do. -->
+  <sensors size-m2="80" warning="yes">
+    <jammer type="anAlq99" burn-through-km="5"/>
+  </sensors>
 </model>

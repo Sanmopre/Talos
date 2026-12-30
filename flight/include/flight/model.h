@@ -1,5 +1,7 @@
 #pragma once
 
+#include "flight/radar.h"
+
 #include <array>
 #include <cmath>
 #include <filesystem>
@@ -61,6 +63,12 @@ struct Model {
     double takeOffPitch = 0.17;          // rad, the most until the wheels are off
     double takeOffRun = 0;               // m of runway that a start needs, at sea level without wind
     double landingRun = 0;               // m from the beginning of the runway to a stop
+
+    // Its sensors.
+    RadarModel radar;
+    JammerModel jammer;
+    bool warned = false;                 // has a receiver that warns of radars
+    double radarSize = 5;                // m2, how large it looks to a radar
 
     int engines = 1;
 
