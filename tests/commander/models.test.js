@@ -7,6 +7,7 @@ import { Quaternion, Vector3 } from '../../web/vendor/three.js';
 import { addVersions, unseen, versionFor } from '../../web/js/lod.js';
 import { piecesFrom } from '../../web/js/model.js';
 import { SHAPES } from '../../web/js/shapes.js';
+import { wire } from '../../web/js/wire.js';
 
 const root = new URL('../../', import.meta.url), folder = new URL('web/models/tacview/', root);
 const textOf = shape => gunzipSync(readFileSync(new URL(`${encodeURIComponent(shape.file)}.gz`, folder))).toString();
@@ -93,6 +94,25 @@ test('the lighter versions of a model are as large as the exact one, within what
             }
         }
         assert.ok(list.whole.every((v, i) => unseen(v.error, 0.5 / v.error) && (!i || v.error > list.whole[i - 1].error)), id);
+    }
+});
+
+test('as a hologram a model keeps its shape, and shows its edges but not how a flat side is cut into triangles', () => {
+    for (const [id, list] of Object.entries(pieces)) {
+        let full = 0, faint = 0, hidden = 0;
+        for (const { geometry } of list.filter(p => !p.disc)) {
+            const wired = wire(geometry), { position, normal, wire: { array } } = wired.attributes;
+            geometry.computeBoundingBox();
+            wired.computeBoundingBox();
+            assert.ok(wired.boundingBox.min.distanceTo(geometry.boundingBox.min) < 0.01 && wired.boundingBox.max.distanceTo(geometry.boundingBox.max) < 0.01, id);
+            assert.ok(position.count <= geometry.attributes.position.count && normal.count === position.count && array.length === 4 * position.count, id);
+            for (let i = 0; i < array.length; i += 12) {
+                const strong = array[i + 3];
+                assert.deepEqual([...array.subarray(i, i + 12)], [1, 0, 0, strong, 0, 1, 0, strong, 0, 0, 1, strong], id);
+                for (const edge of [strong % 3, Math.floor(strong / 3) % 3, Math.floor(strong / 9)]) edge === 2 ? ++full : edge ? ++faint : ++hidden;
+            }
+        }
+        assert.ok(full > 100 && faint > 0 && hidden > 0, `${id}: ${full} ${faint} ${hidden}`);
     }
 });
 

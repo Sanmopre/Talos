@@ -41,7 +41,7 @@ beforeEach(() => {
         select: note('select'), setView: note('view'), playScenario: note('play'), stopScenario: () => true, fly: note('fly'),
         addAircraft: async (...args) => { did.push(['add', ...args]); return ['f16_1']; },
         async order(method, args, names) { did.push([method, args, names]); return names.map(name => ({ name, accepted: true, message: '' })); },
-        effects: { on: true, lock: note('lock'), hologram: note('hologram'), dive: note('dive') },
+        effects: { on: true, lock: note('lock'), hologram: note('hologram'), dive: note('dive'), set: note('set') },
     };
     clearInterval(app.happenings.timer);
     talos = new Assistant(app, { settings, save: note('save'), say: (text, alarm) => said.push([text, alarm]) });
@@ -75,7 +75,9 @@ test('the page does what it is told', async () => {
         ['show me the blue team', ['select', ['viper1', 'viper2']], ['frame', ['viper1', 'viper2']], ['view', 'around', null]], ['show me everybody', ['frame', ['viper1', 'viper2', 'toro1', 'herky']], ['view', 'around', null]],
         ['2D map please', ['view', 'flat']], ['go to the map', ['view', 'map']], ['take the tour', ['view', 'tour']], ['follow viper one', ['select', ['viper1']], ['view', 'behind', 'viper1']],
         ['start the Huelva scenario', ['leave'], ['play', 'huelva']], ['start the big fight over Huelva', ['leave'], ['play', 'huelva']], ['start the air show', ['leave'], ['play', 'display']],
-        ['show me a hologram of herky', ['hologram', 'herky']], ['show me the whole earth', ['dive']], ['select the red team', ['select', ['toro1']]],
+        ['show me a hologram of herky', ['hologram', 'herky']], ['show me the whole earth', ['dive']],
+        ['hologram mode on', ['set', { on: true, wire: true }]], ['show everybody as wireframes', ['set', { on: true, wire: true }]], ['turn off the holograms', ['set', { wire: false }]], ['show everything as solid', ['set', { wire: false }]],
+        ['select the red team', ['select', ['toro1']]],
         ['engine fire on viper two', ['fail', ['engineFire', 0], ['viper2']]], ["cut viper one's engine", ['fail', ['engineFailure', 0], ['viper1']]], ['break the left wing of toro1'],
         ['repair viper two', ['repair', [], ['viper2']]], ['let me fly viper one', ['fly', 'viper1']], ['add two F-16s to the red team', ['add', 'f16', 2, 'red']], ['add a blue hercules', ['add', 'c130', 1, 'blue']],
         ['put an F-16 on runway 27 at Seville', ['add', 'f16', 1, 'neutral', { airport: 'seville', runway: '27' }]], ['add a red hercules at LEZL', ['add', 'c130', 1, 'red', { airport: 'lezl', runway: '' }]],

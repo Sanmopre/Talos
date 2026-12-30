@@ -141,6 +141,55 @@ test('the hologram comes apart, and what breaks turns red', async () => {
     await fleet.order('airbus', 'repair');
 });
 
+test('everybody becomes a hologram of lines, and solid again', async () => {
+    await page.evaluate(() => { talosPage.app.effects.lock('herky'); talosPage.world.hurry(); });
+    await until(() => talosPage.world.away <= 700.1);
+    await page.evaluate(() => { talosPage.world.camera = { turn: 40, tilt: 20, away: 90 }; });
+    // How many points in the middle of the view are neither ground nor the plain colour of a solid aircraft: bright, nearly white lines.
+    const lines = () => page.evaluate(() => {
+        const { world } = talosPage, { canvas } = world, w = Math.round(canvas.width * 0.3), h = Math.round(canvas.height * 0.3), pen = new OffscreenCanvas(w, h).getContext('2d');
+        world.draw(performance.now());
+        pen.drawImage(canvas, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h, 0, 0, w, h);
+        const { data } = pen.getImageData(0, 0, w, h);
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) count += Math.min(data[i], data[i + 1], data[i + 2]) > 130;
+        return count;
+    });
+    assert.equal((await state()).wire, false, 'nobody asked for it yet');
+    const solid = await lines();
+    await on.more(page, 'Effects');
+    const dialog = page.locator('#effects_choice');
+    await dialog.getByLabel('Everybody as a hologram').check();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    assert.equal((await state()).wire, true);
+    const drawn = await lines();
+    await shot('wire');
+    assert.ok(drawn > solid + 300, `${drawn} bright points, and ${solid} of the solid one`);
+    await page.evaluate(() => talosPage.app.effects.set({ wire: false }));
+    const again = await lines();
+    assert.ok(again < drawn / 2, `${again} bright points, and ${drawn} as a hologram`); // the ground and the lines on it change a little
+});
+
+test('the afterburner is a flame, or a plume of light behind a hologram, and only while it burns', async () => {
+    const seen = await page.evaluate(async () => {
+        const { buildPlane } = await import('./js/planes.js'), f15 = buildPlane('f15', 'blue');
+        const count = () => {
+            const looks = { flame: 0, plume: 0 };
+            f15.group.traverseVisible(({ material }) => { if (material?.userData.plume) ++looks.plume; else if (material?.color.getHex() === 0xffb25a) ++looks.flame; });
+            return [looks.flame, looks.plume];
+        };
+        const all = [];
+        for (const [on, burning] of [[false, false], [false, true], [true, true], [true, false]]) {
+            f15.hologram(on);
+            f15.update([], burning, 0.1);
+            all.push(count());
+        }
+        f15.dispose();
+        return all;
+    });
+    assert.deepEqual(seen, [[0, 0], [2, 0], [0, 4], [0, 0]]); // two engines, and each plume has a core and a glow
+});
+
 test('one switch turns all of it off, and the browser remembers', async () => {
     await on.more(page, 'Effects');
     const dialog = page.locator('#effects_choice');

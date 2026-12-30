@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Double
 import { unseen, versionFor } from './lod.js';
 import { piecesOf } from './model.js';
 import { SHAPES } from './shapes.js';
+import { wiredOf } from './wire.js';
 
 // By the force identifier: friendly, opposing, and all others.
 const TEAM = { blue: 0x3f8fe8, red: 0xe5533f, neutral: 0xe0b64a };
@@ -18,8 +19,17 @@ export function buildPlane(id, team) {
         disc: new MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false, side: DoubleSide }),
         flame: new MeshBasicMaterial({ color: 0xffb25a, transparent: true, opacity: 0.75 }),
         fire: new MeshBasicMaterial({ color: 0xff7a1e, transparent: true, opacity: 0.8, depthWrite: false }),
+        wire: new MeshBasicMaterial({ color, transparent: true, depthWrite: false }),
     };
-    let gone = false, model = null;
+    looks.wire.userData.wire = { length: (s.tail - s.nose) * k };
+    // Afterburners of the hologram.
+    for (const core of [false, true]) {
+        const look = looks[core ? 'core' : 'glow'] = new MeshBasicMaterial({ color, transparent: true, depthWrite: false });
+        look.userData.plume = { core, length: 1 };
+    }
+    let gone = false, model = null, wired = false;
+    const added = []; // { mesh, geometry } of what is solid and not in the model
+    const dress = (mesh, geometry) => { mesh.geometry = wired ? wiredOf(geometry) : geometry; mesh.material = wired ? looks.wire : looks.body; };
     const surfaces = []; // { mesh, piece, angle }
     const whole = new Mesh(new BufferGeometry(), looks.body); // the solid pieces in one, for when it is small in the window
     whole.visible = false;
@@ -47,6 +57,7 @@ export function buildPlane(id, team) {
         mesh.position.set(x, y, z);
         to.add(mesh);
         own.push(geometry);
+        if (material === looks.body) added.push({ mesh, geometry });
         return mesh;
     };
     const lying = geometry => geometry.rotateX(-Math.PI / 2); // from along y to along -z
@@ -67,9 +78,18 @@ export function buildPlane(id, team) {
 
     const flames = both(s.jets).map(([x, y, z, r]) => {
         const flame = add(lying(new ConeGeometry(r * 0.75, r * 8, 12)).rotateY(Math.PI), looks.flame, x, y, z + r * 4);
-        flame.visible = false;
-        return flame;
+        const plume = new Group();
+        plume.position.set(x, y, z);
+        for (const [look, wide, long] of [[looks.glow, 1.05, 20], [looks.core, 0.55, 13]]) {
+            const mesh = add(jetOf(wide), look, 0, 0, 0, plume);
+            mesh.scale.set(r, r, r * long);
+        }
+        plane.add(plume);
+        flame.visible = plume.visible = false;
+        return { flame, plume };
     });
+    let burning = false;
+    const light = () => { for (const { flame, plume } of flames) { flame.visible = burning && !wired; plume.visible = burning && wired; } };
 
     // Spinning propellers: blades to be seen when slow, a disc when fast.
     const order = both(s.props).sort((a, b) => a[0] - b[0]).map(([x, y, z, r]) => {
@@ -120,10 +140,19 @@ export function buildPlane(id, team) {
                 fire.visible = troubles.some(t => t.burning && t.engine === i + 1);
                 fire.scale.set(0.8 + 0.4 * Math.random(), 0.8 + 0.4 * Math.random(), 0.7 + 0.6 * Math.random());
             });
-            for (const flame of flames) {
-                flame.visible = afterburner;
+            burning = afterburner;
+            light();
+            for (const { flame, plume } of flames) {
                 flame.scale.z = 0.85 + 0.3 * Math.random();
+                plume.scale.z = 0.95 + 0.1 * Math.random();
             }
+        },
+        // As a hologram of lines, or solid.
+        hologram(on) {
+            if (on === wired) return;
+            wired = on;
+            for (const { mesh, geometry } of added) dress(mesh, geometry);
+            light();
         },
         // Draws no more of the model than can be seen, with so many pixels of the picture for each of its metres.
         detail(pixels) {
@@ -132,10 +161,13 @@ export function buildPlane(id, team) {
             const still = surfaces.every(({ piece, angle }) => !piece.reach || unseen(2 * piece.reach * Math.abs(Math.sin(angle / 2)), pixels));
             const one = still && versionFor(model.whole, pixels);
             whole.visible = Boolean(one);
-            if (one) whole.geometry = one.geometry;
+            if (one) dress(whole, one.geometry);
             for (const { mesh, piece } of surfaces) {
                 mesh.visible = Boolean(piece.disc) || !one;
-                if (mesh.visible) mesh.geometry = versionFor(piece.versions, pixels).geometry;
+                if (!mesh.visible) continue;
+                const { geometry } = versionFor(piece.versions, pixels);
+                if (piece.disc) mesh.geometry = geometry;
+                else dress(mesh, geometry);
             }
         },
         // The pieces of the model stay, for the next aircraft of its kind.
@@ -157,6 +189,18 @@ const OTHERS = { groundVehicle: 'tank', amphibiousVehicle: 'amphibious', surface
 // A platform of another program: { kind, team, entityType }.
 export function buildContact({ kind, team, entityType }) {
     return buildPlane(OTHERS[kind] ?? LIKE[entityType.split('.')[3]] ?? 'f16', team);
+}
+
+// The skin of a jet from z 0 to 1, open at the front, that gets thinner and swells a little between its knots.
+function jetOf(wide) {
+    const geometry = new CylinderGeometry(1, 1, 1, 20, 40, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5), { array } = geometry.attributes.position;
+    for (let i = 0; i < array.length; i += 3) {
+        const z = array[i + 2], r = wide * (1 - Math.min(1, z)) ** 0.7 * (1 - 0.14 * Math.cos(z * 31.4));
+        array[i] *= r;
+        array[i + 1] *= r;
+    }
+    geometry.computeVertexNormals();
+    return geometry;
 }
 
 // Several shapes without an index in one.
