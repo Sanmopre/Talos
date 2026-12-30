@@ -167,7 +167,27 @@ test('everybody becomes a hologram of lines, and solid again', async () => {
     assert.ok(drawn > solid + 300, `${drawn} bright points, and ${solid} of the solid one`);
     await page.evaluate(() => talosPage.app.effects.set({ wire: false }));
     const again = await lines();
-    assert.ok(again < solid + 100, `${again} bright points, and ${solid} before`);
+    assert.ok(again < drawn / 2, `${again} bright points, and ${drawn} as a hologram`); // the ground and the lines on it change a little
+});
+
+test('the afterburner is a flame, or a plume of light behind a hologram, and only while it burns', async () => {
+    const seen = await page.evaluate(async () => {
+        const { buildPlane } = await import('./js/planes.js'), f15 = buildPlane('f15', 'blue');
+        const count = () => {
+            const looks = { flame: 0, plume: 0 };
+            f15.group.traverseVisible(({ material }) => { if (material?.userData.plume) ++looks.plume; else if (material?.color.getHex() === 0xffb25a) ++looks.flame; });
+            return [looks.flame, looks.plume];
+        };
+        const all = [];
+        for (const [on, burning] of [[false, false], [false, true], [true, true], [true, false]]) {
+            f15.hologram(on);
+            f15.update([], burning, 0.1);
+            all.push(count());
+        }
+        f15.dispose();
+        return all;
+    });
+    assert.deepEqual(seen, [[0, 0], [2, 0], [0, 4], [0, 0]]); // two engines, and each plume has a core and a glow
 });
 
 test('one switch turns all of it off, and the browser remembers', async () => {

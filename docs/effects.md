@@ -42,9 +42,9 @@ Drag to turn it. **Put together** closes it up again, and ++escape++ ends it. Th
 
 ## Everybody as a hologram
 
-Switch on **More > Effects > Everybody as a hologram**, and all 3D models on the map become see-through lines of light: aircraft, ships, vehicles and missiles. They keep the colour of their side, and a pulse of light runs from nose to tail. Or say "holograms on" and "holograms off" to [Talos](assistant.md).
+Switch on **More > Effects > Everybody as a hologram**, and all 3D models on the map become see-through lines of light: aircraft, ships, vehicles and missiles. They keep the colour of their side, and a pulse of light runs from nose to tail. An afterburner becomes a plume with bright rings, and the trail a way of light with a rung for each eighth of a second of flight. Or say "holograms on" and "holograms off" to [Talos](assistant.md).
 
-![An F-15 as lines of light over the coast of Huelva](images/wireframe.jpg "The same F-15, but from a film.")
+![An F-16 as lines of light, with its afterburner lit](images/wireframe.jpg "The same F-16, but from a film.")
 
 It is off until you ask for it. Infrared pictures always show solid shapes, because that is where the warmth is.
 

@@ -275,15 +275,18 @@ export class World {
         const trail = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, side: DoubleSide, depthWrite: false }));
         trail.geometry.setAttribute('position', new BufferAttribute(new Float32Array(LONGEST * 6), 3).setUsage(DynamicDrawUsage));
         trail.geometry.setAttribute('color', new BufferAttribute(new Float32Array(LONGEST * 8), 4).setUsage(DynamicDrawUsage));
+        trail.geometry.setAttribute('lane', new BufferAttribute(new Float32Array(LONGEST * 4), 2).setUsage(DynamicDrawUsage)); // the side, -1 or 1, and when, s
         trail.geometry.setIndex(Array.from({ length: LONGEST - 1 }, (_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 2, 2 * i + 1, 2 * i + 3]).flat());
         trail.frustumCulled = false;
+        const way = new MeshBasicMaterial({ vertexColors: true, transparent: true, side: DoubleSide, depthWrite: false });
+        way.userData.trail = true;
         const mast = new LineSegments(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(6), 3)), new LineBasicMaterial({ color: colour, transparent: true, opacity: 0.55 }));
         mast.frustumCulled = false;
         this.#scene.add(group, trail, mast);
         const label = this.#label('', 'plane');
         label.dataset.team = aircraft.team;
         label.classList.toggle('contact', !aircraft.model);
-        this.#planes.set(name, { group, shape, trail, mast, label, colour, ribbon: [] });
+        this.#planes.set(name, { group, shape, trail, mast, label, colour, ribbon: [], looks: [trail.material, way] });
     }
 
     remove(name) {
@@ -665,21 +668,24 @@ export class World {
         if (ribbon.length > LONGEST - 1) ribbon.splice(0, ribbon.length - LONGEST + 1);
         // The aircraft is drawn a moment in the past: leave out what it has not reached yet.
         const shown = Date.now() - this.fleet.clock - this.fleet.lag;
-        const p = trail.geometry.attributes.position.array, c = trail.geometry.attributes.color.array;
+        const p = trail.geometry.attributes.position.array, c = trail.geometry.attributes.color.array, l = trail.geometry.attributes.lane.array;
+        trail.material = plane.looks[this.holograms ? 1 : 0];
+        plane.since ??= shown;
         const strong = BROKEN[aircraft.smoke?.at(-1)?.colour] && shown - aircraft.smokedAt < 1000 ? 0 : 0.75; // it would hide what comes out of a broken aircraft
         let n = 0;
-        const put = (at, wing, age) => {
-            const half = Math.max(plane.shape.span * 0.1, eye.distanceTo(at) * 0.0022);
+        const put = (at, wing, age, time) => {
+            const half = Math.max(plane.shape.span * (this.holograms ? 0.2 : 0.1), eye.distanceTo(at) * 0.0022);
             for (const side of [-half, half]) {
                 p.set([at.x + wing.x * side, at.y + wing.y * side, at.z + wing.z * side], 3 * n);
                 c.set([colour.r, colour.g, colour.b, strong * (1 - age) ** 1.5], 4 * n);
+                l.set([Math.sign(side), (time - plane.since) / 1000], 2 * n);
                 ++n;
             }
         };
         const tail = plane.shape.length * plane.zoom * 0.5; // it starts there, so that it hides nothing of the aircraft
-        for (const s of ribbon) if (s.time < shown && s.at.distanceTo(group.position) > tail) put(s.at, s.wing, Math.min(1, (shown - s.time) / (LONGEST * 420)));
-        put(new Vector3(0, 0, tail).applyQuaternion(group.quaternion).add(group.position), new Vector3(1, 0, 0).applyQuaternion(group.quaternion), 0);
-        trail.geometry.attributes.position.needsUpdate = trail.geometry.attributes.color.needsUpdate = true;
+        for (const s of ribbon) if (s.time < shown && s.at.distanceTo(group.position) > tail) put(s.at, s.wing, Math.min(1, (shown - s.time) / (LONGEST * 420)), s.time);
+        put(new Vector3(0, 0, tail).applyQuaternion(group.quaternion).add(group.position), new Vector3(1, 0, 0).applyQuaternion(group.quaternion), 0, shown);
+        trail.geometry.attributes.lane.needsUpdate = trail.geometry.attributes.position.needsUpdate = trail.geometry.attributes.color.needsUpdate = true;
         trail.geometry.setDrawRange(0, Math.max(0, (n / 2 - 1) * 6));
         trail.geometry.userData.used = n;
     }

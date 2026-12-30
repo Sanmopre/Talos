@@ -3,7 +3,7 @@ import { Cesium } from './cesium.js';
 
 const { BlendingState, BoundingSphere, Buffer, BufferUsage, Color, ComponentDatatype, DrawCommand, IndexDatatype, Matrix4, Pass, PrimitiveType, RenderState, ShaderProgram, VertexArray } = Cesium;
 const OUTSIDE = -1; // Cesium's Intersect.OUTSIDE
-const PLACES = { position: 0, normal: 1, color: 2, size: 3, wire: 4 };
+const PLACES = { position: 0, normal: 1, color: 2, size: 3, wire: 4, lane: 5 };
 
 const VERTEX = `
 in vec3 position;
@@ -30,6 +30,17 @@ flat out float v_strong;
 out float v_long;
 out float v_deep;
 #endif
+#ifdef PLUME
+in vec3 normal;
+uniform float u_size;
+out vec3 v_normal;
+out vec3 v_eye;
+out float v_long;
+#endif
+#ifdef TRAIL
+in vec2 lane;
+out vec2 v_lane;
+#endif
 void main() {
     gl_Position = czm_modelViewProjection * vec4(position, 1.0);
 #ifdef LIT
@@ -44,6 +55,14 @@ void main() {
     v_long = (position.z + u_offset.z) / u_size;
     // How far behind the middle of the whole, in lengths of it.
     v_deep = ((czm_modelView * vec4(-u_offset, 1.0)).z - there.z) / (u_size * length(czm_modelView[0].xyz));
+#endif
+#ifdef PLUME
+    v_normal = mat3(czm_modelView) * normal;
+    v_eye = -(czm_modelView * vec4(position, 1.0)).xyz;
+    v_long = position.z / u_size;
+#endif
+#ifdef TRAIL
+    v_lane = lane;
 #endif
 #ifdef COLOURS
     v_colour = color;
@@ -88,6 +107,34 @@ vec4 hologram(vec3 colour) {
     return vec4(mix(colour, vec3(1.0), 0.45 * line * near + 0.5 * pulse), min(alpha, 1.0));
 }
 #endif
+#ifdef PLUME
+in vec3 v_normal;
+in vec3 v_eye;
+in float v_long;
+uniform float u_time;
+uniform float u_core;
+// An afterburner of light: a white core in a glow of its colour, with bright knots that stand behind the nozzle and rings that run away from it.
+vec4 plume(vec3 colour) {
+    float thick = abs(dot(normalize(v_normal), normalize(v_eye))), fade = pow(clamp(1.0 - v_long, 0.0, 1.0), 1.4);
+    float knots = pow(0.5 + 0.5 * cos(v_long * 31.4), 3.0), rings = pow(0.5 + 0.5 * cos((v_long * 9.0 - max(u_time, 0.0) * 2.5) * 6.2832), 10.0);
+    float alpha = u_core > 0.5 ? fade * sqrt(thick) * (0.7 + 0.3 * knots) : fade * (0.18 + 0.4 * thick * thick + 0.6 * rings);
+    return vec4(mix(colour, vec3(1.0), u_core > 0.5 ? 0.55 + 0.45 * knots : 0.35 * rings), min(alpha, 1.0));
+}
+#endif
+#ifdef TRAIL
+in vec2 v_lane;
+uniform float u_time;
+// A way of light: two thin rails, eight rungs for each second of flight, and pulses that run back along it.
+vec4 trail(vec4 colour) {
+    vec2 slope = max(fwidth(v_lane), vec2(1e-6));
+    float rail = (1.0 - abs(v_lane.x)) / slope.x / czm_pixelRatio, rung = abs(fract(v_lane.y * 8.0 + 0.5) - 0.5) / slope.y / 8.0 / czm_pixelRatio;
+    float narrow = smoothstep(2.0, 8.0, 1.0 / slope.x); // from far away it is one line
+    float lines = mix(0.8, max(1.0 - smoothstep(0.6, 1.8, rail), 0.45 * exp(-rail * 0.35)), narrow);
+    lines = max(lines, 0.55 * narrow * (1.0 - smoothstep(0.5, 1.5, rung)) * smoothstep(6.0, 20.0, 0.125 / slope.y));
+    float pulse = u_time < 0.0 ? 0.0 : pow(fract((v_lane.y + u_time * 6.0) / 6.0), 24.0);
+    return vec4(mix(colour.rgb, vec3(1.0), (0.12 + 0.5 * pulse) * lines), colour.a * min(1.0, 0.1 + lines + 0.25 * pulse));
+}
+#endif
 void main() {
     vec4 colour = u_colour;
 #ifdef WIRE
@@ -95,6 +142,12 @@ void main() {
 #endif
 #ifdef COLOURS
     colour *= v_colour;
+#endif
+#ifdef PLUME
+    colour = plume(colour.rgb);
+#endif
+#ifdef TRAIL
+    colour = trail(colour);
 #endif
 #ifdef DOTS
     colour.a *= 1.0 - smoothstep(0.06, 0.5, length(gl_PointCoord - 0.5));
@@ -169,12 +222,14 @@ export class Stage {
     }
 
     #command(object, context) {
-        const { material } = object, { transparent, vertexColors, isMeshLambertMaterial: lit, isPointsMaterial: dots, userData: { wire } } = material;
-        const defines = `${lit ? '#define LIT\n' : ''}${vertexColors ? '#define COLOURS\n' : ''}${dots ? '#define DOTS\n' : ''}${wire ? '#define WIRE\n' : ''}`;
+        const { material } = object, { transparent, vertexColors, isMeshLambertMaterial: lit, isPointsMaterial: dots, userData: { wire, plume, trail } } = material;
+        const defines = `${lit ? '#define LIT\n' : ''}${vertexColors ? '#define COLOURS\n' : ''}${dots ? '#define DOTS\n' : ''}${wire ? '#define WIRE\n' : ''}${plume ? '#define PLUME\n' : ''}${trail ? '#define TRAIL\n' : ''}`;
         const colour = new Color();
         const u_colour = () => { const { color: { r, g, b }, opacity } = material; return Object.assign(colour, { red: r, green: g, blue: b, alpha: opacity }); };
         const uniformMap = { u_colour, u_up: () => this.up, u_sun: () => this.sun, u_heat: () => this.heat };
         if (wire) Object.assign(uniformMap, { u_offset: () => object.position, u_size: () => wire.length, u_time: () => this.time });
+        if (plume) Object.assign(uniformMap, { u_size: () => plume.length, u_core: () => (plume.core ? 1 : 0), u_time: () => this.time });
+        if (trail) uniformMap.u_time = () => this.time;
         return new DrawCommand({
             owner: this, cull: false, modelMatrix: new Matrix4(), boundingVolume: new BoundingSphere(), uniformMap,
             primitiveType: object.isPoints ? PrimitiveType.POINTS : object.isLineSegments ? PrimitiveType.LINES : object.isLine ? PrimitiveType.LINE_STRIP : PrimitiveType.TRIANGLES,
