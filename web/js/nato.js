@@ -20,20 +20,22 @@ const KINDS = {
     groundVehicle: [LAND, '000000', { 1: '120200', 2: '120101', 3: '120103', 4: '110900', 5: '110900', 6: '140100', 7: '140100', 8: '140100', 9: '140100', 28: '110500' }],
     surfaceVessel: [SEA, '110000', {
         1: '120100', 2: '120202', 3: '120202', 4: '120203', 5: '120203', 6: '120204', 7: '120500', 8: '120400', 9: '120307', 10: '120307', 11: '120308',
-        12: '120100', 13: '120202', 20: '120206', 50: '120204', 51: '120201', 52: '120202', 54: '120302', 80: '140000', 81: '140000', 82: '140000',
+        12: '120100', 13: '120202', 20: '120206', 50: '120204', 51: '120201', 52: '120202', 54: '120302', 80: '140000', 81: '140000', 82: '140000', 83: '140000', 84: '140000', 85: '140000', 86: '140000',
     }],
     submersibleVessel: [BELOW, '110100', {}],
     spacecraft: [SPACE, '110100', {}],
 };
+// Our own ships and vehicles by their shape: the category of the DIS type.
+const SHAPES = { frigate: 6, patrol: 7, tank: 1, carrier: 2, truck: 7, offroad: 6 };
 KINDS.amphibiousVehicle = KINDS.groundVehicle;
 
 // The code of the symbol for an aircraft or contact, 20 digits.
 export function codeOf({ model, team, kind, entityType = '' }) {
     let [set, entity] = [UNKNOWN, '000000'];
-    if (model) [set, entity] = [AIR, MODELS[model.id] ?? CATEGORIES[model.category] ?? '110000'];
+    if (model && !kind) [set, entity] = [AIR, MODELS[model.id] ?? CATEGORIES[model.category] ?? '110000'];
     else if (KINDS[kind]) {
         const [its, usual, special] = KINDS[kind];
-        [set, entity] = [its, special[entityType.split('.')[3]] ?? usual];
+        [set, entity] = [its, special[model ? SHAPES[model.shape] ?? 80 : entityType.split('.')[3]] ?? usual];
     }
     return `100${SIDES[team] ?? SIDES.neutral}${set}0000${entity}0000`;
 }

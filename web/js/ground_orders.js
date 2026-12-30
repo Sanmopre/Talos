@@ -5,6 +5,7 @@
 // To add something here, write a function (app, spot) that returns such combo boxes and put it into OFFERS. Leave out what cannot be used now, so that
 // the menu stays short.
 import { form } from './forms.js';
+import { surfaceHere } from './surface_orders.js';
 
 const SIZES = { small: 'Small', medium: 'Medium', large: 'Large' };
 
@@ -19,7 +20,7 @@ const explosions = () => ({
     },
 });
 
-const OFFERS = [explosions];
+const OFFERS = [surfaceHere, explosions];
 
 // spot: { lat, lon }. Whoever finds out more about it may set its `name` and `about`, lines of text for the top of the menu, and call `changed`.
 export function groundOrders(app, spot, changed) {

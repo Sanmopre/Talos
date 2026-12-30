@@ -32,7 +32,7 @@ export function fill(select, aircraft, app) {
 export const RIVALS = '<option value="red">Red team</option><option value="blue">Blue team</option><option value="all">All the others</option>';
 
 // The names of a side, as chosen from RIVALS.
-export const side = (app, choice) => others(app).filter(a => choice === 'all' || a.team === choice).map(a => a.name);
+export const side = (app, choice) => others(app).filter(a => (choice === 'all' && !app.fleet.ships.has(a.name)) || a.team === choice).map(a => a.name);
 export const otherSide = app => ({ blue: 'red', red: 'blue' })[app.fleet.aircraft.get(app.names()[0])?.team] ?? 'all';
 
 // A button that marks one point on the ground. Returns { at }.

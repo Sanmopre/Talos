@@ -6,6 +6,9 @@ const KEEP = 4; // positions kept for each aircraft, to draw smoothly between th
 export class Fleet extends EventTarget {
     aircraft = new Map();
     contacts = new Map(); // platforms of other programs: { name, kind, team, source, entityType, marking, instruments, ... }
+    surface = new Map();  // our ships and ground vehicles: { name, kind, model, team, instruments, duty, gauges, troubles, ... }
+    ships = new Map();    // civilian ships, simulated or heard by an AIS receiver: what each says about itself (talos.AisData), by name. They are contacts too
+    sea = null;           // what surfaceManager says: { models, traffic, aisArea, aisStatus, aisFeed }, or null without one
     models = [];
     weather = { windFromDeg: 0, windKt: 0, turbulence: 0, clouds: [], precipitation: 'none', precipitationMmH: 0, visibilityKm: 0, fogTopFt: 0, fogVisibilityM: 300, seaState: 3 };
     #dayTime = { unixSeconds: Date.now() / 1000, frozen: false, since: Date.now() };
@@ -128,6 +131,7 @@ export class Fleet extends EventTarget {
                 this.#tell('fired', { from: from || name, target, missile, at: placeOf(location) });
             },
         });
+        await this.#watchSurface(fleetBus);
         this.connected = true;
         this.#tell('connected');
         return this;
@@ -137,14 +141,80 @@ export class Fleet extends EventTarget {
         this.sen.close();
     }
 
-    // An aircraft or a contact.
+    // An aircraft, a ship or vehicle, or a contact.
     find(name) {
-        return this.aircraft.get(name) ?? this.contacts.get(name);
+        return this.aircraft.get(name) ?? this.surface.get(name) ?? this.contacts.get(name);
+    }
+
+    // surfaceManager is on the bus of fleetManager. A TALOS without one has no ships and vehicles.
+    async #watchSurface(fleetBus) {
+        let bus = null;
+        const manager = (_, values) => {
+            this.sea = { ...this.sea, ...values };
+            if (values.surfaceBus && !bus) this.#watchUnits(bus = values.surfaceBus).catch(error => console.error('Ships and vehicles are missing.', error));
+            this.#tell('sea');
+        };
+        await this.sen.watch('surfaceManager', `SELECT talos.SurfaceManager FROM ${fleetBus}`, {
+            added: manager, changed: manager,
+            event: (name, event, [text]) => this.#tell('news', { name: 'Ships and vehicles', text }),
+        });
+    }
+
+    async #watchUnits(bus) {
+        const taken = (unit, { track, ...values }, time) => {
+            Object.assign(unit, values);
+            if (!track) return;
+            unit.parts = [{ part: 'primaryTurretNumber1', metric: 'azimuth', value: track.turretDeg * RAD }, { part: 'primaryGunNumber1', metric: 'elevation', value: track.gunDeg * RAD }];
+            if (time === undefined) unit.instruments = track;
+            else this.#sample(unit, track, time);
+        };
+        await this.sen.watch('surface', `SELECT talos.SurfaceUnit FROM ${bus}`, {
+            rateHz: this.rateHz,
+            added: (name, values) => {
+                const unit = { name, samples: [], trail: [], kind: values.model.kind === 'ship' ? 'surfaceVessel' : 'groundVehicle', source: 'TALOS' };
+                taken(unit, values);
+                this.surface.set(name, unit);
+                this.#tell('surfaceAdded', name);
+            },
+            removed: name => { this.surface.delete(name); this.#tell('surfaceRemoved', name); },
+            changed: (name, values, time) => {
+                const unit = this.surface.get(name);
+                if (unit) taken(unit, values, time);
+                if (unit && values.troubles) this.#tell('surfaceTroubles', name);
+            },
+            event: (name, event, [text]) => this.#tell('news', { name, text }),
+        });
+        await this.sen.watch('ships', `SELECT talos.AisShip FROM ${bus}`, {
+            events: false,
+            added: (name, { data }) => { this.ships.set(name, data); this.#tell('shipChanged', name); },
+            changed: (name, { data }) => { if (data && this.ships.has(name)) this.ships.set(name, data); },
+            removed: name => this.ships.delete(name),
+        });
+    }
+
+    // Commands to one ship or vehicle: steer, followRoute, follow, ... Answers { accepted, message }.
+    orderUnit(name, method, ...args) {
+        return this.sen.invoke('surface', name, method, ...args);
+    }
+
+    // Commands to surfaceManager: spawn, remove, setTraffic, setAisArea.
+    askSea(method, ...args) {
+        return this.sen.invoke('surfaceManager', 'surfaceManager', method, ...args);
+    }
+
+    // start: { name, model, latitudeDeg, longitudeDeg, headingDeg, speedKt, team }
+    spawnUnit(start) {
+        return this.askSea('spawn', { headingDeg: 0, speedKt: 0, team: 'neutral', ...start });
     }
 
     // The contacts that are not commanded from here. The aircraft of another fleet are, so they are among the aircraft already.
     get others() {
         return [...this.contacts.values()].filter(c => !this.aircraft.has(c.name));
+    }
+
+    // Of these the ones that nobody here simulates or shows: neither our ships and vehicles nor civilian ships.
+    get strangers() {
+        return this.others.filter(c => !this.surface.has(c.name) && !this.ships.has(c.name));
     }
 
     // Commands to one aircraft: flyHeading, setAltitude, flyRoute, ... Answers { accepted, message }.

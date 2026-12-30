@@ -3,8 +3,12 @@
 import { placeText } from './chart.js';
 import { groundOrders } from './ground_orders.js';
 import { orders } from './orders.js';
+import { unitOrders } from './surface_orders.js';
 
 const EDGE = 12; // px that stay free around it
+
+// What the chosen aircraft can do about somebody, all in one combo box.
+const about = all => Object.fromEntries(Object.entries(all).map(([name, parts]) => [name, Object.fromEntries(Object.values(parts).flatMap(Object.entries).filter(([, o]) => o.whom).map(([id, o]) => [`${name} ${id}`, o]))]).filter(([, list]) => Object.keys(list).length));
 
 export class Menu {
     #app;
@@ -36,23 +40,23 @@ export class Menu {
     get contact() { return this.#contact; }
     get shown() { return !this.#$('menu').hidden; }
 
-    // Opens it at this point of the window for the chosen aircraft, or for sending them after `contact`.
+    // Opens it at this point of the window for the chosen aircraft, or for sending them after `contact`. A ship or vehicle of ours has orders of its own.
     open(x, y, contact = null) {
-        const $ = this.#$, names = this.#app.names();
+        const $ = this.#$, names = this.#app.names(), unit = contact && this.#app.fleet.surface.has(contact);
         if (!this.shown) this.#before = document.activeElement;
         this.#app.stopPlacing();
         this.#contact = contact;
         this.#spot = null;
         this.#for = names.join();
         const ours = names.length === 1 ? names[0] : `${names.length} aircraft`;
-        $('menu_who').textContent = !contact ? ours : names.length ? `${ours}, about ${contact}` : contact;
-        $('menu_who').title = names.join(', ');
+        $('menu_who').textContent = !contact ? ours : unit ? contact : names.length ? `${ours}, about ${contact}` : contact;
+        $('menu_who').title = unit ? '' : names.join(', ');
         $('menu_fly').hidden = $('menu_hologram').hidden = Boolean(contact) || names.length !== 1;
-        $('remove').hidden = Boolean(contact);
-        $('menu_note').textContent = contact && !names.length ? 'It belongs to another program and takes no orders. Choose aircraft of yours, and right-click it again to send them after it.' : '';
+        $('remove').hidden = Boolean(contact) && !unit;
+        $('menu_note').textContent = contact && !unit && !names.length ? 'It belongs to another program and takes no orders. Choose aircraft of yours, and right-click it again to send them after it.' : '';
         $('menu_note').hidden = !$('menu_note').textContent;
         $('menu_quick').hidden = false;
-        this.#choices(names.length > 0 ? orders(this.#app) : {});
+        this.#choices({ ...(unit && unitOrders(this.#app, contact)), ...(names.length > 0 && (unit ? { 'Aircraft': about(orders(this.#app)) } : orders(this.#app))) }, contact && !unit);
         this.#showAt(x, y);
     }
 
@@ -68,7 +72,7 @@ export class Menu {
             $('menu_who').title = '';
             $('menu_note').textContent = [placeText(spot), spot.about].filter(Boolean).join('\n');
             $('menu_note').hidden = false;
-            this.#choices(found.orders());
+            this.#choices(found.orders(), false);
         };
         // What Iris knows about the place comes a moment later. Whoever has picked something by then is not disturbed.
         const found = groundOrders(this.#app, spot, () => {
@@ -104,7 +108,8 @@ export class Menu {
     }
 
     // One combo box for each kind of order.
-    #choices(all) {
+    // about: only those orders that are about somebody else
+    #choices(all, about) {
         const boxes = [];
         for (const [name, parts] of Object.entries(all)) {
             const label = document.createElement('label'), select = document.createElement('select'), known = new Map();
@@ -113,7 +118,7 @@ export class Menu {
                 const group = part ? document.createElement('optgroup') : select;
                 if (part) group.label = part;
                 for (const [id, order] of Object.entries(list)) {
-                    if (this.#contact && !order.whom) continue;
+                    if (about && !order.whom) continue;
                     const option = new Option(order.off ? `${order.title} (${order.off})` : order.title, id);
                     option.disabled = Boolean(order.off);
                     known.set(id, order);
