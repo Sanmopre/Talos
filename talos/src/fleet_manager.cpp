@@ -32,6 +32,8 @@ constexpr double kInstrumentPeriod = 0.05; // s
 constexpr double kRunwayPeriod = 3;      // s
 constexpr double kRunwayRange = 40000;   // m
 
+constexpr std::size_t kMostPlaces = 8; // with a weather of their own
+
 constexpr const char* kAway = "a recording is playing, and the fleet waits until it is over";
 
 } // namespace
@@ -182,6 +184,28 @@ protected:
         return {true, "the weather has changed"};
     }
 
+    Reply setLocalWeatherImpl(const LocalWeather& place) override
+    {
+        if (const std::string wrong = whatIsWrong(place); !wrong.empty()) return {false, wrong};
+        LocalWeatherList places = places_;
+        const auto known = std::find_if(places.begin(), places.end(), [&](const LocalWeather& p) { return p.name == place.name; });
+        if (known != places.end()) *known = place;
+        else if (places.size() == kMostPlaces) return {false, "there can be " + std::to_string(kMostPlaces) + " places with a weather of their own"};
+        else places.push_back(place);
+        showPlaces(std::move(places));
+        return {true, "the weather of " + place.name + " is set"};
+    }
+
+    Reply removeLocalWeatherImpl(const std::string& name) override
+    {
+        LocalWeatherList places = places_;
+        const auto left = std::remove_if(places.begin(), places.end(), [&](const LocalWeather& p) { return p.name == name; });
+        if (left == places.end()) return {false, "no place called " + name + " has a weather of its own"};
+        places.erase(left, places.end());
+        showPlaces(std::move(places));
+        return {true, name + ": the weather is as everywhere else"};
+    }
+
     Reply setTimeImpl(const DayTime& time) override
     {
         if (!(time.unixSeconds >= kEarliest && time.unixSeconds <= kLatest)) return {false, "the date can be from 1950 to 2100"};
@@ -203,6 +227,16 @@ protected:
 private:
     using Flying = std::map<std::string, std::shared_ptr<SmartAircraftImpl>>;
 
+    void showPlaces(LocalWeatherList places)
+    {
+        places_ = std::move(places);
+        std::vector<flight::LocalWeather> felt;
+        for (const LocalWeather& p : places_) felt.push_back(toFlight(p));
+        fleet_->setLocalWeather(std::move(felt));
+        environment_->show(places_);
+        setNextLocalWeather(places_);
+    }
+
     // Whether there can be another aircraft, with this name.
     Reply canCome(const std::string& name) const
     {
@@ -218,7 +252,7 @@ private:
         if (const Reply reply = canCome(start.name); !reply.accepted) return reply;
         if (!airport) return {false, "there is no airport " + start.airport};
         const flight::Model& model = *fleet_->findModel(start.model);
-        const flight::Runway* chosen = flight::choose(*airport, start.runway, fleet_->weather().wind, 1.2 * (start.onFinal ? model.landingRun : model.takeOffRun));
+        const flight::Runway* chosen = flight::choose(*airport, start.runway, fleet_->weatherAt(airport->position()).wind, 1.2 * (start.onFinal ? model.landingRun : model.takeOffRun));
         if (!chosen) return {false, airport->code + " has no runway " + start.runway};
         const flight::Runway runway = *chosen;
         const Reply reply = put(start.name, model, start.team, [&]() -> flight::Aircraft& {
@@ -446,6 +480,7 @@ private:
     std::optional<Airports> airports_;
     std::optional<Contacts> contacts_;
     std::optional<Environment> environment_;
+    LocalWeatherList places_; // with a weather of their own
     std::shared_ptr<sen::ObjectSource> aircraftBus_, entityBus_, effectBus_, detonationBus_;
     std::shared_ptr<Detonations> detonations_;
     std::shared_ptr<Recordings> recordings_;

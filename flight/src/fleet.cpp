@@ -316,7 +316,7 @@ Aircraft& Fleet::spawnOn(const Runway& runway, const std::string& name, const st
     for (const auto& [other, a] : aircraft_)
         if (std::abs(a->state().position.lat - place.lat) < 0.01 && norm(offsetNed(a->state().position, place)) < 0.6 * (a->span() + 60))
             throw std::invalid_argument(other + " stands there already");
-    auto aircraft = std::make_unique<Aircraft>(name, *model, jsbsimRoot_, runway, along, weather_, ++seed_);
+    auto aircraft = std::make_unique<Aircraft>(name, *model, jsbsimRoot_, runway, along, weatherAt(place), ++seed_);
     return *(aircraft_[name] = std::move(aircraft));
 }
 
@@ -332,14 +332,44 @@ Aircraft& Fleet::spawn(const std::string& name, const std::string& modelId, cons
     if (start.calibrated < model->minSpeed || start.calibrated > model->maxSpeed)
         throw std::invalid_argument(model->name + " flies between " + std::to_string(int(std::lround(model->minSpeed / kKnot))) +
                                     " and " + std::to_string(int(std::lround(model->maxSpeed / kKnot))) + " kt");
-    auto aircraft = std::make_unique<Aircraft>(name, *model, jsbsimRoot_, start, weather_, ++seed_);
+    auto aircraft = std::make_unique<Aircraft>(name, *model, jsbsimRoot_, start, weatherAt(start.position), ++seed_);
     return *(aircraft_[name] = std::move(aircraft));
 }
 
 void Fleet::setWeather(const Weather& weather)
 {
     weather_ = weather;
-    for (auto& [name, a] : aircraft_) a->airframe().setWeather(weather);
+    blow();
+}
+
+void Fleet::setLocalWeather(std::vector<LocalWeather> places)
+{
+    places_ = std::move(places);
+    blow();
+}
+
+Weather Fleet::weatherAt(const GeoPoint& at) const
+{
+    Weather here = weather_;
+    for (const LocalWeather& place : places_)
+        if (const double share = place.share(at); share > 0) {
+            here.wind = here.wind + (place.weather.wind - here.wind) * share;
+            here.turbulence += (place.weather.turbulence - here.turbulence) * share;
+        }
+    return here;
+}
+
+// Every aircraft feels the air where it is.
+void Fleet::blow()
+{
+    sinceWind_ = 0;
+    for (auto& [name, a] : aircraft_) a->airframe().setWeather(weatherAt(a->state().position));
+}
+
+double LocalWeather::share(const GeoPoint& at) const
+{
+    const double border = clamp(0.2 * radius, 300, 4000), t = clamp((radius - distance(middle, at)) / border, 0, 1);
+    return t * t * (3 - 2 * t);
 }
 
 std::optional<Start> Fleet::behindTug(const std::string& name, const Model& glider, std::string& why)
@@ -351,11 +381,11 @@ std::optional<Start> Fleet::behindTug(const std::string& name, const Model& glid
     else if (tug->model().glider) why = "a glider cannot tow";
     else if (tug->model().minSpeed > most / 1.15) why = "this aircraft is too fast for a glider: only light ones can tow";
     else if (!towedBy(name).empty()) why = "it has a glider behind it already";
-    else if (weather_.turbulence > 3) why = "the air is too rough to tow a glider: the rope would break";
+    else if (weatherAt(tug->state().position).turbulence > 3) why = "the air is too rough to tow a glider: the rope would break";
     if (!why.empty()) return {};
     tug->pilot().takeTow(most);
     const State& s = tug->state();
-    if (s.calibrated > 1.04 * most || std::abs(s.roll) > 0.1 || std::abs(s.velocity.z) > 1 || norm(s.acceleration) > 0.15 + 0.4 * weather_.turbulence || s.position.alt > 0.95 * glider.ceiling) return {};
+    if (s.calibrated > 1.04 * most || std::abs(s.roll) > 0.1 || std::abs(s.velocity.z) > 1 || norm(s.acceleration) > 0.15 + 0.4 * weatherAt(s.position).turbulence || s.position.alt > 0.95 * glider.ceiling) return {};
     const Vec3 back = normalized(Vec3{s.velocity.x, s.velocity.y, 0}) * -(kRope + norm(tug->airframe().hook()) + 1);
     return Start{moved(s.position, back + Vec3{0, 0, -3}), s.heading, std::min(s.calibrated, glider.maxSpeed)};
 }
@@ -429,6 +459,7 @@ void Fleet::advance(double seconds)
         }
         stepRopes();
         terrain_.advance(Airframe::kStep);
+        if (!places_.empty() && (sinceWind_ += Airframe::kStep) >= 0.1) blow();
         for (auto& [name, a] : aircraft_) a->step(traffic, &terrain_);
         stepFlares();
         stepShots(traffic);
@@ -438,7 +469,7 @@ void Fleet::advance(double seconds)
 
 void Fleet::stepFlares()
 {
-    for (Flare& flare : flares_) flare.step(weather_.wind, Airframe::kStep);
+    for (Flare& flare : flares_) flare.step(weatherAt(flare.position).wind, Airframe::kStep);
     flares_.erase(std::remove_if(flares_.begin(), flares_.end(), [](const Flare& f) { return f.burnt(); }), flares_.end());
     for (auto& [name, a] : aircraft_)
         if (std::optional<Flare> flare = a->releaseFlare(Airframe::kStep)) {

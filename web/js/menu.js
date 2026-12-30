@@ -112,7 +112,7 @@ export class Menu {
             for (const [part, list] of Object.entries(parts)) {
                 const group = part ? document.createElement('optgroup') : select;
                 if (part) group.label = part;
-                for (const [id, order] of Object.entries(list)) {
+                for (const [id, order] of Object.entries(list ?? {})) {
                     if (this.#contact && !order.whom) continue;
                     const option = new Option(order.off ? `${order.title} (${order.off})` : order.title, id);
                     option.disabled = Boolean(order.off);

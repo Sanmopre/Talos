@@ -4,7 +4,8 @@
 //
 // To add something here, write a function (app, spot) that returns such combo boxes and put it into OFFERS. Leave out what cannot be used now, so that
 // the menu stays short.
-import { form } from './forms.js';
+import { form, number } from './forms.js';
+import { PLACE_KM, SKIES, placeAt, placeName, skyOver } from './skies.js';
 
 const SIZES = { small: 'Small', medium: 'Medium', large: 'Large' };
 
@@ -19,7 +20,29 @@ const explosions = () => ({
     },
 });
 
-const OFFERS = [explosions];
+// A weather of its own for this place. Finer than by these names it goes in More > World > Weather and time.
+const weather = ({ fleet }, spot) => {
+    const there = placeAt(fleet.localWeather, spot);
+    return {
+        'Weather here': {
+            '': there && { end: {
+                title: `End “${there.name}”`,
+                show: (app, box) => { form(box, '<button>As everywhere else</button>', async () => [await fleet.removeLocalWeather(there.name)]); },
+            } },
+            'A new one': Object.fromEntries(Object.entries(SKIES).map(([id, { name }]) => [id, {
+                title: name,
+                show: (app, box, at) => {
+                    form(box, `<label>Up to, km around <input name="radius" type="number" min="1" max="300" step="any" value="${PLACE_KM}" required></label><button>Set the weather here</button>`,
+                        async ({ radius }) => [await fleet.setLocalWeather({
+                            name: placeName(id, fleet.localWeather), latitudeDeg: at.lat, longitudeDeg: at.lon, radiusKm: number(radius, PLACE_KM), weather: skyOver(id, app.world.heightAt(at) / 0.3048),
+                        })]);
+                },
+            }])),
+        },
+    };
+};
+
+const OFFERS = [explosions, weather];
 
 // spot: { lat, lon }. Whoever finds out more about it may set its `name` and `about`, lines of text for the top of the menu, and call `changed`.
 export function groundOrders(app, spot, changed) {

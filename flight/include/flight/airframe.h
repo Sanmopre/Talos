@@ -64,6 +64,16 @@ struct Weather {
     double turbulence = 0;  // 0 calm .. 7 thunderstorm (MIL-F-8785C severity)
 };
 
+// The weather inside a circle, instead of the one everywhere else.
+struct LocalWeather {
+    GeoPoint middle;
+    double radius = 0; // m
+    Weather weather;
+
+    // How much of it there is at a place: 0 outside, 1 further inside, and in between a border that Iris draws just as wide.
+    double share(const GeoPoint& at) const;
+};
+
 struct Start {
     GeoPoint position;
     double heading = 0;     // rad

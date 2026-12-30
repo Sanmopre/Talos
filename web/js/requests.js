@@ -3,7 +3,7 @@
 import { kindOf, troublesOf } from './catalog.js';
 import { bearingTo, distanceBetween } from './fleet.js';
 import { called, rawWords, withDigits } from './phrases.js';
-import { DAY_TIMES, SKIES, dateText, skyOver, skyText, sunTime } from './skies.js';
+import { DAY_TIMES, GROUNDS, PLACE_KM, SKIES, dateText, placeName, skyOver, skyText, sunTime } from './skies.js';
 
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 const compass = degrees => COMPASS[Math.round(degrees / 45) % 8];
@@ -83,7 +83,7 @@ function rules(app, me) {
         const { windKt, windFromDeg, turbulence } = fleet.weather;
         const rough = turbulence >= 7 ? 'extreme' : turbulence >= 5 ? 'severe' : turbulence >= 3 ? 'moderate' : turbulence >= 1 ? 'light' : 'no';
         const sky = skyText(fleet.weather);
-        return `${windKt >= 1 ? `The wind is ${Math.round(windKt)} kt from the ${compass(windFromDeg)}` : 'The air is calm'}, with ${rough} turbulence${sky && `. In the sky: ${sky}`}`;
+        return `${windKt >= 1 ? `The wind is ${Math.round(windKt)} kt from the ${compass(windFromDeg)}` : 'The air is calm'}, with ${rough} turbulence${sky && `. In the sky: ${sky}`}${fleet.localWeather?.length ? `. ${listed(fleet.localWeather.map(p => p.name))} ${fleet.localWeather.length === 1 ? 'has a weather of its' : 'have a weather of their'} own` : ''}`;
     };
     const overview = () => {
         const all = ours();
@@ -131,6 +131,24 @@ function rules(app, me) {
     const set = async (weather, done) => { const reply = await fleet.setWeather({ ...fleet.weather, ...weather }); return reply.accepted ? done : reply.message; };
     // One of the kinds of weather. The fog lies on the ground that is in view.
     const sky = (id, done) => set(skyOver(id, SKIES[id].weather.fogTopFt ? groundInView() : 0), done);
+    // The same, but around one place: here, over an aircraft, a town or an airport.
+    const skyAt = async (id, where, km) => {
+        const names = /^(?:here|there)$/.test(where) ? null : who(where), one = names && fleet.find(names[0]);
+        const spot = /^(?:here|there)$/.test(where) ? app.world.centre : one ? at(one) : app.world.chart.find?.(where);
+        if (!spot) return null;
+        const reply = await fleet.setLocalWeather({
+            name: placeName(id, fleet.localWeather), latitudeDeg: spot.lat, longitudeDeg: spot.lon, radiusKm: km ? Number(km) : PLACE_KM,
+            weather: skyOver(id, (app.world.heightAt?.(spot) / 0.3048) || 0),
+        });
+        const over = one ? `over ${one.name}` : spot.name ? `over ${spot.name}` : 'here';
+        return reply.accepted ? `${{ rain: 'Rain', snow: 'Snow', hail: 'Hail', fog: 'Fog', overcast: 'Clouds', fair: 'Fair weather', storm: 'A storm', clear: 'A clear sky' }[id]} ${over}, up to ${km ?? PLACE_KM} km around` : reply.message;
+    };
+    const endPlaces = async (local, word) => {
+        const places = !local && !word ? [] : (fleet.localWeather ?? []).filter(p => !word || p.name.toLowerCase().startsWith(word));
+        if (!places.length) return local ? 'No place has such a weather of its own' : null;
+        for (const p of places) await fleet.removeLocalWeather(p.name);
+        return `${listed(places.map(p => p.name))} ${places.length === 1 ? 'is' : 'are'} over`;
+    };
     const groundInView = () => { const { centre } = app.world; return (centre && app.world.heightAt?.(centre) / 0.3048) || 0; };
     const setTime = async (time, done) => { const reply = await fleet.setTime(time); return reply.accepted ? done : reply.message; };
     const sunny = which => {
@@ -207,9 +225,18 @@ function rules(app, me) {
         [/^(?:stop|end|cancel) (?:the )?(?:scenario|fight|battle|show|display|air show)$/, () => (app.stopScenario() ? 'The scenario has stopped. The aircraft go on by themselves' : 'There is no scenario to stop')],
         [/^(?:start (?:a |the )?recording|record(?: this| it| everything)?|start to record)$/, () => (fleet.recorder.state === 'recording' ? 'I am recording already' : recorder(() => fleet.record(), 'Recording'))],
         [/^(?:stop|end) (?:the )?(?:recording|playing|replay|playback)$/, () => (fleet.recorder.state === 'idle' ? 'Nothing is being recorded' : recorder(() => fleet.stopRecorder(), 'Stopped, and kept'))],
+        // "End the storm" means the one over a place, if there is one; otherwise the weather of everywhere.
+        [/^(?:end|remove|stop|clear|delete) (?:the |all (?:the )?)?(local )?(?:(storm|rain|snow|hail|fog)s?|weather)(?: (?:over|at|in|around|above|near) (?:.+))?$/, endPlaces],
         [/^(?:calm (?:down )?the (?:wind|air|weather)|no wind|(?:make it|give me) (?:calm|good weather|calm air)|stop the wind)$/, () => set({ windKt: 0, turbulence: 0 }, 'The air is calm')],
         [/^(?:make|give me|start|i want) (?:a |some )?(?:storm|bad weather|rough air|turbulence)$/, () => sky('storm', 'A storm it is. The pilots will not thank you')],
         [/^(?:clear (?:the )?(?:weather|sky|skies|clouds|fog)|(?:make it|give me|i want) (?:a )?(?:clear|sunny)(?: sky| skies| weather)?|stop the (?:rain|snow|hail|storm|fog)|no (?:clouds|rain|snow|fog))$/, () => (fleet.weather.windKt > 30 || fleet.weather.turbulence > 1 ? set({ ...skyOver('clear'), windKt: 0, turbulence: 0 }, 'The sky is clear, and the air is calm') : sky('clear', 'The sky is clear'))],
+        [/^(?:make|let|put|give me|i want|start|set)(?: it)? (?:a |an |some |the )?(rain|snow|hail|fog|overcast|clouds|storm|clear sky|clear)(?: weather)? (?:over|at|in|around|above|near) (?:the )?(.+?)(?: (?:with|within|up to|for) (?:a radius of )?(\d{1,3}) (?:km|kilometres|kilometers)(?: around)?)?$|^(?:make|let|put|give me|i want|start|set)(?: it)? (?:a |an |some |the )?(rain|snow|hail|fog|overcast|clouds|storm|clear sky|clear) (here)$/,
+            (kind, where, km, kindHere, here) => skyAt({ clouds: 'overcast', 'clear sky': 'clear' }[kind ?? kindHere] ?? kind ?? kindHere, where ?? here, km)],
+        [/^(?:make|let|set|cover) (?:the )?ground (?:be |to )?(?:with )?(dry|wet|flooded|snow|snowy|white)$|^(?:put|i want|give me) (?:some )?(snow) on the ground$/, (how, snow) => {
+            const white = snow || /snow|white/.test(how);
+            return set(white ? { snowDepthCm: 15 } : { ground: how, snowDepthCm: how === 'wet' ? fleet.weather.snowDepthCm : 0 }, white ? 'There are 15 cm of snow on the ground' : `The ground is ${GROUNDS[how].toLowerCase()}`);
+        }],
+        [/^(?:melt the snow|(?:remove|clear|take away) (?:the )?snow(?: from the ground)?|let the ground (?:follow|be as) the weather)$/, () => set({ snowDepthCm: -1, ground: 'followsWeather' }, 'The ground is as the weather leaves it')],
         [/^(?:make it|let it|give me|i want|start|set the weather to) (?:be |some |a |an )*(rain|raining|rainy|snow|snowing|snowy|hail|hailing|fog|foggy|overcast|cloudy|fair|storm|stormy)(?: weather| sky)?$/, kind => {
             const id = { raining: 'rain', rainy: 'rain', snowing: 'snow', snowy: 'snow', hailing: 'hail', foggy: 'fog', cloudy: 'overcast', stormy: 'storm' }[kind] ?? kind;
             return sky(id, { rain: 'It is raining', snow: 'It is snowing', hail: 'It is hailing', fog: 'The fog is in', overcast: 'The sky is overcast', fair: 'Fair weather, with some clouds', storm: 'A storm it is. The pilots will not thank you' }[id]);

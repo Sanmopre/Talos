@@ -447,6 +447,63 @@ test('weather and the conversation with the commander', async () => {
     assert.match(await page.locator('#talk .you').first().textContent(), /<b>climb/);
 });
 
+test('a place gets a weather of its own', async () => {
+    await more('Weather and time');
+    const dialog = page.locator('#weather'), where = dialog.getByLabel('Where'), set = dialog.getByRole('button', { name: 'Set', exact: true });
+    assert.ok(!await dialog.getByLabel('Up to, km around').isVisible());
+    await where.selectOption({ label: 'New place, in the middle of the view' });
+    assert.ok(!await dialog.getByLabel('Date, UTC').isVisible(), 'the time is the same everywhere');
+    assert.ok(!await dialog.getByRole('button', { name: 'End this weather' }).isVisible());
+    await dialog.getByRole('button', { name: 'Storm' }).click();
+    await dialog.getByLabel('Up to, km around').fill('15');
+    await dialog.getByText('On the ground').click();
+    await dialog.getByLabel('Snow, cm').fill('5');
+    await dialog.getByLabel('Ground', { exact: true }).selectOption('puddles');
+    await shot('weather-place');
+    await set.click();
+    await fleet.until(() => fleet.localWeather.length === 1, 5);
+    const centre = await page.evaluate(() => ({ ...talosPage.world.centre })), near = (a, b) => assert.ok(Math.abs(a - b) < 0.05, `${a} instead of ${b}`);
+    const [storm] = fleet.localWeather;
+    near(storm.latitudeDeg, centre.lat);
+    near(storm.longitudeDeg, centre.lon);
+    assert.deepEqual([storm.name, storm.radiusKm, storm.weather.windKt, storm.weather.snowDepthCm, storm.weather.ground], ['Storm', 15, 45, 5, 'puddles']);
+    assert.equal(fleet.weather.windKt, 35, 'elsewhere it stays');
+    await shot('weather-map');
+
+    // Changed, and then ended.
+    await page.waitForFunction(() => talosPage.fleet.localWeather.length === 1);
+    await more('Weather and time');
+    assert.equal(await dialog.getByLabel('Snow, cm').inputValue(), '', 'it begins with everywhere');
+    await where.selectOption({ label: 'Storm' });
+    assert.equal(await dialog.getByLabel('Wind, kt').inputValue(), '45');
+    await dialog.getByLabel('Wind, kt').fill('30');
+    await set.click();
+    await fleet.until(() => fleet.localWeather[0].weather.windKt === 30, 5);
+    assert.equal(fleet.localWeather[0].latitudeDeg, storm.latitudeDeg);
+    await page.waitForFunction(() => talosPage.fleet.localWeather[0].weather.windKt === 30);
+    await more('Weather and time');
+    await where.selectOption({ label: 'Storm' });
+    await dialog.getByRole('button', { name: 'End this weather' }).click();
+    await fleet.until(() => fleet.localWeather.length === 0, 5);
+
+    // From the menu of a place, which can end it too.
+    await page.waitForFunction(() => talosPage.fleet.localWeather.length === 0);
+    const at = { lat: 47.5, lon: 12 }, open = () => page.evaluate(spot => talosPage.menu.openGround(400, 200, spot), at);
+    await open();
+    await choose('Weather here', 'Fog');
+    await page.locator('#orders').getByLabel('Up to, km around').fill('8');
+    await press('Set the weather here');
+    await fleet.until(() => fleet.localWeather.length === 1, 5);
+    assert.deepEqual([fleet.localWeather[0].name, fleet.localWeather[0].latitudeDeg, fleet.localWeather[0].radiusKm, fleet.localWeather[0].weather.windKt], ['Fog', 47.5, 8, 35]);
+    await closed();
+    await page.waitForFunction(() => talosPage.fleet.localWeather.length === 1);
+    await open();
+    await choose('Weather here', 'End “Fog”');
+    await press('As everywhere else');
+    await fleet.until(() => fleet.localWeather.length === 0, 5);
+    await closed();
+});
+
 test('the scenario starts from the page', async () => {
     await more('Scenario');
     assert.deepEqual(await page.locator('#play_which option').allTextContents(), ['Huelva: the big mock fight', 'Display team: seven with smoke']);

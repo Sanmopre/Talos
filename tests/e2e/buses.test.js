@@ -62,14 +62,14 @@ test('everything is on the bus that the configuration names', async () => {
         'my.heights': { heightManager: 'talos.HeightManager' },
         'my.views': { nose: 'iris.AttachView' },
         'my.environment': {
-            talos_metoc: 'netn.Service', talos_weather: 'netn.Weather', talos_sea: 'netn.WaterSurface', talos_fog: 'netn.TroposphereLayer', talos_time: 'ig_interface.CelestialSphere',
+            talos_metoc: 'netn.Service', talos_weather: 'netn.Weather', talos_land: 'netn.LandSurface', talos_sea: 'netn.WaterSurface', talos_fog: 'netn.TroposphereLayer', talos_time: 'ig_interface.CelestialSphere',
             talos_clouds_1: 'netn.TroposphereLayer', talos_clouds_2: 'netn.TroposphereLayer', talos_clouds_3: 'netn.TroposphereLayer',
         },
         'my.recordings': { recordingManager: 'talos.RecordingManager' },
         'ig.env': {}, 'ig.result': {}, 'talos.aircraft': {}, 'talos.control': {}, 'local.contacts': {},
     });
     // The weather and the time to begin with come from there too.
-    assert.deepEqual([fleet.weather.precipitation, fleet.weather.windKt, fleet.weather.seaState], ['rain', 10, 4]);
+    assert.deepEqual([fleet.weather.precipitation, fleet.weather.windKt, fleet.weather.seaState, fleet.weather.snowDepthCm, fleet.weather.ground], ['rain', 10, 4, 8, 'wet']);
     assert.ok(Math.abs(fleet.dayTime.unixSeconds - Date.parse('2026-06-21T10:00:30Z') / 1000) < 31);
     assert.equal(heard['my.detonations'].events[0][1], 'munitionDetonation');
     await stop();

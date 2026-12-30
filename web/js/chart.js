@@ -7,7 +7,7 @@ import { bearingTo, distanceBetween } from './fleet.js';
 
 const RAD = Math.PI / 180, FOOT = 0.3048, MILE = 1852;
 
-export const LAYERS = { grid: 'Grid', heights: 'Height lines', peaks: 'Highest points', airports: 'Airports', beacons: 'Radio beacons', towns: 'Towns', rings: 'Range rings' };
+export const LAYERS = { grid: 'Grid', heights: 'Height lines', peaks: 'Highest points', airports: 'Airports', beacons: 'Radio beacons', towns: 'Towns', rings: 'Range rings', weather: 'Local weather' };
 const KEPT = 'talos.layers';
 export const layers = Object.fromEntries(Object.keys(LAYERS).map(key => [key, true]));
 try { Object.assign(layers, JSON.parse(localStorage.getItem(KEPT))); } catch { /* nothing kept */ }
@@ -16,7 +16,7 @@ export function setLayer(key, on) {
     try { localStorage.setItem(KEPT, JSON.stringify(layers)); } catch { /* then only until the page closes */ }
 }
 
-const INK = { ...map, ring: colour.amber };
+const INK = { ...map, ring: colour.amber, weather: colour.cyan };
 const VERY = 40; // at most so many names of each kind, so that a slow computer keeps up
 // Up to which distance of the view, km, airports are shown, by their size.
 const REACH = { 1: 90, 2: 400, 3: 2200 };
@@ -145,6 +145,12 @@ export class Chart {
         this.#near.asked = -Infinity;
     }
 
+    // The town or airport of this name, however it is written: { name, lat, lon }, or nothing.
+    find(name) {
+        const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), wanted = plain(name);
+        return wanted && (this.#towns.find(t => plain(t.name) === wanted) ?? this.#airports.find(a => [a.code, a.name, a.name.replace(/ (International )?Airport$/, '')].some(n => plain(n) === wanted)));
+    }
+
     // The town or large airport that is nearest to a point: { name, lat, lon, metres }, or nothing before they are loaded.
     nearest(at) {
         const near = [...this.#towns, ...this.#airports.filter(a => a.size >= 2)].map(p => ({ name: p.name, lat: p.lat, lon: p.lon, metres: distanceBetween(p, at) }));
@@ -194,6 +200,7 @@ export class Chart {
         const now = performance.now();
         if (now - this.#near.asked > 400) this.#gather(now);
         pen.lineJoin = 'round';
+        if (layers.weather) this.#weather();
         if (layers.rings) this.#rings();
         const { airports, beacons, towns, peaks } = this.#near;
         // No name may cover a sign that comes later.
@@ -410,6 +417,26 @@ export class Chart {
             pen.lineTo(p.x - 4, p.y + 3);
             pen.closePath();
             pen.stroke();
+        }
+        pen.globalAlpha = 1;
+    }
+
+    // Where a place has a weather of its own: a fine dashed circle on the ground, with its name.
+    #weather() {
+        const world = this.#world, pen = this.#pen;
+        for (const p of world.fleet.localWeather) {
+            const centre = { lat: p.latitudeDeg, lon: p.longitudeDeg }, reach = p.radiusKm * 1000;
+            if (world.away > 60 * reach || distanceBetween(centre, world.centre) > reach + 4 * world.away) continue;
+            const alt = Math.max(0, world.heightAt(centre) || 0);
+            pen.strokeStyle = INK.weather;
+            pen.lineWidth = 1.2;
+            pen.globalAlpha = 0.6;
+            pen.setLineDash([2, 6]);
+            this.#round(centre, reach, alt);
+            pen.setLineDash([]);
+            pen.globalAlpha = 0.95;
+            const at = this.#at(...this.#off(centre, 0, reach), alt) ?? this.#at(centre.lat, centre.lon, alt);
+            if (at) this.#write([p.name.toUpperCase()], at, INK.weather, { middle: true, bold: true });
         }
         pen.globalAlpha = 1;
     }

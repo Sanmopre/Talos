@@ -7,7 +7,8 @@ export class Fleet extends EventTarget {
     aircraft = new Map();
     contacts = new Map(); // platforms of other programs: { name, kind, team, source, entityType, marking, instruments, ... }
     models = [];
-    weather = { windFromDeg: 0, windKt: 0, turbulence: 0, clouds: [], precipitation: 'none', precipitationMmH: 0, visibilityKm: 0, fogTopFt: 0, fogVisibilityM: 300, seaState: 3 };
+    weather = { windFromDeg: 0, windKt: 0, turbulence: 0, clouds: [], precipitation: 'none', precipitationMmH: 0, visibilityKm: 0, fogTopFt: 0, fogVisibilityM: 300, seaState: 3, snowDepthCm: -1, ground: 'followsWeather' };
+    localWeather = []; // places with a weather of their own: { name, latitudeDeg, longitudeDeg, radiusKm, weather }
     #dayTime = { unixSeconds: Date.now() / 1000, frozen: false, since: Date.now() };
     terrain = { connected: false, places: 0, questions: 0 }; // what is known of the ground from Iris
     flares = new Map();  // burning ones by name: { lat, lon, alt, velocity (m/s: north, east, down), time }
@@ -181,6 +182,15 @@ export class Fleet extends EventTarget {
         return this.sen.invoke('fleet', 'fleetManager', 'setWeather', { ...this.weather, ...change });
     }
 
+    // Gives a place a weather of its own, or changes the one with this name. What `weather` leaves out is as everywhere else.
+    setLocalWeather({ name, latitudeDeg, longitudeDeg, radiusKm, weather }) {
+        return this.sen.invoke('fleet', 'fleetManager', 'setLocalWeather', { name, latitudeDeg, longitudeDeg, radiusKm, weather: { ...this.weather, ...weather } });
+    }
+
+    removeLocalWeather(name) {
+        return this.sen.invoke('fleet', 'fleetManager', 'removeLocalWeather', name);
+    }
+
     // The date and time in the simulation, now: { unixSeconds, frozen }
     get dayTime() {
         const { unixSeconds, frozen, since } = this.#dayTime;
@@ -339,6 +349,7 @@ export class Fleet extends EventTarget {
             }
             if (values.models) this.models = values.models;
             if (values.weather) this.weather = values.weather;
+            if (values.localWeather) this.localWeather = values.localWeather;
             if (values.dayTime) this.#dayTime = { ...values.dayTime, since: Date.now() };
             if (values.terrain) this.terrain = values.terrain;
         }
