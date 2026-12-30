@@ -6,7 +6,7 @@ It is a small program next to TALOS that asks a language model what you meant. W
 
 ![An order that needs a language model, carried out by Qwen 3.5 4B on the same computer](images/commander.jpg "Both aircraft at their altitude, turning towards Innsbruck. The model behind it is Qwen 3.5 4B, on the same computer. The picture is from before the map became dark.")
 
-The commander takes what the [short orders](radio.md) cannot: several steps, places by name, questions, other languages. It speaks as [Talos](assistant.md), who does the simpler things without it. Next to **Radio** you see which model is listening, or **short orders only** when there is none.
+The commander takes what the [short orders](radio.md) cannot: several steps, places by name, questions, other languages. It speaks as [Talos](assistant.md), who does the simpler things without it. Next to **Radio** you see which model is listening. Without one, there is nothing.
 
 ## What happened in that picture
 
