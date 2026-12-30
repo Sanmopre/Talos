@@ -8,8 +8,8 @@ Open **More > World > Weather and time**.
 
 ![The dialog for the weather and the time](images/weather.jpg "Rain, and the sun about to go down.")
 
-1. Press a button such as **Rain** or **Fog**. It fills in everything below.
-2. Change what you like. The fields are described below.
+1. Press a button such as **Rain** or **Fog**. It fills in everything else.
+2. Change what you like. Open **Clouds, rain, fog and sea** for the exact values that Iris shows. The fields are described below.
 3. Press **Set**. Only what you changed is sent.
 
 | Field | What it does |

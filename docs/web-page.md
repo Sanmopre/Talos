@@ -6,8 +6,8 @@ Everything happens on one page. The map fills it, and a few panels of glass lie 
 
 - **At the top:** how you look at things, and **More**, where everything lives that you do not need every minute.
 - **On the left:** all aircraft, with speed, altitude and what they are doing. The colour is the side.
-- **On the right:** the instruments of the aircraft that you chose.
-- **At the bottom left:** the news, and the radio. A small dot tells you that there is something new in the one that you are not looking at.
+- **On the right:** the instruments of the aircraft that you chose. Without one, the place is free for the map.
+- **At the bottom left:** the news, and the radio. A small dot tells you that there is something new in the one that you are not looking at. **Send** appears once you write something.
 - **At the bottom right:** Talos, and a strip with the place and height under your mouse.
 - **On every aircraft:** a menu, when you right-click it. That is where the [orders](orders.md) are.
 

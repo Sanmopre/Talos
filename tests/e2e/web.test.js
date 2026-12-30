@@ -426,6 +426,7 @@ test('weather and the conversation with the commander', async () => {
     // By name, then changed by hand, together with a time of day.
     await more('Weather and time');
     const dialog = page.locator('#weather');
+    await dialog.getByText('to be seen in Iris').click(); // folded away until somebody wants them
     await dialog.getByRole('button', { name: 'Rain' }).click();
     await dialog.getByLabel('Visibility, km').fill('6');
     await dialog.getByRole('group', { name: 'Clouds 2' }).getByRole('combobox').selectOption('cirrus');
@@ -451,14 +452,14 @@ test('a place gets a weather of its own', async () => {
     await more('Weather and time');
     const dialog = page.locator('#weather'), where = dialog.getByLabel('Where'), set = dialog.getByRole('button', { name: 'Set', exact: true });
     assert.ok(!await dialog.getByLabel('Up to, km around').isVisible());
-    await where.selectOption({ label: 'New place, in the middle of the view' });
+    await where.selectOption({ label: 'New, in this view' });
     assert.ok(!await dialog.getByLabel('Date, UTC').isVisible(), 'the time is the same everywhere');
     assert.ok(!await dialog.getByRole('button', { name: 'End this weather' }).isVisible());
     await dialog.getByRole('button', { name: 'Storm' }).click();
     await dialog.getByLabel('Up to, km around').fill('15');
-    await dialog.getByText('On the ground').click();
-    await dialog.getByLabel('Snow, cm').fill('5');
-    await dialog.getByLabel('Ground', { exact: true }).selectOption('puddles');
+    if (!await dialog.getByLabel('Snow on the ground, cm').isVisible()) await dialog.getByText('to be seen in Iris').click();
+    await dialog.getByLabel('Snow on the ground, cm').fill('5');
+    await dialog.locator('select[name=ground]').selectOption('puddles');
     await shot('weather-place');
     await set.click();
     await fleet.until(() => fleet.localWeather.length === 1, 5);
@@ -473,7 +474,7 @@ test('a place gets a weather of its own', async () => {
     // Changed, and then ended.
     await page.waitForFunction(() => talosPage.fleet.localWeather.length === 1);
     await more('Weather and time');
-    assert.equal(await dialog.getByLabel('Snow, cm').inputValue(), '', 'it begins with everywhere');
+    assert.equal(await dialog.getByLabel('Snow on the ground, cm').inputValue(), '', 'it begins with everywhere');
     await where.selectOption({ label: 'Storm' });
     assert.equal(await dialog.getByLabel('Wind, kt').inputValue(), '45');
     await dialog.getByLabel('Wind, kt').fill('30');
@@ -513,6 +514,30 @@ test('the scenario starts from the page', async () => {
     await sleep(4);
     await shot('scenario');
     assert.equal(await page.locator('#list button').count(), 23);
+});
+
+test('what is not needed now is out of the way', async () => {
+    const seen = selector => page.locator(selector).isVisible(), box = selector => page.locator(selector).boundingBox();
+    await page.evaluate(() => talosPage.select([]));
+    assert.equal(await seen('#panel'), false, 'nobody is chosen, and the tip was read');
+    const input = page.getByLabel('Order in plain language'), send = page.getByRole('button', { name: 'Send' });
+    await input.fill('');
+    assert.equal(await send.isVisible(), false);
+    await input.fill('viper1, climb');
+    assert.equal(await send.isVisible(), true);
+    await input.fill('');
+    // Every button of the menu lies inside it.
+    await page.locator('#list button').first().click({ button: 'right' });
+    const menu = await box('#menu');
+    for (const button of await page.locator('#menu .quick button').all()) {
+        const { x, width } = await button.boundingBox();
+        assert.ok(x >= menu.x && x + width <= menu.x + menu.width - 8, await button.textContent());
+    }
+    await page.locator('#menu_close').click();
+    // The panels on the right end above the sign of the assistant.
+    await page.locator('#moving summary').click();
+    const panel = await box('#panel'), core = await box('#core');
+    assert.ok(panel.y + panel.height <= core.y, `${panel.y + panel.height} ${core.y}`);
 });
 
 test('nothing went wrong on the page', () => assert.deepEqual(problems, []));

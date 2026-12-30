@@ -17,7 +17,7 @@ export const SKIES = {
 };
 export const CLOUDS = { cumulus: 'Cumulus', stratocumulus: 'Stratocumulus', stratus: 'Stratus', cirrus: 'Cirrus' };
 export const PRECIPITATIONS = { none: 'None', rain: 'Rain', snow: 'Snow', hail: 'Hail' };
-export const GROUNDS = { followsWeather: 'As the weather leaves it', dry: 'Dry', wet: 'Wet', puddles: 'With large puddles', flooded: 'Flooded' };
+export const GROUNDS = { followsWeather: 'As the weather leaves it', dry: 'Dry', wet: 'Wet', puddles: 'Large puddles', flooded: 'Flooded' };
 export const SEAS = { '-1': 'As the wind makes it', 0: 'Calm', 1: 'Rippled', 2: 'Smooth', 3: 'Slight', 4: 'Moderate', 5: 'Rough', 6: 'Very rough', 7: 'High', 8: 'Very high', 9: 'Phenomenal' };
 
 // One of them where the ground is so high: the fog has to lie on it.

@@ -67,7 +67,7 @@
 </aside>
 
 <aside class="glass" id="panel" aria-label="Selected aircraft">
-  <div id="nobody">Right-click an aircraft, here or in the list, for everything it can do. Hold Ctrl or Shift and click to choose several, and command them together.</div>
+  <div id="nobody">Right-click an aircraft for everything it can do.</div>
   <div id="picked" hidden>
     <div class="head"><h2 id="who"></h2><div class="group"><button id="hologram_open" class="quiet" title="The aircraft in parts, and what each one is doing">Hologram</button><button id="menu_open" title="Or right-click the aircraft">Orders</button></div></div>
     <p id="task"></p>
@@ -244,7 +244,9 @@
     <label>Turbulence <select name="turbulence">
       <option value="0">Calm</option><option value="1">Light</option><option value="3">Moderate</option>
       <option value="5">Severe</option><option value="7">Extreme</option></select></label>
-    <h3>To be seen in Iris</h3>
+    <details>
+    <summary>Clouds, rain, fog, sea and ground, to be seen in Iris</summary>
+    <div>
     <small>Clouds: kind, cover in %, base and top in ft</small>
     <div id="cloud_layers"></div>
     <label>Rain or snow <select name="precipitation"></select></label>
@@ -253,12 +255,9 @@
     <label>Top of the fog, ft (0 for none) <input name="fogTopFt" type="number" min="0" max="20000" step="any"></label>
     <label>Visibility in the fog, m <input name="fogVisibilityM" type="number" min="10" max="10000" step="any"></label>
     <label data-of="world">Sea <select name="seaState"></select></label>
-    <details>
-      <summary>On the ground</summary>
-      <div>
-        <label>Snow, cm (empty for what the weather leaves) <input name="snowDepthCm" type="number" min="0" max="50" step="any"></label>
-        <label>Ground <select name="ground"></select></label>
-      </div>
+    <label>Snow on the ground, cm (empty for what falls) <input name="snowDepthCm" type="number" min="0" max="50" step="any"></label>
+    <label>Ground <select name="ground"></select></label>
+    </div>
     </details>
     <h3 data-of="world">Time of day</h3>
     <div data-of="world" id="day_times" role="group" aria-label="Time by the sun, in the middle of the view"></div>

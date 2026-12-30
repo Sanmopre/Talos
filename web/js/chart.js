@@ -435,8 +435,11 @@ export class Chart {
             this.#round(centre, reach, alt);
             pen.setLineDash([]);
             pen.globalAlpha = 0.95;
-            const at = this.#at(...this.#off(centre, 0, reach), alt) ?? this.#at(centre.lat, centre.lon, alt);
-            if (at) this.#write([p.name.toUpperCase()], at, INK.weather, { middle: true, bold: true });
+            // Its name on the circle, wherever there is room.
+            [0, 90, 270, 180, 45, 315].some(turn => {
+                const at = this.#at(...this.#off(centre, turn, reach), alt);
+                return at && this.#write([p.name.toUpperCase()], at, INK.weather, { middle: true, bold: true });
+            });
         }
         pen.globalAlpha = 1;
     }
