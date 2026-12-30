@@ -28,4 +28,6 @@
     <part type="rightFlap" metric="elevation" property="fcs/flap-pos-deg" scale="0.0174533"/>
     <part type="propellerNumber1" metric="rotationRate" property="propulsion/engine/propeller-rpm" scale="0.10472"/>
   </parts>
+  <!-- Round numbers, made up for exercises: they say nothing about the real ones. -->
+  <sensors size-m2="3"/>
 </model>

@@ -74,6 +74,9 @@ export const TOOLS = [
     tool('fire_missile', 'Fires one missile, as in a video game, from each aircraft at a target. It follows the target and explodes there, only for show: nobody is harmed and the target flies on.',
         object({ aircraft, target: text('Name of an aircraft or a contact.') }, ['aircraft', 'target'])),
     tool('fire_bullets', 'Fires bullets straight ahead, ten a second. Only for show, nobody is harmed.', object({ aircraft, count: num('20 when left out.', 1, 50) }, ['aircraft'])),
+    tool('radar', 'Uses the radar of aircraft that have one. search sweeps ahead and finds others, but not behind mountains; lock stays on one that the radar has found, who notices it; off ends it. A lock only follows somebody, nothing is guided by it.',
+        object({ aircraft, mode: one(['off', 'search', 'lock']), target: text('Whom to lock on, one of the radar contacts in the picture.') }, ['aircraft', 'mode'])),
+    tool('jammer', 'Jams the radars of the other teams, or stops it. It hides the aircraft until they are close, and shows them the direction that it is in.', object({ aircraft, on: { type: 'boolean' } }, ['aircraft', 'on'])),
     tool('break_something', `Lets something fail on aircraft, to see how their pilots cope: ${Object.entries(FAILURES).map(([id, { note }]) => `${id}: ${note}`).join(' ')} Only when the order asks for a failure.`,
         object({ aircraft, failure: one(Object.keys(FAILURES)), engine: num('Which engine, from 1, for failures of engines. The first one that runs when left out.', 1, 4) }, ['aircraft', 'failure'])),
     tool('repair', 'Makes everything on aircraft work again.', object({ aircraft }, ['aircraft'])),
@@ -181,10 +184,20 @@ export function picture(fleet) {
         return JSON.stringify({
             name: a.name, team: a.team, model: a.model.id, lat: near(i.latitudeDeg, 4), lon: near(i.longitudeDeg, 4), altitude_ft: near(i.altitudeFt),
             heading: near(i.headingDeg), speed_kt: near(i.speedKt), climb_fpm: near(i.verticalFpm), fuel_percent: near(i.fuelPercent),
-            on_ground: m.onGround || undefined, runway: m.runway || undefined, broken: a.troubles?.length ? troublesOf(a) : undefined, task: m.phase ? `${m.task}, ${m.phase}` : m.task,
+            on_ground: m.onGround || undefined, runway: m.runway || undefined, broken: a.troubles?.length ? troublesOf(a) : undefined, ...sensorsText(a), task: m.phase ? `${m.task}, ${m.phase}` : m.task,
         });
     });
     return `Weather: wind from ${near(windFromDeg)} at ${near(windKt)} kt, turbulence ${turbulence}${sky && `, ${sky}`}\nTime: ${dateText(fleet.dayTime.unixSeconds)}${fleet.dayTime.frozen ? ', stands still' : ''}\nAircraft (${lines.length}):\n${lines.join('\n')}${contactsText(fleet)}`;
+}
+
+// What its radar and its jammer do. Nothing while both are off and nobody looks at it.
+function sensorsText({ sensors }) {
+    if (!sensors) return {};
+    const { radar, target, jammer, contacts, warnings, jammedFrom } = sensors, locked = warnings.filter(w => w.locked).map(w => w.from);
+    return {
+        radar: radar === 'off' ? undefined : radar === 'track' ? `locked on ${target}` : 'searching', radar_contacts: contacts.length ? contacts.map(c => c.name) : undefined,
+        radar_jammed_from: jammedFrom.length ? jammedFrom : undefined, jammer: jammer ? 'on' : undefined, locked_by: locked.length ? locked : undefined,
+    };
 }
 
 // The platforms of other programs. If there are very many, the ones closest to our aircraft.
@@ -377,6 +390,13 @@ export async function carryOut(fleet, name, given, wait, heard = [], order = 0) 
         break;
     case 'fire_bullets':
         await tell(who, 'fireBullets', [Math.round(input.count ?? 20)]);
+        break;
+    case 'radar':
+        if (input.mode === 'lock' && !input.target) throw new Mistake('a lock needs a target');
+        await tell(who, 'useRadar', [input.mode === 'lock' ? 'track' : input.mode, input.mode === 'lock' ? seen([input.target])[0] : '']);
+        break;
+    case 'jammer':
+        await tell(who, 'useJammer', [input.on]);
         break;
     case 'break_something':
         await tell(who, 'fail', [input.failure, Math.round(input.engine ?? 0)]);

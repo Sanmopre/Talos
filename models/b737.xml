@@ -30,4 +30,6 @@
     <part type="landingGearLeftMain" metric="position" property="gear/gear-pos-norm"/>
     <part type="landingGearRightMain" metric="position" property="gear/gear-pos-norm"/>
   </parts>
+  <!-- Round numbers, made up for exercises: they say nothing about the real ones. -->
+  <sensors size-m2="60"/>
 </model>

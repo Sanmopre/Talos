@@ -54,6 +54,13 @@ test('short orders are understood at once', () => {
         ['viper1 high yo-yo on toro 1', 'viper1', ['useTactic', 'highYoYo', 'toro1']],
         ['viper1 intercept the fragata', 'viper1', ['useTactic', 'intercept', 'fragata']],
         ['viper1 drop ten flares', 'viper1', ['dropFlares', 10]],
+        ['viper1, radar on', 'viper1', ['useRadar', 'search', '']],
+        ['Vipers, switch off your radar', 'viper1 viper2', ['useRadar', 'off', '']],
+        ['viper1 lock on toro one', 'viper1', ['useRadar', 'track', 'toro1']],
+        ['viper1, lock the fragata', 'viper1', ['useRadar', 'track', 'fragata']],
+        ['viper1 break lock', 'viper1', ['useRadar', 'search', '']],
+        ['viper1 jammer on and climb to 25000 feet', 'viper1', ['useJammer', true], ['setAltitude', 25000]],
+        ['viper1 stop jamming', 'viper1', ['useJammer', false]],
         ['viper1 smoke on', 'viper1', ['setSmoke', 'white']],
         ['viper1, cleared for take-off', 'viper1', ['takeOff', 0]],
         ['Vipers, take off and climb to five thousand feet', 'viper1 viper2', ['takeOff', 5000]],
@@ -67,6 +74,7 @@ test('short orders are understood at once', () => {
         ["viper1 what's your fuel?", 'viper1', 'fuel'],
         ['viper1, radio check', 'viper1', 'check'],
     ]) assert.deepEqual(meaning(text), expected, text);
+    assert.equal(understand('lock on toro1', fleet, ['viper1']), null, 'the page locks its camera on somebody');
     // Without a name it goes to those who are picked.
     assert.deepEqual(meaning('climb to 10000', ['viper2', 'gone']), ['viper2', ['setAltitude', 10000]]);
 });

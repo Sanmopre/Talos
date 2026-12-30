@@ -2,7 +2,7 @@
 
 TALOS shows you a chart. [Iris](https://github.com/Sanmopre/Iris) shows you the world: landscape, sky, sea, and your aircraft in it. The two are separate programs that find each other over [sen](https://github.com/airbus/sen), on one computer or on two.
 
-They give each other something. TALOS tells Iris where everything is, [what the weather is and what time it is](weather.md). Iris tells TALOS how high the ground is.
+They give each other something. TALOS tells Iris where everything is, [what the weather is and what time it is](weather.md). Iris tells TALOS how high the ground is, and [what is in the way when somebody looks](sensors.md).
 
 ## Connect them
 
@@ -31,7 +31,7 @@ New ones go on the first of the chosen aircraft. Every camera has its **Image** 
 A **sensor** is what a camera sees through, and several cameras can share one. **Daylight** has zoom, focus, exposure, haze and turbulence. **Infrared** has colours, gain and temperatures. In both you can switch each stage of the image on and off.
 
 - **Look through** shows roughly what the camera sees, here on the page and without its sensor. Drag the view to leave it. Without Iris it does not know where a gimbal looks, unless it holds angles.
-- **What Iris says** tells you whether the camera is shown, or what it is waiting for.
+- **What Iris says** tells you whether the camera is shown, or what it is waiting for. It also tells whom the camera sees, and who is [hidden behind something](sensors.md#cameras).
 - **Copy for the configuration** gives you the lines for [config/talos.yaml](../config/talos.yaml) that bring the cameras back at every start. Without them they are gone when TALOS stops.
 
 ![Looking through a camera behind the F-16](images/camera-through.jpg "Looking through a camera behind the F-16.")

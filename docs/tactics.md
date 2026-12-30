@@ -9,6 +9,8 @@ A mock fight is a contest of flying. The one who sits behind the other wins, and
 
 **Mock fight** tells a pilot to get behind a rival. **Shake them off** only defends. **Chase** follows somebody and stays there, without any quarrel.
 
+A rival can hide [behind a mountain](sensors.md#what-pilots-see). The pilot then looks for it where it was last.
+
 With these you leave the *how* to the pilot. If you want to see one particular move, order the tactic by name:
 
 | Tactic | The idea |

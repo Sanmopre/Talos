@@ -35,6 +35,7 @@ AirportInfo describe(const flight::Airport& airport, const flight::GeoPoint& fro
 Instruments readInstruments(const flight::Aircraft& aircraft);
 TroubleList readTroubles(const flight::Systems& systems);
 Mission readMission(const flight::Pilot& pilot);
+Sensors readSensors(const flight::SensorPicture& picture);
 Reply toReply(const flight::Reply& reply);
 
 // How something moves.

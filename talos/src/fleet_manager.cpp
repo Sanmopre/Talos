@@ -2,8 +2,10 @@
 #include "contacts.h"
 #include "convert.h"
 #include "effects.h"
+#include "emitters.h"
 #include "environment.h"
 #include "iris_ground.h"
+#include "iris_sight.h"
 #include "recordings.h"
 #include "smart_aircraft.h"
 
@@ -27,6 +29,7 @@ namespace {
 constexpr double kLongestStep = 0.5; // s
 
 constexpr double kInstrumentPeriod = 0.05; // s
+constexpr double kEmitterPeriod = 0.1;     // s
 
 // How often Iris is asked again about a runway that somebody uses: the ground there gets finer when its cameras come closer.
 constexpr double kRunwayPeriod = 3;      // s
@@ -61,6 +64,9 @@ public:
         const double most = getTerrainQuestionsPerSecond();
         if (!(most >= 0 && most <= 1000)) throw std::runtime_error("terrainQuestionsPerSecond has to be between 0 and 1000");
         ground_.emplace(api, *this, fleet_->terrain(), getTerrainBus(), most);
+
+        sight_.emplace(api, *this, fleet_->sight(), getTerrainBus(), getSightQuestionsPerSecond());
+        emitters_.emplace(api, getEmitterBus());
 
         airports_.emplace(api, *this, getTerrainBus(), getRunwayFile());
         contacts_.emplace(api, getPlatformBus(), getContactBus());
@@ -97,6 +103,7 @@ public:
         if (environment_->advance(passed)) setNextDayTime(environment_->time());
         if (away_) return;
         ground_->update(std::clamp(passed, 0.0, kLongestStep));
+        sight_->update(std::clamp(passed, 0.0, kLongestStep));
         airports_->update(passed);
         if ((sinceRunways_ += passed) >= kRunwayPeriod) {
             sinceRunways_ = 0;
@@ -108,6 +115,10 @@ public:
         }
         fleet_->setVisitors(contacts_->visitors());
         fleet_->advance(std::clamp(passed, 0.0, kLongestStep));
+        if ((sinceEmitters_ += passed) >= kEmitterPeriod) {
+            sinceEmitters_ = 0;
+            emitters_->update(*fleet_);
+        }
         for (const flight::Shot& first : fleet_->takeLaunches())
             if (const auto it = aircraft_.find(first.from); it != aircraft_.end()) it->second->entity()->tellFire(first);
         for (const flight::Crash& crash : fleet_->takeCrashes()) showCrash(crash);
@@ -319,6 +330,7 @@ private:
         }
         detonationBus_->remove(detonations_);
         // These come back by themselves with the next step.
+        emitters_->clear();
         for (const auto& [id, flare] : flares_) effectBus_->remove(flare);
         for (const auto& [id, shot] : shots_) effectBus_->remove(shot);
         flares_.clear();
@@ -330,12 +342,14 @@ private:
     {
         try {
             flight::Aircraft& flying = make();
+            flying.setTeam(static_cast<int>(team));
             auto aircraft = std::make_shared<SmartAircraftImpl>(
                 flying, team, ++number_,
                 [this](const std::string& other) { return aircraft_.count(other) > 0 || contacts_->has(other); },
                 Ropes{[this](const std::string& tug) { return towGlider(tug); }, [this](const std::string& end) { return release(end); },
                       [this](const std::string& tug) { return fleet_->towedBy(tug); }},
-                [this](const std::string& who, const std::string& airport, const std::string& runway, bool again) { return land(who, airport, runway, again); });
+                [this](const std::string& who, const std::string& airport, const std::string& runway, bool again) { return land(who, airport, runway, again); },
+                fleet_->radars());
             entityBus_->add(aircraft->entity());
             aircraftBus_->add(aircraft);
             aircraft_[name] = std::move(aircraft);
@@ -443,6 +457,8 @@ private:
     std::shared_ptr<spdlog::logger> log_;
     std::optional<flight::Fleet> fleet_;
     std::optional<IrisGround> ground_;
+    std::optional<IrisSight> sight_;
+    std::optional<Emitters> emitters_;
     std::optional<Airports> airports_;
     std::optional<Contacts> contacts_;
     std::optional<Environment> environment_;
@@ -456,7 +472,7 @@ private:
     Shown<ShotEntity> shots_;
     std::optional<sen::TimeStamp> time_;
     std::map<std::string, const flight::Model*> waiting_; // for a glider, by the name of who will tow it
-    double sinceInstruments_ = 0, sinceTerrain_ = 0, sinceRunways_ = 0;
+    double sinceInstruments_ = 0, sinceTerrain_ = 0, sinceRunways_ = 0, sinceEmitters_ = 0;
     std::uint16_t number_ = 0;
 };
 

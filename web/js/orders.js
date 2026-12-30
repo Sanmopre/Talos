@@ -55,6 +55,10 @@ export function orders(app) {
             'One tactic': each(TACTICS, (id, title) => ({ title, whom: true, show: (app, box) => tactic(app, box, id) })),
         },
         Team: { '': team(app) },
+        Sensors: { '': {
+            radar: { title: 'Radar', whom: true, off: aircraft.some(hasRadar) ? '' : 'none has one', show: radar },
+            jammer: { title: 'Jammer', off: aircraft.some(a => a.model.jammer) ? '' : 'none has one', show: jammer },
+        } },
         Failures: { '': {
             ...each(FAILURES, (id, { name }) => ({ title: name, off: aircraft.some(a => canFail(a, id)) ? '' : 'not with this model', show: (app, box) => failure(app, box, id) })),
             chance: plain('Something at random', 'Break something', 'fail', name => anyFailure(app.fleet.aircraft.get(name)), 'Each aircraft gets a failure of its own.'),
@@ -62,6 +66,38 @@ export function orders(app) {
         } },
         Display: { '': display(app), Smoke: each(SMOKES, (id, title) => ({ ...plain(id === 'off' ? title : `${title} smoke`, id === 'off' ? 'Stop the smoke' : 'Let it out', 'setSmoke', [id]) })) },
     };
+}
+
+const hasRadar = a => a.model.radarKm > 0;
+
+function radar(app, box) {
+    const able = () => app.names().map(n => app.fleet.aircraft.get(n)).filter(a => a && hasRadar(a));
+    const f = form(box, `
+        <div class="row"><button value="search">Search</button><button value="off" class="quiet">Switch off</button></div>
+        <div class="row"><label>Lock on <select name="target"></select></label><button value="track">Lock</button></div>
+        <p class="note">It looks ahead, ${Math.round(Math.max(...able().map(a => a.model.radarKm)))} km far, and not through mountains. Others notice it.</p>`,
+    (e, button) => app.order('useRadar', [button?.value ?? 'search', button?.value === 'track' ? e.target.value : ''], able().map(a => a.name)));
+    const { target } = f.elements;
+    // Whom it sees now. Only written when that changes, so that nobody loses the list while they choose.
+    const renew = () => {
+        const seen = [...new Set(able().flatMap(a => (a.sensors?.contacts ?? []).map(c => c.name)))].sort(), was = target.value || app.target;
+        if (target.dataset.key !== seen.join()) {
+            target.dataset.key = seen.join();
+            target.replaceChildren(...seen.map(name => new Option(name, name)));
+            if (seen.includes(was)) target.value = was;
+        }
+        target.disabled = f.querySelector('[value=track]').disabled = !seen.length;
+        if (!seen.length && !target.options.length) target.append(new Option('Nobody seen yet', ''));
+    };
+    renew();
+    const timer = setInterval(() => (f.isConnected ? renew() : clearInterval(timer)), 500);
+    return { renew };
+}
+
+function jammer(app, box) {
+    form(box, `<div class="row"><button value="on">Jam</button><button value="" class="quiet">Stop</button></div>
+        <p class="note">Hides it from the radars of other teams, until they come close. It gives away the direction that it is in.</p>`,
+    (_, button) => app.order('useJammer', [Boolean(button?.value)], app.names().filter(n => app.fleet.aircraft.get(n)?.model.jammer)));
 }
 
 const canFail = ({ model }, id) => model.failures?.includes(id);

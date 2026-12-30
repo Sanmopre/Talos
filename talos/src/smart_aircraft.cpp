@@ -17,12 +17,13 @@ bool onTheMap(double latitude, double longitude) { return std::abs(latitude) <= 
 } // namespace
 
 SmartAircraftImpl::SmartAircraftImpl(flight::Aircraft& aircraft, Team team, std::uint16_t number,
-                                     std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land)
+                                     std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land, flight::Radars& radars)
     : SmartAircraftBase(aircraft.name()),
       aircraft_(&aircraft),
       isFlying_(std::move(isFlying)),
       ropes_(std::move(ropes)),
       land_(std::move(land)),
+      radars_(radars),
       entity_(std::make_shared<Entity>(aircraft, team, number))
 {
     setNextTeam(team);
@@ -41,6 +42,10 @@ void SmartAircraftImpl::show(double late, bool instruments)
     setNextMission(busyWith());
     setNextTroubles(readTroubles(aircraft_->systems()));
     setNextParts(entity_->parts());
+    // Often enough for eyes, and five times a second at most.
+    if (--untilSensors_ > 0) return;
+    untilSensors_ = 4;
+    setNextSensors(readSensors(radars_.picture(getName())));
 }
 
 Instruments SmartAircraftImpl::seen() const
@@ -283,6 +288,22 @@ Reply SmartAircraftImpl::repairImpl()
 {
     if (!aircraft_) return {false, "this aircraft has left"};
     return toReply(aircraft_->repair());
+}
+
+Reply SmartAircraftImpl::useRadarImpl(const RadarMode& mode, const std::string& target)
+{
+    if (!aircraft_) return {false, "this aircraft has left"};
+    if (const std::string wrong = radars_.use(getName(), static_cast<flight::RadarMode>(mode), target); !wrong.empty()) return {false, wrong};
+    setNextSensors(readSensors(radars_.picture(getName())));
+    return {true, mode == RadarMode::off ? "radar off" : mode == RadarMode::search ? "radar on, searching" : "radar locked on " + target};
+}
+
+Reply SmartAircraftImpl::useJammerImpl(bool on)
+{
+    if (!aircraft_) return {false, "this aircraft has left"};
+    if (const std::string wrong = radars_.jam(getName(), on); !wrong.empty()) return {false, wrong};
+    setNextSensors(readSensors(radars_.picture(getName())));
+    return {true, on ? "jammer on" : "jammer off"};
 }
 
 Reply SmartAircraftImpl::takeOffImpl(f64 altitudeFt)

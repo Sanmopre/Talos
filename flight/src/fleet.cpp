@@ -29,6 +29,10 @@ constexpr double kNearMiss = 8;       // m from the middle of somebody, where a 
 // An aircraft counts as a ball of this part of its span. Smaller than the real one, so that only a real hit counts.
 constexpr double kBody = 0.25;
 constexpr double kLookPeriod = 0.25; // s between two looks at the ground ahead
+constexpr double kSensorPeriod = 0.1; // s
+constexpr double kAware = 1500; // m, within which a pilot knows of a rival whatever is in between
+constexpr double kTold = 60;    // s after which somebody tells the pilot by radio where a hidden rival is now
+constexpr double kMast = 5;     // m, how high above their position vehicles and ships are looked at
 constexpr double kTouch = 3; // m above the ground. Whoever gets there and is not on a runway to land has crashed.
 constexpr double kHardest = 5;       // m/s, the hardest touchdown on a runway that the wheels take
 constexpr double kRunwayMoves = 0.3; // m/s, how fast the ground below the wheels follows a better known height
@@ -273,6 +277,47 @@ Traffic Aircraft::seenByOthers() const
             pilot_.group(), pilot_.asks(), model_.turnRate(), pilot_.lowFuel(), -s.down, spin, pilot_.figure(), pilot_.shift(), pilot_.onRope(), intends, pilot_.place()};
 }
 
+const std::vector<Traffic>& Aircraft::look(const std::vector<Traffic>& traffic, Sight& sight, bool now)
+{
+    const GeoPoint& own = state().position;
+    if (now) {
+        for (auto& [_, seen] : seen_) seen.still = false;
+        for (const std::string& rival : pilot_.rivals()) {
+            const auto t = std::find_if(traffic.begin(), traffic.end(), [&](const Traffic& other) { return other.id == rival; });
+            if (t == traffic.end() || rival == name_) continue;
+            GeoPoint at = t->position;
+            if (t->surface) at.alt += kMast;
+            const double range = distance(own, at);
+            sight.need(name_, own, rival, at, range < 10000 ? 0.5 : 1.5);
+            Seen& seen = seen_.try_emplace(rival, Seen{t->position, t->velocity}).first->second;
+            seen.still = true;
+            seen.hidden = range > kAware && !sight.clear(name_, rival);
+        }
+        for (auto it = seen_.begin(); it != seen_.end();) it = it->second.still ? std::next(it) : seen_.erase(it);
+    }
+    bool any = false;
+    for (const auto& [_, seen] : seen_) any = any || seen.hidden || seen.since > 0;
+    if (!any && !now) return traffic;
+    view_ = traffic;
+    for (Traffic& t : view_) {
+        const auto it = seen_.find(t.id);
+        if (it == seen_.end()) continue;
+        Seen& seen = it->second;
+        if (!seen.hidden || seen.since > kTold) {
+            seen = {t.position, t.velocity, 0, seen.hidden, true};
+            if (!seen.hidden) continue;
+        }
+        seen.since += Airframe::kStep;
+        // For a while the pilot imagines that it flies on as it did.
+        const double imagined = std::min(seen.since, Traffic::kImagined);
+        t.position = moved(seen.position, seen.velocity * imagined);
+        t.velocity = seen.since < Traffic::kImagined ? seen.velocity : Vec3{};
+        t.acceleration = {};
+        t.hidden = seen.since;
+    }
+    return view_;
+}
+
 Fleet::Fleet(const std::filesystem::path& models, std::string jsbsimRoot)
     : models_(loadModels(models)), jsbsimRoot_(std::move(jsbsimRoot))
 {
@@ -303,6 +348,12 @@ const Model& Fleet::modelFor(const std::string& name, const std::string& modelId
     return *model;
 }
 
+Aircraft& Fleet::take(std::unique_ptr<Aircraft> aircraft)
+{
+    radars_.add(aircraft->name(), aircraft->model().radar, aircraft->model().jammer);
+    return *(aircraft_[aircraft->name()] = std::move(aircraft));
+}
+
 Aircraft& Fleet::spawnOn(const Runway& runway, const std::string& name, const std::string& modelId, double along)
 {
     const Model* model = &modelFor(name, modelId);
@@ -317,7 +368,7 @@ Aircraft& Fleet::spawnOn(const Runway& runway, const std::string& name, const st
         if (std::abs(a->state().position.lat - place.lat) < 0.01 && norm(offsetNed(a->state().position, place)) < 0.6 * (a->span() + 60))
             throw std::invalid_argument(other + " stands there already");
     auto aircraft = std::make_unique<Aircraft>(name, *model, jsbsimRoot_, runway, along, weather_, ++seed_);
-    return *(aircraft_[name] = std::move(aircraft));
+    return take(std::move(aircraft));
 }
 
 Aircraft& Fleet::spawn(const std::string& name, const std::string& modelId, const Start& start)
@@ -333,7 +384,7 @@ Aircraft& Fleet::spawn(const std::string& name, const std::string& modelId, cons
         throw std::invalid_argument(model->name + " flies between " + std::to_string(int(std::lround(model->minSpeed / kKnot))) +
                                     " and " + std::to_string(int(std::lround(model->maxSpeed / kKnot))) + " kt");
     auto aircraft = std::make_unique<Aircraft>(name, *model, jsbsimRoot_, start, weather_, ++seed_);
-    return *(aircraft_[name] = std::move(aircraft));
+    return take(std::move(aircraft));
 }
 
 void Fleet::setWeather(const Weather& weather)
@@ -429,11 +480,31 @@ void Fleet::advance(double seconds)
         }
         stepRopes();
         terrain_.advance(Airframe::kStep);
-        for (auto& [name, a] : aircraft_) a->step(traffic, &terrain_);
+        sight_.advance(Airframe::kStep);
+        const bool sensors = (untilSensors_ -= Airframe::kStep) <= 0;
+        if (sensors) untilSensors_ += kSensorPeriod;
+        for (auto& [name, a] : aircraft_) a->step(a->look(traffic, sight_, sensors), &terrain_);
+        if (sensors) stepRadars();
         stepFlares();
         stepShots(traffic);
         findCrashes();
     }
+}
+
+void Fleet::stepRadars()
+{
+    std::vector<Body> bodies;
+    for (const auto& [name, a] : aircraft_) {
+        const State& s = a->state();
+        bodies.push_back({name, a->team(), s.position, s.velocity, s.heading, a->model().radarSize, a->model().warned});
+    }
+    for (const Visitor& v : visitors_) {
+        Body& body = bodies.emplace_back(Body{v.name, v.team, v.position, v.velocity, v.heading, v.size, false});
+        if (v.surface) body.position.alt += kMast;
+    }
+    radars_.advance(kSensorPeriod, bodies, otherRadars_, otherJammers_, sight_);
+    for (Radars::News& news : radars_.takeNews())
+        if (Aircraft* a = find(news.name)) a->pilot().tell(std::move(news.text));
 }
 
 void Fleet::stepFlares()
@@ -491,7 +562,7 @@ std::vector<Impact> Fleet::takeImpacts() { return std::exchange(impacts_, {}); }
 void Fleet::findCrashes()
 {
     const auto lose = [&](Crash crash) {
-        for (const std::string& name : crash.aircraft) aircraft_.erase(name);
+        for (const std::string& name : crash.aircraft) remove(name);
         crashes_.push_back(std::move(crash));
     };
     std::vector<const Aircraft*> flying;
@@ -521,7 +592,7 @@ void Fleet::findCrashes()
         }
     }
     for (Crash& crash : found) lose(std::move(crash));
-    for (const std::string& name : landings_) aircraft_.erase(name);
+    for (const std::string& name : landings_) remove(name);
 }
 
 std::vector<Crash> Fleet::takeCrashes() { return std::exchange(crashes_, {}); }

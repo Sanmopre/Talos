@@ -2272,6 +2272,307 @@ void refusals()
     check(sky.fleet.remove("one") && !sky.fleet.remove("one"), "removing");
 }
 
+// ---------------------------------------------------------------------------------------------------- sight and radar
+
+// Answers the questions about lines of sight. `blocks` says whether something is in the way.
+void lookFor(Fleet& fleet, const std::function<bool(const GeoPoint&, const GeoPoint&)>& blocks)
+{
+    for (const Sightline& line : fleet.sight().ask(5)) fleet.sight().learn(line.id, !blocks(line.from, line.to));
+}
+
+void sightlines()
+{
+    const GeoPoint here{47, 11, 1000}, there = moved(here, {5000, 0, 0});
+    {
+        Sight sight;
+        check(sight.clear("a", "b"), "blocked before anybody asked");
+        sight.need("a", here, "b", there, 1);
+        sight.need("b", there, "a", here, 1);
+        measure("lines for the same two", double(sight.lines()), 1, 1);
+        check(sight.clear("a", "b"), "blocked before anybody answered");
+        auto open = sight.ask(10);
+        check(open.size() == 1 && sight.ask(10).empty(), "asked twice");
+        sight.learn(open.at(0).id, false);
+        check(!sight.clear("a", "b") && !sight.clear("b", "a"), "the answer does not count for both");
+        sight.advance(0.5);
+        check(sight.ask(10).empty(), "asked again too soon");
+        sight.advance(0.6);
+        sight.need("a", here, "b", there, 1);
+        open = sight.ask(10);
+        check(open.size() == 1, "not asked again");
+        sight.learn(open.at(0).id, {});
+        check(!sight.clear("a", "b"), "forgot what it knew when there was no answer");
+        for (int i = 0; i < 20; ++i) sight.need("a", here, "b", there, 1), sight.advance(1);
+        check(sight.clear("a", "b"), "nobody answers any more, and it is still blocked");
+        sight.advance(10);
+        measure("lines that nobody needs", double(sight.lines()), 0, 0);
+    }
+    {
+        // The most overdue first, and never more than allowed.
+        Sight sight;
+        for (int i = 0; i < 10; ++i) sight.need("a", here, "slow" + str(i), there, 10);
+        for (const Sightline& line : sight.ask(100)) sight.learn(line.id, true);
+        sight.advance(2);
+        for (int i = 0; i < 10; ++i) sight.need("a", here, "slow" + str(i), there, 10);
+        sight.need("a", here, "quick", there, 1);
+        check(sight.ask(3).size() == 1, "asked about lines that are not due");
+        for (int i = 0; i < 9; ++i) {
+            sight.advance(1);
+            for (int k = 0; k < 10; ++k) sight.need("a", here, "slow" + str(k), there, 10);
+        }
+        measure("questions at a time", double(sight.ask(3).size()), 3, 3);
+    }
+    {
+        // The earth is round, and nobody has to be asked for that. And no mountain is as high as an airliner.
+        Sight sight;
+        const GeoPoint low{47, 11, 300}, far = moved(low, {200000, 0, 0});
+        sight.need("a", low, "b", far, 1);
+        check(!sight.clear("a", "b"), "sees through the earth");
+        const GeoPoint high{47, 11, 11000}, away = moved(high, {100000, 0, 0});
+        sight.need("c", high, "d", {away.lat, away.lon, 11000}, 1);
+        check(sight.clear("c", "d") && sight.ask(10).empty(), "asked for nothing");
+    }
+}
+
+// A chase past a mountain: out of sight, looking for it, and in sight again.
+void hiding()
+{
+    Sky sky;
+    Aircraft& one = sky.add("one", "f16", {0, 0, 0}, 0, 0, 4000);
+    Aircraft& two = sky.add("two", "f16", {9000, 0, 0}, kPi / 2, 0, 4000);
+    accept(one.pilot().chase("two", 400));
+    bool hidden = false;
+    const auto fly = [&](double seconds, const std::function<bool()>& until = {}) {
+        return sky.fly(seconds, [&] {
+            lookFor(sky.fleet, [&](const GeoPoint&, const GeoPoint&) { return hidden; });
+            return until && until();
+        });
+    };
+    fly(5);
+    check(!sky.heard("lost sight"), "lost it without anything in between");
+    hidden = true;
+    const GeoPoint last = two.state().position;
+    accept(two.pilot().setHeading(kPi, Side::right));
+    fly(6);
+    check(sky.heard("lost sight of two"), "did not notice that it is hidden");
+    check(one.pilot().chasing() == "two", "gave up at once");
+    fly(35);
+    check(one.pilot().phase() == "looking for two", "does not look for it but is " + one.pilot().phase());
+    // It looks around where the other one was last, not where it is.
+    measure("from where it was last, m", distance(one.state().position, moved(last, Vec3{0, 2000, 0})), 0, 9000);
+    check(!sky.heard("two in sight again"), "found it behind the mountain");
+    hidden = false;
+    fly(3);
+    check(sky.heard("two in sight again"), "did not find it again");
+    // Close together nothing hides anybody.
+    fly(300, [&] { return distance(one.state().position, two.state().position) < 1200; });
+    check(distance(one.state().position, two.state().position) < 1200, "does not go after it");
+    sky.news.clear();
+    hidden = true;
+    fly(5, [&] { return distance(one.state().position, two.state().position) > 1450; });
+    check(!sky.heard("lost sight"), "lost it from close by");
+}
+
+struct Range {
+    Radars radars;
+    Sight sight;
+    std::vector<Body> bodies;
+    std::vector<RadarBeam> otherRadars;
+    std::vector<JammerBeam> otherJammers;
+    std::vector<std::string> news;
+    std::function<bool(const GeoPoint&, const GeoPoint&)> blocks;
+
+    Body& add(const std::string& name, int team, const Vec3& at, double heading, const RadarModel& radar = {}, const JammerModel& jammer = {})
+    {
+        radars.add(name, radar, jammer);
+        Body body;
+        body.name = name, body.team = team, body.position = moved({47, 11, 9000}, at), body.heading = heading, body.listens = true;
+        bodies.push_back(body);
+        return bodies.back();
+    }
+    Body& body(const std::string& name) { return *std::find_if(bodies.begin(), bodies.end(), [&](const Body& b) { return b.name == name; }); }
+    void run(double seconds)
+    {
+        for (double t = 0; t < seconds; t += 0.1) {
+            sight.advance(0.1);
+            radars.advance(0.1, bodies, otherRadars, otherJammers, sight);
+            for (const Sightline& line : sight.ask(100)) sight.learn(line.id, !(blocks && blocks(line.from, line.to)));
+            for (const auto& n : radars.takeNews()) {
+                if (verbose) std::printf("      %s: %s\n", n.name.c_str(), n.text.c_str());
+                news.push_back(n.name + ": " + n.text);
+            }
+        }
+    }
+    bool sees(const std::string& who, const std::string& whom) const
+    {
+        const auto& echoes = radars.picture(who).echoes;
+        return std::any_of(echoes.begin(), echoes.end(), [&](const Echo& e) { return e.name == whom; });
+    }
+    bool heard(const std::string& text) const
+    {
+        return std::any_of(news.begin(), news.end(), [&](const std::string& n) { return n.find(text) != std::string::npos; });
+    }
+};
+
+const RadarModel kRadar{"anApg68", 90000, 60 * kDeg, 30 * kDeg, 4};
+const JammerModel kJammer{"anAlq131", 15000};
+
+void radarSearch()
+{
+    Range r;
+    r.add("own", 1, {}, 0, kRadar);
+    r.add("near", 2, {60000, 10000, 0}, kPi);
+    r.add("friend", 1, {30000, -10000, 0}, 0);
+    r.add("far", 2, {100000, 0, 0}, kPi);
+    r.add("large", 0, {100000, 5000, 0}, kPi).size = 60;
+    r.add("behind", 2, {-20000, 0, 0}, 0);
+    r.add("aside", 2, {10000, 40000, 0}, 0);
+    r.add("blind", 2, {10000, 0, 0}, 0);
+    check(!r.radars.use("blind", RadarMode::search, "").empty(), "searches without a radar");
+    check(!r.radars.jam("own", true).empty(), "jams without a jammer");
+    r.run(5);
+    check(r.radars.picture("own").echoes.empty() && r.radars.radars().empty(), "the radar is on by itself");
+
+    check(r.radars.use("own", RadarMode::search, "").empty(), "the radar does not go on");
+    r.run(9);
+    check(r.sees("own", "near") && r.sees("own", "friend"), "does not see who is in front");
+    check(!r.sees("own", "far") && r.sees("own", "large"), "the size does not count");
+    check(!r.sees("own", "behind") && !r.sees("own", "aside"), "sees outside of its field");
+    check(r.heard("own: radar contact, near, bearing 009, 61 km"), "does not tell about a new contact");
+    check(!r.heard("contact, friend") && !r.heard("contact, large"), "tells about friends");
+    measure("beams", double(r.radars.radars().size()), 1, 1);
+
+    // Those in the field hear it, also from further away than it sees them.
+    const auto warned = [&](const std::string& who) { return !r.radars.picture(who).warnings.empty(); };
+    check(warned("near") && warned("far") && !warned("behind"), "the wrong ones are warned");
+    check(!r.radars.picture("near").warnings.at(0).locked, "locked while it searches");
+    measure("bearing of the warning, deg", degrees(r.radars.picture("near").warnings.at(0).bearing), 185, 195);
+
+    check(!r.radars.use("own", RadarMode::track, "far").empty(), "locks on somebody whom it does not see");
+    check(r.radars.use("own", RadarMode::track, "near").empty(), "does not lock");
+    r.run(1);
+    check(r.radars.picture("near").warnings.at(0).locked, "the target does not notice the lock");
+    check(!warned("friend"), "a lock is heard by others");
+    check(r.heard("near: own has its radar locked on me, from 189"), "the target says nothing");
+    r.run(5);
+    check(!r.sees("own", "friend") && r.sees("own", "near"), "a lock is on one only");
+
+    // Out of its field the lock breaks, and it searches again.
+    r.body("near").position = moved({47, 11, 9000}, {-5000, 60000, 0});
+    r.run(2);
+    check(r.radars.picture("own").mode == RadarMode::track, "gives up at once");
+    r.run(3);
+    check(r.radars.picture("own").mode == RadarMode::search && r.heard("lost the radar lock on near"), "keeps a lock on nobody");
+
+    // Behind a mountain nobody is seen, and nobody is warned.
+    r.body("near").position = moved({47, 11, 9000}, {60000, 10000, 0});
+    r.body("near").position.alt = r.body("own").position.alt = 3000;
+    r.run(12);
+    check(r.sees("own", "near") && warned("near"), "lost it for no reason");
+    r.blocks = [](const GeoPoint& a, const GeoPoint& b) { return a.alt < 4000 && b.alt < 4000; };
+    r.run(20);
+    check(!r.sees("own", "near") && !warned("near"), "looks through a mountain");
+    r.bodies.erase(r.bodies.begin() + 2);
+    r.run(0.2);
+    check(!r.sees("own", "friend"), "sees somebody who has left");
+    check(r.radars.use("own", RadarMode::off, "").empty() && r.radars.picture("own").echoes.empty(), "an old picture stays");
+}
+
+void jamming()
+{
+    Range r;
+    r.add("own", 1, {}, 0, kRadar);
+    r.add("rival", 2, {40000, 0, 0}, kPi, kRadar, kJammer);
+    r.add("other", 2, {40000, 20000, 0}, kPi);
+    r.add("close", 2, {8000, 6000, 0}, kPi);
+    r.add("mate", 1, {-500, 500, 0}, 0, kRadar);
+    r.radars.use("own", RadarMode::search, "");
+    r.radars.use("rival", RadarMode::search, "");
+    r.run(9);
+    check(r.sees("own", "rival") && r.sees("own", "other") && r.sees("rival", "own"), "does not see");
+    check(r.radars.jam("rival", true).empty(), "does not jam");
+    r.run(20);
+    check(!r.sees("own", "rival"), "sees through the noise");
+    check(r.sees("own", "close"), "the noise hides somebody close by elsewhere");
+    check(r.sees("rival", "own"), "the jammer jams itself");
+    measure("bearings of noise", double(r.radars.picture("own").noise.size()), 1, 1);
+    measure("bearing of the noise, deg", degrees(wrapPi(r.radars.picture("own").noise.at(0))), -1, 1);
+    check(r.heard("own: my radar is jammed from 000"), "says nothing about the noise");
+    const JammerBeam& beam = r.radars.jammers().at(0);
+    check(beam.against == std::vector<std::string>{Radars::radarBeam("own")}, "jams the wrong radars");
+    // Close enough, the echo wins.
+    double seen = 0;
+    for (double range = 40000; range > 5000 && seen == 0; range -= 1000) {
+        r.body("rival").position = moved({47, 11, 9000}, {range, 0, 0});
+        r.run(8);
+        if (r.sees("own", "rival")) seen = range;
+    }
+    measure("burns through at, m", seen, 13000, 15500);
+    // It is still for radars that it does not hear.
+    r.radars.use("own", RadarMode::off, "");
+    r.run(1);
+    check(r.radars.jammers().at(0).against.empty() && r.radars.picture("own").noise.empty(), "jams a radar that is off");
+}
+
+// The radars and jammers of other programs.
+void otherEmitters()
+{
+    Range r;
+    r.add("own", 1, {}, 0, kRadar, kJammer);
+    r.add("ship", 2, {30000, 0, 0}, kPi);
+    r.add("target", 2, {30000, 9000, 0}, kPi);
+    r.radars.use("own", RadarMode::search, "");
+    r.radars.jam("own", true);
+    RadarBeam radar;
+    radar.id = "ship_beam", radar.host = "ship", radar.range = 80000;
+    r.otherRadars = {radar};
+    r.run(9);
+    check(r.radars.picture("own").warnings.size() == 1, "does not hear the radar of a ship");
+    check(r.radars.jammers().at(0).against == std::vector<std::string>{"ship_beam"}, "does not jam the radar of a ship");
+    check(r.sees("own", "ship"), "does not see the ship");
+    r.otherRadars[0].tracks = {"own"};
+    r.run(1);
+    check(r.radars.picture("own").warnings.at(0).locked && r.heard("own: ship has its radar locked on me"), "does not notice the lock of a ship");
+    r.otherRadars[0].tracks = {"somebody"};
+    r.run(1);
+    check(r.radars.picture("own").warnings.empty(), "hears a lock on somebody else");
+    r.otherRadars[0].host = "nobody";
+    r.run(1); // must not mind
+
+    JammerBeam jammer;
+    jammer.id = "ship_jammer", jammer.host = "ship", jammer.burnThrough = 15000;
+    jammer.against = {"another_beam"};
+    r.otherJammers = {jammer};
+    r.run(20);
+    check(r.sees("own", "ship"), "jammed by noise for somebody else");
+    r.otherJammers[0].against = {Radars::radarBeam("own")};
+    r.run(20);
+    check(!r.sees("own", "ship"), "not jammed by a ship");
+}
+
+// Everything together, with aircraft: all of them can be used as their model says.
+void sensorsOfModels()
+{
+    Sky sky;
+    Aircraft& one = sky.add("one", "f16", {0, 0, 0}, 0, 0, 6000);
+    Aircraft& two = sky.add("two", "f15", {40000, 0, 0}, kPi, 0, 6000);
+    sky.add("light", "c172", {0, 5000, 0}, 0, 0, 2000);
+    one.setTeam(1), two.setTeam(2);
+    sky.visitors.push_back({"ship", {47.2, 11, 0}, {0, 5, 0}, {}, true, 2, 0, 5000});
+    check(!sky.fleet.radars().use("light", RadarMode::search, "").empty(), "a light aircraft with a radar");
+    check(sky.fleet.radars().use("one", RadarMode::search, "").empty(), "no radar in a fighter");
+    sky.fly(10);
+    check(sky.heard("one: radar contact, two"), "does not find the other fighter");
+    check(sky.heard("one: radar contact, ship"), "does not find the ship");
+    check(sky.fleet.radars().use("one", RadarMode::track, "two").empty(), "does not lock");
+    sky.fly(1);
+    check(sky.heard("two: one has its radar locked on me"), "the other fighter does not notice");
+    sky.watches.erase("two");
+    sky.fleet.remove("two");
+    sky.fly(5);
+    check(sky.fleet.radars().picture("one").mode == RadarMode::search, "locked on nobody");
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -2372,6 +2673,12 @@ int main(int argc, char** argv)
     cases.emplace_back("failures/leak", fuelLeak);
     cases.emplace_back("failures/breaking-off", breakingOff);
     cases.emplace_back("failures/by-hand", brokenByHand);
+    cases.emplace_back("sight/lines", sightlines);
+    cases.emplace_back("sight/hiding", hiding);
+    cases.emplace_back("radar/search", radarSearch);
+    cases.emplace_back("radar/jamming", jamming);
+    cases.emplace_back("radar/others", otherEmitters);
+    cases.emplace_back("radar/models", sensorsOfModels);
     cases.emplace_back("refusals", refusals);
 
     std::vector<std::string> wanted;

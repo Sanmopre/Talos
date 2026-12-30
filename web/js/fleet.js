@@ -18,6 +18,7 @@ export class Fleet extends EventTarget {
     cameras = new Map();  // for Iris, by name, and the sensors that they see through. Only after watchCameras()
     sensors = new Map();
     feedback = new Map(); // what Iris makes of each camera (iris.ViewFeedback), by the name of the camera
+    sights = [];          // who is in the pictures of the cameras: { camera, target, followed, clear, rangeKm }
     videos = { port: 0, sources: [] }; // what videoManager can show of Iris: see docs/bus.md. Also after watchCameras()
     iris = null;          // the iris.IrisControl of the Iris that is there, or null
     connected = false;
@@ -197,7 +198,11 @@ export class Fleet extends EventTarget {
         const manager = (_, values) => {
             irisBus ??= values.irisBus;
             for (const key of ['cameras', 'sensors']) if (values[key]) this[key] = new Map(values[key].map(item => [item.name, item]));
-            this.#tell('cameras');
+            if (values.sights) {
+                this.sights = values.sights;
+                for (const camera of this.cameras.keys()) this.#tell('feedback', camera);
+            }
+            if (values.cameras || values.sensors) this.#tell('cameras');
         };
         await this.sen.watch('cameras', `SELECT talos.CameraManager FROM ${this.#cameraBus}`, { added: manager, changed: manager, events: false });
         await this.until(() => irisBus, 10);

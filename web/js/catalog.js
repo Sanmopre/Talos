@@ -125,3 +125,13 @@ export const kindOf = contact => KINDS[contact.kind];
 export const teamOrder = (tactic, members, { rivals = [], charge = '', point, headingDeg = 0, sizeKm = 20, text = '' } = {}) => ({
     tactic, members, rivals, charge, hasPoint: Boolean(point), latitudeDeg: point?.lat ?? 0, longitudeDeg: point?.lon ?? 0, headingDeg, sizeKm, text,
 });
+
+// What the radar and the jammer of an aircraft do, and what they notice, in one line. Empty while nothing is worth telling.
+export function sensorsOf({ sensors }) {
+    if (!sensors) return '';
+    const { radar, target, jammer, contacts, warnings, jammedFrom } = sensors, locked = warnings.filter(w => w.locked).map(w => w.from);
+    return [
+        radar === 'track' ? `Radar locked on ${target}` : radar === 'search' && `Radar searching, ${contacts.length || 'no'} contact${contacts.length === 1 ? '' : 's'}`,
+        jammedFrom.length > 0 && 'jammed', jammer && 'Jammer on', locked.length > 0 && `${locked.join(', ')} locked on it`,
+    ].filter(Boolean).join(', ');
+}

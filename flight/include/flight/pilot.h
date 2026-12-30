@@ -37,6 +37,9 @@ struct Traffic {
     bool onRope = false;     // towed by its leader
     std::optional<Vec3> intends; // m/s^2, NED: the acceleration that its pilot asks for, a moment before it is there, if known
     std::optional<Vec3> place; // m, its place in the formation: right of, behind and above its leader. Not while it is on the way there
+    static constexpr double kImagined = 10;
+    double hidden = 0;       // s since it went out of sight, 0 while it can be seen. It is then where it would be if it had flown on for
+                             // kImagined seconds, and no further
 };
 
 struct Waypoint {
@@ -195,6 +198,8 @@ public:
     std::string phase() const { return phase_; }
     std::string leader() const;
     std::string chasing() const;
+    // Those that it has to keep in sight.
+    std::vector<std::string> rivals() const;
     Traffic::Figure figure() const;
     int shift() const;
     std::string group() const;
@@ -270,6 +275,7 @@ private:
         std::optional<GeoPoint> arena; // where it began, so that it does not drift away
         bool leaving = false;  // flying on after a low pass, to have room for turning back
         std::string only;      // the one to go after, if it was decided
+        std::string unseen;    // the target that went out of sight
         // A chosen way to do it, and where it is.
         std::optional<Tactic> tactic;
         bool byItself = false; // the pilot chose it

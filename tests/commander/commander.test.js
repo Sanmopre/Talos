@@ -285,6 +285,10 @@ test('every tool reaches the aircraft', async () => {
     assert.deepEqual(await last('mock_fight', { aircraft: ['viper1'], rivals: ['viper2'] }), [['viper1', 'mockFight', ['viper2']]]);
     assert.deepEqual(await last('evade', { aircraft: ['herky'], rivals: two }), [['herky', 'evade', two]]);
     assert.deepEqual(await last('drop_flares', { aircraft: two, count: 3 }), [['viper1', 'dropFlares', 3], ['viper2', 'dropFlares', 3]]);
+    assert.deepEqual(await last('radar', { aircraft: two, mode: 'search' }), [['viper1', 'useRadar', 'search', ''], ['viper2', 'useRadar', 'search', '']]);
+    assert.deepEqual(await last('radar', { aircraft: ['viper1'], mode: 'lock', target: 'herky' }), [['viper1', 'useRadar', 'track', 'herky']]);
+    await assert.rejects(run('radar', { aircraft: ['viper1'], mode: 'lock' }), /needs a target/);
+    assert.deepEqual(await last('jammer', { aircraft: ['viper1'], on: true }), [['viper1', 'useJammer', true]]);
     assert.deepEqual(await last('break_something', { aircraft: ['viper1'], failure: 'engineFire', engine: 2 }), [['viper1', 'fail', 'engineFire', 2]]);
     assert.deepEqual(await last('break_something', { aircraft: ['viper1'], failure: 'fuelLeak' }), [['viper1', 'fail', 'fuelLeak', 0]]);
     assert.deepEqual(await last('repair', { aircraft: two }), [['viper1', 'repair'], ['viper2', 'repair']]);

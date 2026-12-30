@@ -305,6 +305,13 @@ std::string Pilot::chasing() const
     return t && t->fighting ? t->duel.target : "";
 }
 
+std::vector<std::string> Pilot::rivals() const
+{
+    if (const auto* d = std::get_if<Duel>(&task_)) return d->rivals;
+    if (const auto* t = std::get_if<Team>(&task_)) return t->order.rivals;
+    return {};
+}
+
 std::optional<double> Pilot::targetHeading() const
 {
     if (const auto* c = std::get_if<Cruise>(&task_)) return c->heading;
@@ -1156,12 +1163,12 @@ Demand Pilot::flyDuel(const State& s, Duel& duel, const std::vector<Traffic>& tr
         const double range = norm(gap);
         const double offMyNose = angle(gap, path), offItsNose = angle(-gap, t.velocity);
         const bool same = t.id == duel.threat;
-        if (duel.defend && !visiting && !t.surface && (duel.onTail < 3 || same) && range < (same ? 2500 : 1500) && offItsNose < (same ? 0.8 : 0.45) && offMyNose > 1.4) {
+        if (duel.defend && !visiting && !t.surface && t.hidden == 0 && (duel.onTail < 3 || same) && range < (same ? 2500 : 1500) && offItsNose < (same ? 0.8 : 0.45) && offMyNose > 1.4) {
             const double danger = 1 / (range + 300) / (0.3 + offItsNose);
             if (danger > worst) worst = danger, threat = &t;
         }
         if (duel.attack && (duel.only.empty() || duel.only == t.id)) {
-            double cost = range / 1500 + 1.5 * offMyNose;
+            double cost = range / 1500 + 1.5 * offMyNose + std::min(t.hidden, 30.0) / 5;
             for (const Traffic& other : traffic)
                 if (other.chasing == t.id && !isRival(other.id)) cost += 1.5; // leave it to the others
             if (t.id == duel.target) cost -= duel.chosen < 8 ? 100 : 2; // do not dither
@@ -1183,6 +1190,22 @@ Demand Pilot::flyDuel(const State& s, Duel& duel, const std::vector<Traffic>& tr
         duel.target = wanted;
         duel.onTail = duel.chosen = 0;
         duel.leaving = false;
+    }
+    if (target && target->hidden > 2 && duel.unseen != target->id) say("lost sight of " + (duel.unseen = target->id));
+    if (target && target->hidden == 0 && !duel.unseen.empty()) {
+        if (duel.unseen == target->id) say(target->id + " in sight again");
+        duel.unseen.clear();
+    }
+    if (target && target->hidden > Traffic::kImagined) {
+        // Go to where it was last and look around from above.
+        const double altitude = altitude_, speed = speed_;
+        altitude_ = clamp(target->position.alt + 1000, s.position.alt - s.heightAboveGround + 4 * floor_, 0.9 * model_.ceiling);
+        speed_ = model_.cruiseSpeed;
+        phase_ = "looking for " + target->id;
+        duel.onTail = 0;
+        const Demand d = cruise(s, ap, flyOrbit(s, {target->position, std::max(1500.0, 1.35 * turnRadius(tasFor(s, speed_), model_.bank)), true}), dt);
+        altitude_ = altitude, speed_ = speed;
+        return d;
     }
     if (target && !duel.defend && staysOverhead(s, *target, 0, dt)) return circleOver(s, *target, traffic, ownId, ap, dt);
     // Who turns worse than the other one had better not try: come from above and leave again.
@@ -1464,7 +1487,7 @@ void Pilot::lookOut(const State& s, const std::vector<Traffic>& traffic, const s
     const Traffic* danger = nullptr;
     double soonest = kAhead;
     for (const Traffic& t : traffic) {
-        if (t.id == ownId || !t.settled || t.surface) continue;
+        if (t.id == ownId || !t.settled || t.surface || t.hidden > 0) continue;
         // Aircraft in the same formation look after each other by keeping their places.
         if (t.chasing == ownId || t.asks == ownId) continue; // it keeps clear, and dodging would only make that harder
         if (!overhead_.on && (t.id == flown || t.leader == ownId || (!flown.empty() && t.leader == flown) || first(t.id) == head)) continue;

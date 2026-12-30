@@ -98,6 +98,24 @@ Model loadModel(const std::filesystem::path& file)
         m.landingRun = runway.required("landing-run-m");
     }
 
+    if (auto* e = root->FindElement("sensors")) {
+        const Reader sensors(e, where + " <sensors>");
+        sensors.number("size-m2", m.radarSize);
+        m.warned = e->GetAttributeValue("warning") == "yes";
+        if (auto* r = e->FindElement("radar")) {
+            const Reader radar(r, where + " <radar>");
+            m.radar.type = text(r, "type", where);
+            m.radar.range = radar.required("range-km", 1000);
+            radar.number("side-deg", m.radar.side, kDeg);
+            radar.number("up-deg", m.radar.up, kDeg);
+            radar.number("sweep-s", m.radar.sweep);
+        }
+        if (auto* j = e->FindElement("jammer")) {
+            m.jammer.type = text(j, "type", where);
+            m.jammer.burnThrough = Reader(j, where + " <jammer>").required("burn-through-km", 1000);
+        }
+    }
+
     m.engines = m.glider ? 0 : 1;
     if (auto* e = root->FindElement("engine")) {
         const Reader engine(e, where + " <engine>");

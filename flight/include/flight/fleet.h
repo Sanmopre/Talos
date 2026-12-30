@@ -4,6 +4,8 @@
 #include "flight/autopilot.h"
 #include "flight/effects.h"
 #include "flight/pilot.h"
+#include "flight/radar.h"
+#include "flight/sight.h"
 #include "flight/systems.h"
 #include "flight/terrain.h"
 
@@ -42,6 +44,13 @@ public:
     std::vector<double> parts() const;
     Traffic seenByOthers() const;
     double span() const { return span_; } // m
+
+    // Whose side it is on, which matters to radars and jammers. 0 is nobody's.
+    void setTeam(int team) { team_ = team; }
+    int team() const { return team_; }
+
+    // What its pilot makes of the others: a rival that is hidden stays where it was seen last. `now` and then it looks again.
+    const std::vector<Traffic>& look(const std::vector<Traffic>& traffic, Sight& sight, bool now);
 
     // Whether others can hit it. Not in its first two seconds, so that a group can be put in the air one by one.
     bool solid() const { return shown_ >= 2; }
@@ -105,6 +114,16 @@ private:
     double untilBullet_ = 0; // s
     std::uint16_t salvos_ = 0, burst_ = 0; // how many there were, and the number of the burst being fired
     bool burstBegins_ = false;
+    // Where a rival was seen last.
+    struct Seen {
+        GeoPoint position;
+        Vec3 velocity;
+        double since = 0;    // s
+        bool hidden = false, still = true;
+    };
+    std::map<std::string, Seen> seen_;
+    std::vector<Traffic> view_;
+    int team_ = 0;
     std::string missileFor_; // the target of a missile that is about to leave, or empty
 };
 
@@ -115,6 +134,9 @@ struct Visitor {
     Vec3 velocity;     // NED, m/s
     Vec3 acceleration; // NED, m/s^2
     bool surface = false; // drives or sails
+    int team = 0;
+    double heading = 0;   // rad
+    double size = 5;      // m2, to a radar
 };
 
 // All aircraft of the simulation, advancing together.
@@ -129,7 +151,7 @@ public:
     Aircraft& spawn(const std::string& name, const std::string& modelId, const Start& start);
     // Puts it on a runway, so many metres from its beginning, to take off when it is told to.
     Aircraft& spawnOn(const Runway& runway, const std::string& name, const std::string& modelId, double along = 0);
-    bool remove(const std::string& name) { return aircraft_.erase(name) > 0; }
+    bool remove(const std::string& name) { return radars_.remove(name), aircraft_.erase(name) > 0; }
     Aircraft* find(const std::string& name);
     const std::map<std::string, std::unique_ptr<Aircraft>>& aircraft() const { return aircraft_; }
 
@@ -139,6 +161,14 @@ public:
     // The ground. Whoever knows its height answers the questions of the pilots there.
     Terrain& terrain() { return terrain_; }
     const Terrain& terrain() const { return terrain_; }
+
+    // Who sees whom. Whoever knows where mountains, buildings and trees are answers the questions there.
+    Sight& sight() { return sight_; }
+    // The radars and jammers.
+    Radars& radars() { return radars_; }
+    const Radars& radars() const { return radars_; }
+    // Those of other programs. Who carries them is among the visitors.
+    void setOtherEmitters(std::vector<RadarBeam> radars, std::vector<JammerBeam> jammers) { otherRadars_ = std::move(radars), otherJammers_ = std::move(jammers); }
 
     // Where a glider of this model has to start so that it hangs behind this aircraft, once that flies slowly and straight
     // enough. startTow() then makes the rope fast. `why` says what is wrong if it can never be.
@@ -174,7 +204,9 @@ public:
 private:
     const Model& modelFor(const std::string& name, const std::string& modelId) const; // or throws
     struct Rope { std::string tug, glider; };
+    Aircraft& take(std::unique_ptr<Aircraft> aircraft);
     void stepRopes();
+    void stepRadars();
     void stepFlares();
     void stepShots(const std::vector<Traffic>& traffic);
     void findCrashes();
@@ -194,6 +226,11 @@ private:
     std::uint32_t shotId_ = 0;
     Weather weather_;
     Terrain terrain_;
+    Sight sight_;
+    Radars radars_;
+    std::vector<RadarBeam> otherRadars_;
+    std::vector<JammerBeam> otherJammers_;
+    double untilSensors_ = 0; // s
     double pending_ = 0; // s
     std::uint32_t seed_ = 0;
 };

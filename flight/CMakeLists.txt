@@ -14,7 +14,9 @@ add_library(flight STATIC
   src/pilot_tactics.cpp
   src/pilot_team.cpp
   src/pilot_display.cpp
+  src/radar.cpp
   src/runway.cpp
+  src/sight.cpp
   src/systems.cpp
   src/terrain.cpp
 )

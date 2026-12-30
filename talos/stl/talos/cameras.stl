@@ -93,6 +93,17 @@ struct Sensor
 }
 sequence<Sensor> SensorList;
 
+// Somebody in the picture of a camera.
+struct CameraSight
+{
+  camera   : string,
+  target   : string,
+  followed : bool,   // whether the camera was told to follow it
+  clear    : bool,   // false if a mountain, a building, a tree or the curve of the earth is in the way
+  rangeKm  : f64
+}
+sequence<CameraSight> CameraSightList;
+
 // Makes, changes and removes the cameras that Iris shows, and the sensors that they see through.
 class CameraManager
 {
@@ -100,12 +111,18 @@ class CameraManager
   var viewBus      : string     [static];
   // Where Iris publishes its own objects, with what it makes of each camera: the publishBus of its configuration.
   var irisBus      : string     [static];
+  // Where the platforms are that the cameras look at.
+  var platformBus  : string     [static];
+  // The most questions about who can be seen that Iris gets in a second, for all cameras together. 0 for none.
+  var sightQuestionsPerSecond : f64 [static];
   // The cameras and sensors to begin with.
   var startCameras : CameraList [static];
   var startSensors : SensorList [static];
 
   var cameras : CameraList [confirmed];
   var sensors : SensorList [confirmed];
+  // Who is in the pictures, looked at once a second: whoever a camera follows, and the nearest others.
+  var sights  : CameraSightList [confirmed];
 
   // Add a camera, or change the one with this name.
   fn setCamera(camera : Camera) -> Reply;

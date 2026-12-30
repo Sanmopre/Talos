@@ -144,6 +144,11 @@ const RULES = [
     (words, who) => target(words, /^(?:evade|shake off|get away from|lose)\b/, who, (name, names, rivals) => [['evade', [rivals]]], { several: true }),
     (words, who) => target(words, /^(?:attack|engage|fight|dogfight|mock fight with|mock fight)\b/, who, (name, names, rivals) => [['mockFight', [rivals]]], { several: true }),
     (words, who) => target(words, /^(?:fire (?:a )?missile at|missile at|fox two(?: on| at)?|fox 2(?: on| at)?|shoot at|fire at)\b/, who, name => [['fireMissile', [name]]]),
+    // ---- sensors ----
+    // Without a name, "lock on herky" is for the page, which follows it with the camera.
+    (words, who) => target(words, who.called ? /^(?:(?:radar )?lock(?: (?:your |the )?radar)?(?: on ?(?:to)?)?|track)\b/ : /^(?:radar lock|lock (?:your |the )?radar)(?: on ?(?:to)?)?\b/, who, name => [['useRadar', ['track', name]]]),
+    words => match(words, /^(?:(?:turn |switch )?(?:your |the )?radar (on|off)|(?:turn |switch )(on|off) (?:your |the )?radar|(search|scan) with (?:your |the )?radar|(break|drop) (?:the |your )?(?:radar )?lock)\b/, (a, b) => [['useRadar', [(a ?? b) === 'off' ? 'off' : 'search', '']]]),
+    words => match(words, /^(?:(?:turn |switch )?(?:your |the )?jammer (on|off)|(?:turn |switch )(on|off) (?:your |the )?jammer|(start|stop) jamming)\b/, (a, b, c) => [['useJammer', [(a ?? b) === 'on' || c === 'start']]]),
     (words, who) => {
         const [id, length] = named(words, TACTIC_WORDS);
         return id && target(words.slice(length), /^(?:on|against|with|at)?\b/, who, name => [['useTactic', [id, name]]], { before: length });
@@ -222,19 +227,20 @@ export function understand(text, fleet, picked = []) {
     }
     if (passedOn) while (/^(to|on|into)$/.test(words[0])) words = words.slice(1);
     words = withDigits(words);
+    const byName = names.length > 0;
     if (!names.length) names = picked.filter(n => fleet.aircraft.has(n));
     if (!names.length || !words.length) return null;
     const steps = [];
     while (words.length) {
         if (POLITE.test(words[0]) && !(words[0] === 'a' && steps.length === 0 && words.length === 1)) { words = words.slice(1); continue; }
-        const found = RULES.reduce((best, rule) => { const now = rule(words, { names, everybody }); return now && now[0] > (best?.[0] ?? 0) ? now : best; }, null);
+        const found = RULES.reduce((best, rule) => { const now = rule(words, { names, everybody, called: byName }); return now && now[0] > (best?.[0] ?? 0) ? now : best; }, null);
         if (!found) return null;
         words = words.slice(found[0]);
         steps.push(...found[1]);
     }
     if (!steps.length) return null;
     // Two of the same kind would be one after the other, which takes somebody who waits for the first.
-    const tasks = steps.filter(s => s.ask || !['setAltitude', 'setSpeed', 'setSmoke', 'dropFlares', 'fireBullets', 'fireMissile'].includes(s[0]));
+    const tasks = steps.filter(s => s.ask || !['setAltitude', 'setSpeed', 'setSmoke', 'dropFlares', 'fireBullets', 'fireMissile', 'useRadar', 'useJammer'].includes(s[0]));
     if (tasks.length > 1 || new Set(steps.map(s => s[0])).size !== steps.filter(s => !s.ask).length + (steps.some(s => s.ask) ? 1 : 0)) return null;
     // The task first: altitude and speed then belong to it.
     return { names, steps: [...tasks, ...steps.filter(s => !tasks.includes(s))] };

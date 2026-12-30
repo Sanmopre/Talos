@@ -12,6 +12,8 @@ class SmartAircraft
   var parts       : PartList [confirmed];
   // What is broken.
   var troubles    : TroubleList [confirmed];
+  // What its radar sees, and which radars see it.
+  var sensors     : Sensors [confirmed];
 
   // Fly a heading. Also ends any other task, as do the commands below it.
   // @param headingDeg true heading
@@ -131,6 +133,13 @@ class SmartAircraft
   // Make everything work again, with the fuel that leaked out.
   fn repair() -> Reply;
 
+  // Turn the radar on or off, or lock it on somebody whom it sees. That only follows them: nothing is guided by it.
+  // @param target whom to lock on, for track; empty otherwise
+  fn useRadar(mode : RadarMode, target : string) -> Reply;
+
+  // Jam the radars of the other teams, or stop it.
+  fn useJammer(on : bool) -> Reply;
+
   // Take off from the runway that it stands on, and climb straight ahead. What it is told until then it does afterwards.
   // @param altitudeFt where to climb to; 0 for 3000 ft above the runway
   fn takeOff(altitudeFt : f64) -> Reply;
@@ -185,6 +194,11 @@ class FleetManager
   var terrainBus    : string [static];
   // The most questions about the ground that Iris gets in a second, from all aircraft together. 0 for none: the ground is the sea level.
   var terrainQuestionsPerSecond : f64 [static];
+  // The most questions about who sees whom that Iris gets in a second there, from all pilots and radars together. 0 for none: only the curve
+  // of the earth hides anybody.
+  var sightQuestionsPerSecond : f64 [static];
+  // Publishes the radars and jammers here as rpr.EmitterSystem, rpr.RadarBeam and rpr.JammerBeam, and finds those of other programs.
+  var emitterBus    : string [static];
   // The runways of the world as they are published, for when Iris is not there to tell about them.
   var runwayFile    : string [static];
   // Publishes the weather here as the objects of NETN-METOC, such as netn.Weather, and the time as ig_interface.CelestialSphere.

@@ -1,3 +1,5 @@
+#include "camera_sight.h"
+
 #include "stl/talos/cameras.stl.h"
 
 #include "iris/gimbal.stl.h"
@@ -13,6 +15,7 @@
 #include <initializer_list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <variant>
 #include <vector>
@@ -174,11 +177,15 @@ public:
         bus_ = api.getSource(getViewBus());
         for (const Sensor& sensor : getStartSensors()) begin(setSensorImpl(sensor));
         for (const Camera& camera : getStartCameras()) begin(setCameraImpl(camera));
+        watch_.emplace(api, *this, getPlatformBus(), getIrisBus(), getSightQuestionsPerSecond());
     }
 
     void update(sen::kernel::RunApi& api) override
     {
+        const double passed = started_ ? std::clamp((api.getTime() - now_).toSeconds(), 0.0, 1.0) : 0;
+        started_ = true;
         now_ = api.getTime();
+        if (const auto sights = watch_->update(now_, passed, getNextCameras(), getNextSensors())) setNextSights(*sights);
         for (const ObjectPtr& object : arriving_) bus_->add(object);
         arriving_ = std::move(waiting_);
         waiting_.clear();
@@ -311,7 +318,9 @@ private:
     ShownMap<Sensor> sensors_;
     std::vector<ObjectPtr> arriving_, waiting_; // to be put on the bus with the next update, and with the one after it
     std::map<std::string, sen::TimeStamp> steered_; // gimbals whose stick is out of the centre, and since when
+    std::optional<CameraWatch> watch_;
     sen::TimeStamp now_;
+    bool started_ = false;
 };
 
 SEN_EXPORT_CLASS(CameraManagerImpl)
