@@ -18,7 +18,7 @@ const INKS = { alarm: colour.danger, notice: colour.amber, info: colour.cyan };
 const CYAN = colour.cyan, RED = colour.danger, RAD = Math.PI / 180;
 // How an event reads at one glance. The sentence with who and whom comes below it.
 const HEADS = {
-    arrived: 'Arrived', contact: 'New contact', contactLost: 'Contact lost', missile: 'Missile away', impact: 'Impact', explosion: 'Explosion',
+    arrived: 'Arrived', contact: 'New contact', contactLost: 'Contact lost', missile: 'Missile away', impact: 'Impact', explosion: 'Explosion', building: 'Buildings',
     guns: 'Guns', failure: 'Malfunction', repaired: 'Back in order', tail: 'On the tail', lowFuel: 'Low on fuel', noFuel: 'Out of fuel', recording: 'Recording',
 };
 const headOf = ({ kind, level, other }) => (kind === 'lost' ? (level === 'alarm' ? 'Aircraft lost' : 'Has left') : kind === 'impact' && !other ? 'Missed' : HEADS[kind] ?? kind);

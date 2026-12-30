@@ -30,6 +30,7 @@ You do not have to learn these by heart. They give you an idea, and "Talos, help
 | Do | "start the Huelva scenario", "start the air show", "stop the scenario", "record this", "add two F-16s to the red team", "remove herky" |
 | Weather | "set the wind to 270 at 30 knots", "make a storm", "calm the wind", "make it rain", "clear the sky" |
 | Time of day | "make it sunset", "set the time to 18:30", "stop the clock", "back to the present" |
+| [Buildings and lights](buildings-and-lights.md) | "blackout in Sevilla", "lights off at Sevilla airport", "all lights on", "repair all buildings" |
 | Failures | "engine fire on viper two", "cut viper one's engine", "repair everything" |
 | Fly | "let me fly viper one", "you have control" |
 | To a pilot | "tell viper one to climb to 25,000 feet", "have the blue team turn north" |

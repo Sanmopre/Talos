@@ -260,10 +260,10 @@ export class World {
         return { x, y, z };
     }
 
-    // The points of a route or the centre of a circle, as the user marks them.
+    // The points of a route or the centre of a circle, as the user marks them, with their numbers or a `text` of their own.
     mark(points) {
         for (const p of this.#points) p.element.remove();
-        this.#points = points.map(({ lat, lon }, i) => ({ element: this.#label(String(i + 1), 'point'), lat, lon }));
+        this.#points = points.map(({ lat, lon, text }, i) => ({ element: this.#label(text ?? String(i + 1), 'point'), lat, lon }));
     }
 
     add(name) {
@@ -892,6 +892,15 @@ export class World {
         }
         const { lat, lon } = this.earth.place(at);
         return { lat, lon };
+    }
+
+    // The line from the eye through a point of the window to a little beyond the ground `at` there: { eye, beyond }, places with their heights in m.
+    sight(x, y, at) {
+        const { clientWidth: w, clientHeight: h } = this.canvas, p = [(x / w) * 2 - 1, 1 - (y / h) * 2];
+        const near = new Vector3(...p, -1).unproject(this.#camera), to = this.earth.at(at.lat, at.lon, this.heightAt(at));
+        const way = this.#flat ? new Vector3(0, 0, -1).applyQuaternion(this.#camera.quaternion) : near.clone().sub(this.#camera.position).normalize();
+        const far = to.sub(near).dot(way), place = metres => this.earth.place(near.clone().addScaledVector(way, metres));
+        return { eye: place(Math.max(0, far - 20000)), beyond: place(far + 300) };
     }
 
     // Who is at this point of the window: the nearest one, or else the one whose label is there.

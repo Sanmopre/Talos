@@ -368,6 +368,47 @@ test('the menu opens with a right click in the view, and only without a drag', a
     assert.ok(!await menu.isVisible());
 });
 
+test('a right click on the ground opens a menu for that place', async () => {
+    await page.getByRole('button', { name: 'Map' }).click();
+    // Not while the camera is still on its way up. After that the map moves on with an aircraft, so the place is read at the very click.
+    await page.waitForFunction(() => { const { away } = talosPage.world, still = away === globalThis.wasAway; globalThis.wasAway = away; return still; }, null, { polling: 300 });
+    const free = await page.evaluate(() => {
+        addEventListener('pointerup', e => { globalThis.clicked = talosPage.world.groundAt(e.clientX, e.clientY); }, { capture: true, once: true });
+        const taken = [...document.querySelectorAll('#labels .plane:not([hidden])')].map(l => l.getBoundingClientRect()), { world } = talosPage;
+        for (let y = 200; y < 700; y += 20) for (let x = 460; x < 980; x += 20) if (world.groundAt(x, y) && !taken.some(r => x > r.left - 60 && x < r.right + 60 && y > r.top - 60 && y < r.bottom + 60)) return { x, y };
+    });
+    await page.mouse.click(free.x, free.y, { button: 'right' });
+    assert.equal(await page.locator('#menu_who').textContent(), 'This place');
+    assert.match(await page.locator('#menu_note').textContent(), /^\d\d°\d\d\.\d′N 0\d\d°/);
+    assert.ok(!await page.locator('#menu_look').isVisible());
+    await choose('Explosion', 'Small');
+    const heard = new Promise(resolve => { fleet.addEventListener('detonated', ({ detail }) => resolve(detail), { once: true }); });
+    await shot('menu-place');
+    await press('Set it off');
+    const [lat, lon, , size] = await heard, at = await page.evaluate(() => globalThis.clicked);
+    assert.ok(Math.abs(lat - at.lat) < 1e-3 && Math.abs(lon - at.lon) < 1e-3 && size === 'small', `${lat} ${lon} ${size}`);
+    await closed();
+    assert.equal(await page.locator('#labels .point').count(), 0);
+    // An aircraft gets its own menu again.
+    await on.openMenu(page, 'viper1');
+    assert.ok(await page.locator('#menu_look').isVisible());
+    await page.keyboard.press('Escape');
+});
+
+test('More keeps the world in a part of its own', async () => {
+    await page.locator('#more_open').click();
+    const weather = page.locator('#more').getByRole('button', { name: 'Weather and time' }), world = page.locator('#more').getByRole('button', { name: 'World' });
+    assert.ok(!await weather.isVisible());
+    await world.click();
+    assert.ok(await weather.isVisible());
+    await shot('more-world');
+    await page.keyboard.press('Escape');
+    // It is closed again the next time.
+    await page.locator('#more_open').click();
+    assert.ok(!await weather.isVisible());
+    await page.keyboard.press('Escape');
+});
+
 test('when nobody can do it, the menu says why and stays', async () => {
     await on.openMenu(page, 'airbus');
     await choose('Fly', 'Climb or descend');

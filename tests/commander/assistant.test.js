@@ -89,6 +89,30 @@ test('the page does what it is told', async () => {
     assert.deepEqual([fleet.weather.windFromDeg, fleet.weather.windKt], [270, 30]);
 });
 
+test('the lights and buildings of Iris', async () => {
+    const yes = { accepted: true, message: '' }, note = what => async (...args) => { did.push([what, ...args]); return yes; };
+    const sevilla = { kind: 'town', name: 'Sevilla', lat: 37.39, lon: -5.99 }, airport = { kind: 'airport', code: 'LEZL', name: 'Sevilla Airport', lat: 37.42, lon: -5.9 };
+    app.world.centre = { lat: 47, lon: 11 };
+    app.world.chart = { find: name => ({ sevilla, seville: airport, 'sevilla airport': airport, lezl: airport }[name]), nearest: () => ({ ...sevilla, metres: 8000 }) };
+    fleet.scenery = {
+        changed: [{ ref: 'a', state: 'damaged' }], areasAt: at => (at.lat === 37.39 ? [{ name: 'talos_1' }] : []), airportAt: at => (at.lat === 37.42 ? { name: 'Sevilla Airport', group: 'airport/SVQ' } : null),
+        setLights: note('lights'), setArea: note('area'), removeArea: note('back'), resetLights: note('all'), setEverywhere: note('everywhere'), resetBuildings: note('repair'),
+    };
+    for (const [text, ...expected] of [
+        ['blackout in Sevilla', ['area', sevilla, 5000, 0]], ['black out Seville', ['area', { ...sevilla, metres: 8000 }, 5000, 0]], ['blackout here', ['area', { lat: 47, lon: 11, name: 'this place' }, 5000, 0]], ['blackout', ['everywhere', 'city', 0]],
+        ['turn off the city lights', ['everywhere', 'city', 0]], ['turn the lights off at Sevilla airport', ['lights', 'airport/SVQ', 0]], ['lights on at LEZL', ['lights', 'airport/SVQ', 1]], ['turn off the lights at the airport of Sevilla', ['lights', 'airport/SVQ', 0]],
+        ['end the blackout in Sevilla', ['back', 'talos_1']], ['turn the lights of Sevilla back on', ['back', 'talos_1']], ['all lights on', ['all']], ['end the blackout', ['all']],
+        ['repair all buildings', ['repair']], ['blackout in Atlantis'],
+    ]) {
+        did = [];
+        const answer = await talos.answer(text);
+        assert.deepEqual(did, expected, `${text}: ${answer}`);
+        assert.equal(Boolean(answer), expected.length > 0, text);
+    }
+    fleet.scenery.setArea = async () => ({ accepted: false, message: 'Iris is not here' });
+    assert.match(await talos.answer('blackout in Sevilla'), /Iris is not here/);
+});
+
 test('the weather and the time of day', async () => {
     app.world.centre = { lat: 37.2, lon: -6.9 };
     app.world.heightAt = () => 640;

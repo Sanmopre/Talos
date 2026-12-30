@@ -4,3 +4,4 @@ on these types, so do not edit them here. Copy them again when the interface of 
 
 stl/ig_interface/celestial_sphere.stl is from 40ed029 (interface version 1.2, the first in which Iris takes the time of day from a host).
 stl/ig_interface/airports.stl is newer too: interface version 1.3, the first with the AirportManager.
+stl/iris/iris.stl, common.stl and buildings.stl are from 2724302 (interface version 1.5; 1.4 is the first with buildings and lights).

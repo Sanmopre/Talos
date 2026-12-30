@@ -1,4 +1,5 @@
 // The fleet as the web page, the scenarios, the tests and the commander see it.
+import { Scenery } from './scenery.js';
 import { Sen } from './sen.js';
 
 const KEEP = 4; // positions kept for each aircraft, to draw smoothly between them
@@ -20,6 +21,7 @@ export class Fleet extends EventTarget {
     feedback = new Map(); // what Iris makes of each camera (iris.ViewFeedback), by the name of the camera
     videos = { port: 0, sources: [] }; // what videoManager can show of Iris: see docs/bus.md. Also after watchCameras()
     iris = null;          // the iris.IrisControl of the Iris that is there, or null
+    scenery;              // the buildings and lights of Iris (scenery.js). Also after watchCameras()
     connected = false;
     // What recordingManager does. state: idle, recording or playing; path: the recording; recordings: the ones in the folder
     recorder = { state: 'idle', path: '', seconds: 0, length: 0, recordings: [] };
@@ -35,6 +37,7 @@ export class Fleet extends EventTarget {
         super();
         this.page = page;
         this.sen = new Sen(url);
+        this.scenery = new Scenery(this.sen);
         this.rateHz = rateHz;
     }
 
@@ -202,11 +205,12 @@ export class Fleet extends EventTarget {
         await this.sen.watch('cameras', `SELECT talos.CameraManager FROM ${this.#cameraBus}`, { added: manager, changed: manager, events: false });
         await this.until(() => irisBus, 10);
         await this.sen.watch('iris', `SELECT iris.IrisControl FROM ${irisBus}`, {
-            properties: ['interfaceVersion', 'availableCameras', 'availableEntities'], events: false,
-            added: (_, values) => { this.iris = values; this.#tell('iris'); },
-            changed: (_, values) => { Object.assign(this.iris ?? {}, values); this.#tell('iris'); },
-            removed: () => { this.iris = null; this.#tell('iris'); },
+            properties: ['interfaceVersion', 'availableCameras', 'availableEntities', 'lightGroups', 'lightGroupLevels', 'lightAreas'], events: false,
+            added: (name, values) => { this.iris = values; this.scenery.control(name, values); this.#tell('iris'); },
+            changed: (name, values) => { Object.assign(this.iris ?? {}, values); this.scenery.control(name, values); this.#tell('iris'); },
+            removed: name => { this.iris = null; this.scenery.control(name, null); this.#tell('iris'); },
         });
+        await this.scenery.watch(irisBus);
         const video = (_, values) => {
             for (const key of ['port', 'sources']) if (key in values) this.videos[key] = values[key];
             this.#tell('videos');

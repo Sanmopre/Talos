@@ -1,6 +1,6 @@
 // What happens in the simulation, as one stream for whoever tells about it: the feed, the sounds and the assistant.
 // Sends 'happened' with { kind, level, name, other, text, at, time }:
-//   kind    arrived, lost, contact, contactLost, missile, impact, explosion, guns, failure, repaired, tail, lowFuel, noFuel, recording
+//   kind    arrived, lost, contact, contactLost, missile, impact, explosion, building, guns, failure, repaired, tail, lowFuel, noFuel, recording
 //   level   alarm (somebody is in trouble or gone), notice, or info
 //   name    whom it is about, or ''. other: the target of a missile, the rival, or who else collided, or ''
 //   text    a short sentence in English, to be read
@@ -57,6 +57,7 @@ export class Happenings extends EventTarget {
             else if (text === 'low on fuel') this.#tell('lowFuel', 'notice', name, `${name} is low on fuel`);
             else if (/^(out of fuel|no engine left), gliding$/.test(text)) this.#tell('noFuel', 'alarm', name, `${name} ${text.startsWith('out') ? 'is' : 'has'} ${text}`);
         });
+        fleet.scenery?.addEventListener('buildings', ({ detail: { text, level, at } }) => this.#tell('building', level, '', text, '', at));
         this.timer = setInterval(() => { for (const { name } of [...fleet.aircraft.values(), ...fleet.contacts.values()]) this.where(name); }, 1000);
     }
 

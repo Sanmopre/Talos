@@ -4,6 +4,7 @@ import { colour, font as FONT, map } from '../vendor/talos-style/tokens.js';
 import { Vector3 } from '../vendor/three.js';
 import { Cesium } from './cesium.js';
 import { bearingTo, distanceBetween } from './fleet.js';
+import { rawWords } from './phrases.js';
 
 const RAD = Math.PI / 180, FOOT = 0.3048, MILE = 1852;
 
@@ -151,6 +152,14 @@ export class Chart {
         return near.length ? near.reduce((a, b) => (b.metres < a.metres ? b : a)) : null;
     }
 
+    // The town of this name, or else the airport with this code or name, the largest one: { kind, code, name, lat, lon }, or nothing.
+    find(name) {
+        const same = text => rawWords(text).join(' '), words = same(name).replace(/ (?:airport|airfield)$/, '');
+        if (!words) return null;
+        const town = !/ (?:airport|airfield)$/.test(same(name)) && this.#towns.find(t => same(t.name) === words);
+        return town || this.#airports.find(a => same(a.code) === words) || this.#airports.find(a => ` ${same(a.name)} `.includes(` ${words} `)) || null;
+    }
+
     // ft between two height lines, or 0 while there are none.
     get feet() { return layers.heights ? this.lines.uniforms.feet : 0; }
 
@@ -195,6 +204,7 @@ export class Chart {
         if (now - this.#near.asked > 400) this.#gather(now);
         pen.lineJoin = 'round';
         if (layers.rings) this.#rings();
+        this.#blackouts();
         const { airports, beacons, towns, peaks } = this.#near;
         // No name may cover a sign that comes later.
         for (const { lat, lon, ground } of [...airports, ...beacons, ...towns]) {
@@ -374,14 +384,16 @@ export class Chart {
 
     #round(centre, metres, alt) {
         const pen = this.#pen;
-        let was = null;
+        let was = null, whole = true;
         pen.beginPath();
         for (let i = 0; i <= 72; ++i) {
             const p = this.#at(...this.#off(centre, i * 5, metres), alt);
             if (p) pen[was ? 'lineTo' : 'moveTo'](p.x, p.y);
+            whole &&= Boolean(p);
             was = p;
         }
         pen.stroke();
+        return whole; // whether all of it is in sight
     }
 
     #town(t) {
@@ -427,6 +439,27 @@ export class Chart {
             const p = this.#at(...this.#off(centre, 0, k * step * MILE), alt);
             pen.globalAlpha = 0.85;
             if (p) this.#write([`${k * step} NM`], p, INK.ring, { middle: true });
+        }
+        pen.globalAlpha = 1;
+    }
+
+    // Where the lights of Iris are off or dim.
+    #blackouts() {
+        const pen = this.#pen;
+        for (const { latitude: lat, longitude: lon, radius, level } of this.#world.fleet.scenery?.areas ?? []) {
+            const ground = this.#world.heightAt({ lat, lon });
+            pen.strokeStyle = INK.ring;
+            pen.fillStyle = '#000';
+            pen.lineWidth = 1.2;
+            pen.setLineDash([2, 5]);
+            pen.globalAlpha = 0.7;
+            const whole = this.#round({ lat, lon }, radius, ground);
+            pen.setLineDash([]);
+            pen.globalAlpha = 0.45 * (1 - level);
+            if (whole) pen.fill();
+            pen.globalAlpha = 0.85;
+            const p = this.#at(lat, lon, ground);
+            if (p) this.#write([level === 0 ? 'BLACKOUT' : `LIGHTS ${Math.round(100 * level)} %`], p, INK.ring, { middle: true });
         }
         pen.globalAlpha = 1;
     }

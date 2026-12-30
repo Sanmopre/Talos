@@ -2,6 +2,7 @@
 
 #include "ig_interface/airports.stl.h"
 #include "ig_interface/request_manager.stl.h"
+#include "iris/buildings.stl.h"
 #include "iris/feedback.stl.h"
 #include "iris/iris.stl.h"
 #include "iris/streaming.stl.h"
@@ -9,6 +10,7 @@
 
 #include "sen/kernel/component_api.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <map>
@@ -22,7 +24,10 @@ class Control final : public iris::IrisControlBase {
     SEN_NOCOPY_NOMOVE(Control)
 
 public:
-    explicit Control(const std::string& bus) : IrisControlBase("control", bus, "", "", "1.1") {}
+    explicit Control(const std::string& bus) : IrisControlBase("control", bus, "", "", "1.5")
+    {
+        setNextLightGroups({"airport/SVQ/09-27/edge", "airport/SVQ/09-27/papi", "airport/SVQ/apron", "city/street_lamps", "city/windows", "obstruction"});
+    }
     ~Control() override = default;
 
 protected:
@@ -30,6 +35,117 @@ protected:
     iris::MaybeError removeQueryImpl(const std::string&) override { return std::string("not here"); }
     iris::MaybeError createEntityExtensionImpl(const std::string&, const std::string&) override { return std::string("not here"); }
     iris::MaybeError deleteEntityExtensionImpl(const std::string&, const std::string&) override { return std::string("not here"); }
+
+    // The lights only remember what they were told, as those of Iris do.
+    iris::MaybeError setLightGroupImpl(const std::string& group, iris::Fraction level) override
+    {
+        if (group.empty()) return std::string("The group has no name");
+        remove(levels_, [&](const auto& l) { return l.group == group; });
+        levels_.push_back({group, level});
+        setNextLightGroupLevels(levels_);
+        return {};
+    }
+    iris::MaybeError resetLightGroupsImpl() override
+    {
+        levels_.clear();
+        setNextLightGroupLevels(levels_);
+        return {};
+    }
+    iris::MaybeError setLightAreaImpl(const iris::LightArea& area) override
+    {
+        const bool there = remove(areas_, [&](const auto& a) { return a.name == area.name; });
+        if (!there && areas_.size() >= 16) return std::string("There are 16 light areas already");
+        areas_.push_back(area);
+        setNextLightAreas(areas_);
+        return {};
+    }
+    iris::MaybeError removeLightAreaImpl(const std::string& name) override
+    {
+        if (!remove(areas_, [&](const auto& a) { return a.name == name; })) return "There is no light area '" + name + "'";
+        setNextLightAreas(areas_);
+        return {};
+    }
+
+private:
+    template <typename List, typename Test>
+    static bool remove(List& list, const Test& test)
+    {
+        const auto end = std::remove_if(list.begin(), list.end(), test);
+        const bool found = end != list.end();
+        list.erase(end, list.end());
+        return found;
+    }
+
+    iris::LightGroupLevels levels_;
+    iris::LightAreas areas_;
+};
+
+// Two buildings, far larger than real ones so that they are easy to hit: a tower around 47.20 N 11.30 E, and one 4 km to the east of it
+// that cannot be damaged.
+class Buildings final : public iris::BuildingManagerBase {
+    SEN_NOCOPY_NOMOVE(Buildings)
+
+public:
+    Buildings() : BuildingManagerBase("buildings")
+    {
+        using State = iris::BuildingState;
+        all_ = {make("w1", "Torre de Prueba", 11.30, 9, 1926, {State::intact, State::damaged, State::collapsed}), make("w2", "", 11.353, 0, 0, {State::intact})};
+        setNextBuildingCount(2);
+        setNextDetonationDamage(true);
+    }
+    ~Buildings() override = default;
+
+protected:
+    iris::MaybeBuildingInfo getBuildingImpl(const std::string& ref) override
+    {
+        for (const auto& b : all_)
+            if (b.ref == ref) return b;
+        return {};
+    }
+    iris::MaybeBuildingInfo getBuildingAtImpl(const iris::GeodeticPosition& at) override
+    {
+        for (const auto& b : all_)
+            if (std::hypot((b.position.lat.get() - at.lat.get()) * 111200, (b.position.lon.get() - at.lon.get()) * 75600) < 1000) return b;
+        return {};
+    }
+    iris::MaybeBuildingInfo getBuildingOnLineImpl(const iris::GeodeticPosition&, const iris::GeodeticPosition&) override { return {}; }
+    iris::BuildingList getBuildingsNearImpl(const iris::GeodeticPosition&, iris::DistanceM) override { return all_; }
+    iris::MaybeError setBuildingStateImpl(const std::string& ref, const iris::BuildingState& state) override
+    {
+        for (auto& b : all_) {
+            if (b.ref != ref) continue;
+            if (std::find(b.availableStates.begin(), b.availableStates.end(), state) == b.availableStates.end()) return std::string("it has no such state");
+            const auto previous = b.state;
+            b.state = state;
+            tell();
+            if (previous != state) buildingChanged(ref, state, previous);
+            return {};
+        }
+        return "there is no building " + ref;
+    }
+    void resetBuildingsImpl() override
+    {
+        for (const auto& b : iris::BuildingList(all_)) setBuildingStateImpl(b.ref, iris::BuildingState::intact);
+    }
+
+private:
+    static iris::BuildingInfo make(const char* ref, const char* name, double lon, u32 levels, u32 year, const iris::BuildingStates& states)
+    {
+        iris::BuildingInfo b;
+        b.ref = ref, b.name = name, b.district = "test", b.use = "1_residential";
+        b.position.lat = 47.20, b.position.lon = lon, b.position.alt = 600;
+        b.height = 31, b.levels = levels, b.yearBuilt = year, b.availableStates = states;
+        return b;
+    }
+    void tell()
+    {
+        iris::ChangedBuildings changed;
+        for (const auto& b : all_)
+            if (b.state != iris::BuildingState::intact) changed.push_back({b.ref, b.state});
+        setNextChangedBuildings(changed);
+    }
+
+    iris::BuildingList all_;
 };
 
 // Hills around a mountain of 4000 m, 12 km to the east of 47.10 N 11.20 E, where viper1 begins. Nothing is loaded far away from there.
@@ -73,7 +189,7 @@ public:
 protected:
     ig_interface::MaybeAirport getAirportImpl(const std::string& code) override
     {
-        if (code == "LEZL") return airport(code, "09", "27", {37.4179, -5.91208}, {37.417999, -5.8741}, 130);
+        if (code == "LEZL" || code == "SVQ") return airport("LEZL", "09", "27", {37.4179, -5.91208}, {37.417999, -5.8741}, 130);
         if (code == "ZZTEST") return airport(code, "18", "36", {37.62, -5.90}, {37.60, -5.90}, 210);
         return {};
     }
@@ -98,6 +214,7 @@ private:
         for (int i = 0; i <= 20; ++i) r.profile.push_back(height);
         ig_interface::Airport a;
         a.code = a.name = code;
+        a.position = r.first.start;
         a.runways.push_back(r);
         return a;
     }
@@ -138,6 +255,8 @@ public:
         bus_->add(requests_);
         airports_ = std::make_shared<Airports>();
         bus_->add(airports_);
+        buildings_ = std::make_shared<Buildings>();
+        bus_->add(buildings_);
         for (const char* source : {"free", "window"}) addStream(source);
         views_ = api.selectAllFrom<iris::BaseViewInterface>(getViewBus());
         sensors_ = api.selectAllFrom<iris::BaseSensorInterface>(getViewBus());
@@ -221,6 +340,7 @@ private:
     std::shared_ptr<Control> control_;
     std::shared_ptr<Requests> requests_;
     std::shared_ptr<Airports> airports_;
+    std::shared_ptr<Buildings> buildings_;
     std::shared_ptr<sen::Subscription<iris::BaseViewInterface>> views_;
     std::shared_ptr<sen::Subscription<iris::BaseSensorInterface>> sensors_;
     std::map<std::string, std::shared_ptr<Feedback>> feedback_;
