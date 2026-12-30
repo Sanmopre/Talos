@@ -58,8 +58,9 @@ test('another program sees the same objects and events, in the same order and at
     assert.ok((await fleet.play(recorded)).accepted);
     await fleet.until(() => fleet.recorder.state === 'playing', 5);
     await fleet.until(isBack, 60);
-    const firstLive = live[0][1], begins = log.findIndex(([, what]) => what === firstLive);
-    assert.ok(begins >= 0, `${firstLive} was not played`);
+    // An aircraft comes with its transponder and its radio, and any of the three may be told first.
+    const lived = new Set(live.map(([, what]) => what)), begins = log.findIndex(([, what]) => lived.has(what));
+    assert.ok(begins >= 0, 'nothing of it was played');
     const played = log.slice(begins, begins + live.length);
     // What happens in one step may be told in another order.
     const sorted = list => list.map(([, what]) => what).sort();
