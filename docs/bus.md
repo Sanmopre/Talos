@@ -13,6 +13,8 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 | `ig.result` | `flare_<n>` | `rpr.Expendables` | A burning flare, for as long as it burns |
 | `ig.result` | `missile_<n>`, `bullet_<n>` | `rpr.Munition` | A missile or a bullet, for as long as it flies |
 | `ig.result` | `detonationManager` | `base.MunitionEventSource` | Explosions, as events |
+| `ig.result` | `<aircraft>_iff` | `rpr.NatoIFFTransponder` | [The transponder](#transponders) of an aircraft |
+| `ig.result` | `<aircraft>_radio`, `talos_<six letters>_radio` | `rpr.RadioTransmitter` | [The radio](#the-radio-net) of an aircraft, and the one of the room |
 | `talos.aircraft` | one for each aircraft, with its name | `talos.SmartAircraft` | Instruments, task and commands |
 | `local.contacts` | one for each platform of another program, with its name | `talos.Contact` | What it is, who publishes it, and where it is. Only within this program |
 | `talos.control` | `fleetManager` | `talos.FleetManager` | Adding and removing aircraft, weather, time of day, explosions |
@@ -23,6 +25,7 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 | `ig.env` | one for each sensor, with its name | `iris.ElectroOpticSensor`, `iris.InfraredSensor` | What the cameras see through |
 | `ig.env` | `talos_weather`, `talos_sea`, `talos_fog`, `talos_clouds_1` to `_3`, `talos_metoc` | `netn.Weather`, `netn.WaterSurface`, `netn.TroposphereLayer`, `netn.Service` | [The weather](#the-weather-and-the-time) |
 | `ig.env` | `talos_time` | `ig_interface.CelestialSphere` | [The time of day](#the-weather-and-the-time) |
+| `talos.control` | `radioManager` | `talos.RadioManager` | [The radio net](#the-radio-net): speaking and hearing |
 | `talos.control` | `recordingManager` | `talos.RecordingManager` | [Recording and playing](#recordings) |
 | `talos.control` | `heightManager` | `talos.HeightManager` | [Heights of the ground from files](map.md#heights-without-internet), for the page |
 
@@ -41,6 +44,8 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | | `contactBus` | out | `talos.Contact` | `local.contacts` |
 | | `platformBus` | in | The platforms of other programs | `ig.result` |
 | | `terrainBus` | in | The `RequestManager` and the `AirportManager` of Iris, which know the ground and the runways: the `publishBus` of its configuration | `iris.control` |
+| | `signalBus` | both | Transponders and radios, ours and those of other programs | `ig.result` |
+| | `radioBus` | out | `radioManager` | `talos.control` |
 | | `environmentBus` | out | The weather and the time of day | `ig.env` |
 | | `recordingBus` | out | `recordingManager` | `talos.control` |
 | | `recordedBuses` | in | What a recording holds: everything on these buses | `[ig.result, talos.aircraft]` |
@@ -324,7 +329,7 @@ up by itself. The name of a contact goes wherever a command takes the name of an
 - The team follows from `forceIdentifier`: friendly is blue, opposing is red, all else neutral.
 - When a contact leaves the bus, or its program ends, the pilots say so and fly on straight and level.
 - Pilots keep clear of aircraft of other programs, but nothing explodes if they touch: that would take both programs.
-- **Names have to be unique on the bus.** If two programs publish the same name, sen hides the later one from the other
+- **Names have to be unique on the bus**, and a name cannot end in `_iff` or `_radio`. If two programs publish the same name, sen hides the later one from the other
   program and writes a warning. Two fleets on one network therefore need different names for their aircraft. They then see each
   other's aircraft as contacts, and each web page can command the aircraft of both.
 - Persons, munitions, flares and other things that are no `rpr.Platform` are not contacts.
@@ -358,6 +363,51 @@ other. Close the programs and start them again. If it persists, look at the port
 Once on Windows, sen also stood still while it started with `ether` on: no page, and nothing in the window after `listening on`. Starting
 it again is the remedy there too.
 
+## Transponders
+
+Each aircraft has an `rpr.NatoIFFTransponder`, called `<aircraft>_iff`, with the aircraft in `hostObjectIdentifier`.
+
+| Attribute | What it holds |
+|---|---|
+| `systemType` | `markTransponder` (Mark XII, modes 1, 2, 3/A, 4 and C) for blue and red, `modeSTransponder` (modes 3/A, C and S) for neutral |
+| `mode3ACode`, `mode5CAltitude` | The code, in base 8 as pilots read it (4521 is 2385), and the altitude in hundreds of feet |
+| `mode4PseudoCrypto` | The secret of the team: `blueCode` or `redCode` of `fleetManager`. A made-up number, there is no real cryptography in it |
+| `systemIsOn`, `systemMode` | `standby` and off do not answer. `emergency` with the code 7700 |
+| `identSquawkFlashOn` | For 18 seconds after `ident` |
+
+- **Every aircraft begins with a code of its own.** The pilot sets 7700 when the aircraft burns or no engine runs any more, and goes back to the ordered code
+  when all is well.
+- **Contacts:** the `rpr.IFF` of another program on `signalBus` belongs to the platform that its `hostObjectIdentifier` names. The property `transponder` of the
+  `talos.Contact` says what it answers. Its `identity` is `friendly` when mode 4 has our `blueCode`, or a valid alternate mode 4. Everything else is
+  `unknown`: no answer does not make anybody an enemy.
+- **Teams** come from `forceIdentifier`, as [above](#flying-with-other-programs). After `setTeamsByTransponder(true)` a contact is blue only when it has proved it, and
+  neutral otherwise.
+- Range, mountains and the direction of antennas make no difference: whoever is on the bus is heard.
+
+Set the same `blueCode` in all programs that are meant to know each other.
+
+## The radio net
+
+Each aircraft has an `rpr.RadioTransmitter`, called `<aircraft>_radio`, and so has the room, for the person at the page. All are on one frequency, `radioFrequencyMHz` of
+`fleetManager` to begin with. Whoever speaks is `onAndTransmitting` in `transmitterOperationalStatus`, and the sound goes out as the event
+`encodedAudioRadioSignal` of that object: 8-bit mu-law, 8000 samples a second, 20 ms in each, in real time.
+
+| On `radioManager` | What |
+|---|---|
+| `tune` | Another frequency for all of them, from 2 to 400 MHz |
+| `transmit` | Says something by the radio of an aircraft, or of the room. Sound as base64, or only how long it takes. A long call comes in pieces |
+| `stations` | The radios of other programs: whose they are, their frequency, whether they speak, and whether they can be heard here |
+| `heard` | An event with what another program says on our frequency, about a quarter of a second at a time |
+
+- **Heard is** what is within 12.5 kHz of our frequency and not encrypted (`cryptoSystem` is `other`), as mu-law, 16-bit or 8-bit PCM at any rate.
+- **Two pages** may want to say the same answer of a pilot. The name of the call is the same then, and only the first one is on the air.
+- **An older TALOS** or another program whose `rpr.RadioTransmitter` has no such events sees the radios and who speaks, but hears nothing.
+- Signals are sent like the real ones: now and then 20 ms get lost.
+
+While a recording plays, our transponders and radios are off the bus, like the aircraft.
+
+[tests/guests](../tests/guests) can answer and speak too: `answer` and `speak` of its `host`.
+
 ## Commanding it
 
 Every command answers with a `Reply`: whether it was `accepted`, and a `message` that says what the pilot does now or why not.
@@ -384,6 +434,7 @@ A refused command changes nothing.
 | `fireBullets` | 1 to 50 bullets straight ahead, ten a second, only for the picture |
 | `fail` | Breaks something: `engineFailure`, `flameOut`, `engineFire`, `fuelLeak`, `flapsStuck`, `gearStuck`, `rudderStuck`, `aileronsStuck`, `hydraulics` or `wingDamage`. The second argument is the engine, from 1; 0 is the first that runs. `failures` of the model says what it can have |
 | `repair` | Makes everything work again. What is broken now is in the property `troubles` |
+| `squawk`, `setTransponder`, `ident` | The code of the [transponder](#transponders), whether it is on, on standby or off, and the ident button |
 | `takeOff` | From the runway that it stands on. What it is told until it is up it does afterwards |
 | `land` | At an airport by its code or name, or at the nearest; on a runway, or on the best one in this wind; with a stop or as a touch-and-go |
 | `levelOff` | Drops the task |
@@ -395,6 +446,7 @@ A refused command changes nothing.
 | `findAirports` | The airports around a place, with their runways |
 | `setWeather` | All of the weather at once: read the property `weather` first to change a part. The answer says what is wrong with it, if something is |
 | `setTime` | The time of day, and whether it stands still. The property `dayTime` has it, once a second |
+| `setTeamsByTransponder` | Whether contacts are blue only if [their transponder](#transponders) proves it |
 | `detonate` | Shows an explosion |
 | `news` | An event: something worth telling that is not about one aircraft, such as why one could not come |
 

@@ -1,3 +1,4 @@
+#include "base64.h"
 #include "height_file.h"
 
 #include "stl/talos/talos.stl.h"
@@ -16,20 +17,6 @@ namespace talos {
 namespace {
 
 constexpr double kLookAgain = 3; // s
-
-// The answers of sen are JSON, which has no bytes.
-std::string base64(const std::string& bytes)
-{
-    static constexpr char kLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string text;
-    text.reserve((bytes.size() + 2) / 3 * 4);
-    for (std::size_t i = 0; i < bytes.size(); i += 3) {
-        const auto byte = [&](std::size_t k) { return k < bytes.size() ? static_cast<unsigned char>(bytes[k]) : 0u; };
-        const unsigned three = byte(i) << 16 | byte(i + 1) << 8 | byte(i + 2);
-        for (std::size_t k = 0; k < 4; ++k) text += i + k > bytes.size() ? '=' : kLetters[three >> (18 - 6 * k) & 63];
-    }
-    return text;
-}
 
 } // namespace
 
@@ -60,7 +47,7 @@ protected:
         for (auto& [name, file] : files_) {
             if (!file.squares) continue;
             try {
-                if (const auto picture = file.squares->square(level, x, y); !picture.empty()) return base64(picture);
+                if (const auto picture = file.squares->square(level, x, y); !picture.empty()) return toBase64(picture);
             } catch (const std::exception& error) {
                 complain(name, file, error.what());
             }

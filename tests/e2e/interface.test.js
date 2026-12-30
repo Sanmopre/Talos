@@ -133,6 +133,7 @@ test('the fleet manager keeps its fleet', { timeout: 120000 }, async () => {
     }
     await fleet.until(() => fleet.aircraft.size === known.size, 5);
     assert.deepEqual(new Set(fleet.aircraft.keys()), known);
+    assert.ok((await fleet.setTeamsByTransponder(false)).accepted);
     assert.ok((await fleet.setWeather({ windFromDeg: 0, windKt: 0, turbulence: 0 })).accepted);
 });
 
@@ -146,6 +147,8 @@ test('the other managers survive too', { timeout: 120000 }, async () => {
     assert.equal(fleet.recorder.state, 'idle');
     await fleet.sen.watch('heights', 'SELECT talos.HeightManager FROM talos.control', {});
     await tryAll('heights', 'heightManager', 'talos.HeightManager');
+    await tryAll('radio', 'radioManager', 'talos.RadioManager');
+    assert.ok((await fleet.tune(251)).accepted);
 });
 
 test('objects and methods that are not there', async () => {

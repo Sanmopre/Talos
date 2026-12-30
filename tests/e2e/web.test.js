@@ -342,7 +342,7 @@ test('the menu opens with a right click in the view, and only without a drag', a
     await sleep(0.5);
     await page.mouse.click(at.x, at.y, { button: 'right' });
     assert.equal(await page.locator('#menu_who').textContent(), 'viper1');
-    assert.deepEqual(await page.locator('#choices label').evaluateAll(all => all.map(l => l.firstChild.textContent)), ['Fly', 'Go to', 'Runway', 'Aerobatics', 'Formation', 'Chase, fight', 'Team', 'Failures', 'Display']);
+    assert.deepEqual(await page.locator('#choices label').evaluateAll(all => all.map(l => l.firstChild.textContent)), ['Fly', 'Go to', 'Runway', 'Aerobatics', 'Formation', 'Chase, fight', 'Team', 'Sensors', 'Failures', 'Display']);
     // A second order takes the place of the first one.
     await choose('Fly', 'Speed');
     await choose('Formation', 'Vic');
@@ -366,6 +366,87 @@ test('the menu opens with a right click in the view, and only without a drag', a
     // A click elsewhere closes it.
     await page.locator('#link').click();
     assert.ok(!await menu.isVisible());
+});
+
+test('a right click on the ground opens a menu for that place', async () => {
+    await page.getByRole('button', { name: 'Map' }).click();
+    const free = await page.evaluate(() => {
+        const taken = [...document.querySelectorAll('#labels .plane:not([hidden])')].map(l => l.getBoundingClientRect()), { world } = talosPage;
+        for (let y = 200; y < 700; y += 20) for (let x = 460; x < 980; x += 20) if (world.groundAt(x, y) && !taken.some(r => x > r.left - 60 && x < r.right + 60 && y > r.top - 60 && y < r.bottom + 60)) return { x, y, at: world.groundAt(x, y) };
+    });
+    await page.mouse.click(free.x, free.y, { button: 'right' });
+    assert.equal(await page.locator('#menu_who').textContent(), 'This place');
+    assert.match(await page.locator('#menu_note').textContent(), /^\d\d°\d\d\.\d′N 0\d\d°/);
+    assert.ok(!await page.locator('#menu_look').isVisible());
+    await choose('Explosion', 'Small');
+    const heard = new Promise(resolve => { fleet.addEventListener('detonated', ({ detail }) => resolve(detail), { once: true }); });
+    await shot('menu-place');
+    await press('Set it off');
+    const [lat, lon, , size] = await heard;
+    assert.ok(Math.abs(lat - free.at.lat) < 1e-3 && Math.abs(lon - free.at.lon) < 1e-3 && size === 'small', `${lat} ${lon} ${size}`);
+    await closed();
+    assert.equal(await page.locator('#labels .point').count(), 0);
+    // An aircraft gets its own menu again.
+    await on.openMenu(page, 'viper1');
+    assert.ok(await page.locator('#menu_look').isVisible());
+    await page.keyboard.press('Escape');
+});
+
+test('More keeps the world in a part of its own', async () => {
+    await page.locator('#more_open').click();
+    const weather = page.locator('#more').getByRole('button', { name: 'Weather and time' }), world = page.locator('#more').getByRole('button', { name: 'World' });
+    assert.ok(!await weather.isVisible());
+    await world.click();
+    assert.ok(await weather.isVisible());
+    await shot('more-world');
+    await page.keyboard.press('Escape');
+    // It is closed again the next time.
+    await page.locator('#more_open').click();
+    assert.ok(!await weather.isVisible());
+    await page.keyboard.press('Escape');
+});
+
+test('the transponder is under Sensors', async () => {
+    const t = () => fleet.aircraft.get('viper1').transponder;
+    await on.openMenu(page, 'viper1');
+    await choose('Sensors', 'Transponder code');
+    const code = page.locator('#orders').getByLabel('Four digits');
+    assert.equal(await code.inputValue(), String(t().squawk).padStart(4, '0'));
+    await code.fill('4589');
+    await press('Squawk');
+    assert.ok(await page.locator('#menu').isVisible(), 'there is no 8 in a code');
+    await code.fill('0421');
+    await shot('squawk');
+    await press('Squawk');
+    await fleet.until(() => t().squawk === 421, 5);
+    await closed();
+    await choose('Sensors', 'Transponder standby');
+    await press('Set it to standby');
+    await fleet.until(() => t().mode === 'standby', 5);
+    await closed();
+    await choose('Sensors', 'Transponder on');
+    await press('Switch it on');
+    await fleet.until(() => t().mode === 'on', 5);
+    await closed();
+});
+
+test('radio and transponders of other programs have one dialog', async () => {
+    await more('Other programs');
+    const dialog = page.locator('#others_settings'), frequency = dialog.getByLabel('Frequency, MHz');
+    await page.waitForFunction(() => document.querySelector('#others_settings [name=frequency]').value === '251.000');
+    assert.ok(await dialog.getByLabel('They hear the pilots').isChecked());
+    assert.ok(!await dialog.getByLabel('They hear you').isChecked(), 'the microphone stays here unless somebody wants it');
+    assert.ok(await page.locator('#no_stations').isVisible());
+    await frequency.fill('243');
+    await frequency.press('Enter');
+    await fleet.until(() => fleet.radioNet.frequencyMHz === 243, 5);
+    assert.ok(await dialog.isVisible());
+    await dialog.getByLabel('Blue only').check();
+    await fleet.until(() => fleet.teamsByTransponder, 5);
+    await shot('other-programs');
+    await dialog.getByLabel('Blue only').uncheck();
+    await fleet.until(() => !fleet.teamsByTransponder, 5);
+    await dialog.getByRole('button', { name: 'Close' }).click();
 });
 
 test('when nobody can do it, the menu says why and stays', async () => {

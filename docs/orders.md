@@ -76,6 +76,16 @@ Twenty-seven figures, from the plain loop to the tailslide, for the [aircraft th
 
 These have [a page of their own](tactics.md).
 
+## Transponder
+
+A transponder answers when a radar asks: a code of four digits, the height, and for blue and red a secret that only their own side knows. That is friend or foe, or IFF for short. **Sensors** has it:
+
+- **Transponder code** is what pilots call the squawk. Every aircraft begins with one of its own. A pilot in an emergency sets 7700 without being told.
+- **Ident** makes it stand out on a radar screen for 18 seconds.
+- **Transponder on, standby, off:** whoever does not answer cannot prove to be a friend.
+
+Aircraft of other programs show their code in the list, and **proven friend** if they know the secret of blue. With **More > Other programs > Blue only if the transponder proves it**, nobody else counts as blue. The secrets are `blueCode` and `redCode` in [config/talos.yaml](bus.md#transponders).
+
 ## Failures
 
 So does [breaking things](failures.md).

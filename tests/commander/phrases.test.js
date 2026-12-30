@@ -6,6 +6,7 @@ import { aloud } from '../../web/js/voice.js';
 
 const aircraft = (name, team, headingDeg = 90) => ({
     name, team, model: { maxLoadG: 9 }, mission: { task: 'heading 090', phase: '' },
+    transponder: { fitted: true, mode: 'on', squawk: 421, ident: false },
     instruments: { headingDeg, altitudeFt: 20010, speedKt: 350, fuelPercent: 61, latitudeDeg: 47, longitudeDeg: 11 },
 });
 const orders = [];
@@ -64,6 +65,13 @@ test('short orders are understood at once', () => {
         ['viper1 land at Jerez de la Frontera please', 'viper1', ['land', 'jerez de la frontera', '', false]],
         ['viper1, touch and go at lima echo zulu lima runway niner left', 'viper1', ['land', 'LEZL', '09L', true]],
         ['viper1 orbit left', 'viper1', ['orbit', 47, 11, 8, false]],
+        ['viper1, squawk four five two one', 'viper1', ['squawk', 4521]],
+        ['viper1 squawk 0421 and ident', 'viper1', ['squawk', 421], ['ident']],
+        ['viper1, squawk mayday', 'viper1', ['squawk', 7700]],
+        ['Vipers, squawk ident', 'viper1 viper2', ['ident']],
+        ['viper1 squawk standby and climb to 25000', 'viper1', ['setTransponder', 'standby'], ['setAltitude', 25000]],
+        ['viper1, turn your transponder off', 'viper1', ['setTransponder', 'off']],
+        ['viper1 say squawk', 'viper1', 'squawk'],
         ["viper1 what's your fuel?", 'viper1', 'fuel'],
         ['viper1, radio check', 'viper1', 'check'],
     ]) assert.deepEqual(meaning(text), expected, text);
@@ -74,7 +82,7 @@ test('short orders are understood at once', () => {
 test('what is not understood to the last word goes to the commander', () => {
     for (const text of [
         '', 'viper1', 'climb to 10000', 'who is the fastest?', 'viper1 climb to 10000 and then circle over Huelva', 'viper1 circle over Huelva', "viper1 don't turn left heading 200",
-        'viper1 loop and then a barrel roll', 'viper1 turn 400', 'viper1 chase nobody', 'viper1 chase viper1', 'viper9 turn left', 'fragata turn left', 'viper1 climb to 10000 climb to 20000',
+        'viper1 loop and then a barrel roll', 'viper1 turn 400', 'viper1 squawk 4581', 'viper1 squawk 12345', 'viper1 squawk', 'viper1 chase nobody', 'viper1 chase viper1', 'viper9 turn left', 'fragata turn left', 'viper1 climb to 10000 climb to 20000',
         '<b>climb</b>', 'viper1 if you are low on fuel level off', 'a'.repeat(5000),
     ]) assert.equal(understand(text, fleet), null, text);
 });
@@ -83,6 +91,7 @@ test('the pilots answer', async () => {
     assert.deepEqual(await carryOut(understand('everybody drop flares', fleet), fleet),
         [{ from: 'f16_3', text: 'doing dropFlares, and 4 with me' }, { from: 'herky', text: 'unable, this aircraft is not built for that' }]);
     assert.deepEqual(await carryOut(understand('viper1 say status', fleet), fleet), [{ from: 'viper1', text: 'heading 090, 20000 ft, 350 kt, fuel 61 percent' }]);
+    assert.deepEqual(await carryOut(understand('viper1 say squawk', fleet), fleet), [{ from: 'viper1', text: 'squawking 0421' }]);
     orders.length = 0;
     assert.deepEqual(await carryOut(understand('vipers, join on viper1', fleet), fleet), [{ from: 'viper2', text: 'doing joinFormation' }]);
     assert.deepEqual(orders, [['viper2', 'joinFormation', 'viper1', 60, 60, 0]], 'the leader does not join itself');
@@ -94,5 +103,6 @@ test('the pilots answer', async () => {
 test('text is said as on the radio', () => {
     assert.equal(aloud('viper1, heading 270, climbing to 12500 ft'), 'viper one, heading two seven zero, climbing to one two thousand five hundred feet');
     assert.equal(aloud('f16_3, turning left to 090 at 9.0 g'), 'f 16 three, turning left to zero niner zero at 9 G');
+    assert.equal(aloud('viper1, squawking 0421'), 'viper one, squawking zero four two one');
     assert.equal(aloud('speed 350 kt'), 'speed three five zero knots');
 });

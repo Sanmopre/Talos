@@ -17,19 +17,22 @@ bool onTheMap(double latitude, double longitude) { return std::abs(latitude) <= 
 } // namespace
 
 SmartAircraftImpl::SmartAircraftImpl(flight::Aircraft& aircraft, Team team, std::uint16_t number,
-                                     std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land)
+                                     std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land, const SecretCodes& codes)
     : SmartAircraftBase(aircraft.name()),
       aircraft_(&aircraft),
       isFlying_(std::move(isFlying)),
       ropes_(std::move(ropes)),
       land_(std::move(land)),
-      entity_(std::make_shared<Entity>(aircraft, team, number))
+      entity_(std::make_shared<Entity>(aircraft, team, number)),
+      transponder_(std::make_shared<TransponderEntity>(aircraft.name(), team, number, codes)),
+      number_(number)
 {
     setNextTeam(team);
     setNextModel(describe(aircraft.model()));
     // Without these it would show up at zero height off the coast of Africa until the first update.
     setNextInstruments(seen());
     setNextMission(busyWith());
+    setNextTransponder(transponder_->state());
 }
 
 void SmartAircraftImpl::show(double late, bool instruments)
@@ -41,6 +44,8 @@ void SmartAircraftImpl::show(double late, bool instruments)
     setNextMission(busyWith());
     setNextTroubles(readTroubles(aircraft_->systems()));
     setNextParts(entity_->parts());
+    transponder_->show(*aircraft_);
+    setNextTransponder(transponder_->state());
 }
 
 Instruments SmartAircraftImpl::seen() const
@@ -306,6 +311,24 @@ Reply SmartAircraftImpl::landImpl(const std::string& airport, const std::string&
 Reply SmartAircraftImpl::levelOffImpl()
 {
     return tell({}, [](flight::Pilot& p) { return p.levelOff(); });
+}
+
+Reply SmartAircraftImpl::setTransponderImpl(const TransponderMode& mode)
+{
+    if (!aircraft_) return {false, "this aircraft has left"};
+    return transponder_->switchTo(mode);
+}
+
+Reply SmartAircraftImpl::squawkImpl(u32 code)
+{
+    if (!aircraft_) return {false, "this aircraft has left"};
+    return transponder_->squawk(code);
+}
+
+Reply SmartAircraftImpl::identImpl()
+{
+    if (!aircraft_) return {false, "this aircraft has left"};
+    return transponder_->ident();
 }
 
 } // namespace talos

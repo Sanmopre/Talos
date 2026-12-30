@@ -3,6 +3,7 @@ import { AMOUNTS, Assistant, USUAL_NAME } from './assistant.js';
 import { Core } from './core.js';
 import { carryOut, understand } from './phrases.js';
 import { Hearing } from './hearing.js';
+import { Net } from './net.js';
 import { inWords } from './saying.js';
 import { Ears, Mouth, aloud } from './voice.js';
 
@@ -27,6 +28,10 @@ export class Radio {
     constructor(app, $, tell) {
         Object.assign(this, { app, $, tell });
         this.assistant = new Assistant(app, { settings: this.settings, save: () => { this.#save(); this.#fill(); }, say: (text, alarm) => this.#tellRoom(text, alarm) });
+        app.radio = this;
+        this.net = new Net(app, $, tell);
+        this.mouth.onAir = (...what) => this.net.pilot(...what);
+        this.mouth.ownPilots = () => this.net.listeners;
         this.core = new Core($('core'));
         this.core.level = () => this.mouth.level;
         this.mouth.onSpeak = (from, text) => this.#speaks(from, text);
@@ -37,7 +42,7 @@ export class Radio {
             trouble: text => { this.#listening(false); $('speak').elements.text.value = ''; app.hint(text); setTimeout(() => app.hint(), 5000); },
         });
         app.fleet.addEventListener('news', ({ detail: { name, text } }) => {
-            if (Date.now() - (this.#called.get(name) ?? -Infinity) < REMEMBER) this.#say(name, text);
+            if (Date.now() - (this.#called.get(name) ?? -Infinity) < REMEMBER) this.#say(name, text, `news ${name} ${text} ${Math.round(Date.now() / 5000)}`);
         });
         this.#buttons();
         this.#dialog();
@@ -112,14 +117,14 @@ export class Radio {
                 if (line.finished) this.#open.delete(line.order);
                 this.#state();
             }
-            this.#say(line.from, line.text, true);
+            this.#say(line.from, line.text, `order ${line.order} ${line.from} ${line.text}`, true);
         }
     }
 
-    #say(from, text, important = false) {
+    #say(from, text, call, important = false) {
         if (from === 'commander') return this.#sayRoom(text);
         if (important) this.#show(`${from}: ${text}`);
-        if (this.settings.voices) this.mouth.say(from, aloud(`${from}, ${text}`), { important }); // the pilots speak English
+        if (this.settings.voices) this.mouth.say(from, aloud(`${from}, ${text}`), { important, call: call.slice(0, 120) }); // the pilots speak English
     }
 
     // ---- the assistant ----
@@ -180,9 +185,13 @@ export class Radio {
     // ---- talking ----
 
     talk(on) {
-        if (!on) return this.ears.stop();
+        if (!on) {
+            this.net.talk(false);
+            return this.ears.stop();
+        }
         if (this.ears.listening || !this.app.fleet.connected) return;
         this.#listening(true);
+        this.net.talk(true);
         this.ears.start({ language: this.settings.language, local: this.settings.local, names: [this.assistant.name, ...[...this.app.fleet.aircraft.keys(), ...(this.app.fleet.others ?? []).map(o => o.name)].slice(0, 50).map(aloud)] });
         this.#state();
     }

@@ -148,6 +148,13 @@ const RULES = [
         const [id, length] = named(words, TACTIC_WORDS);
         return id && target(words.slice(length), /^(?:on|against|with|at)?\b/, who, name => [['useTactic', [id, name]]], { before: length });
     },
+    // ---- transponder ----
+    words => match(words, /^squawk (?:code )?([0-7]{1,4}|mayday|emergency)\b(?! \d)/, code => [['squawk', [/\d/.test(code) ? Number(code) : 7700]]]),
+    words => match(words, /^(?:squawk )?ident\b/, () => [['ident', []]]),
+    words => match(words, /^(?:squawk (standby|normal|on|off)|(?:set (?:your |the )?|turn (?:your |the )?|switch (?:your |the )?)?transponder (?:to )?(standby|normal|on|off)|(stop) squawk(?:ing)?)\b/, (a, b, stop) => {
+        const to = stop ? 'off' : a ?? b;
+        return [['setTransponder', [to === 'normal' ? 'on' : to]]];
+    }),
     // ---- figures and effects ----
     words => match(words, /^(?:drop |release |pop )?(?:(\d{1,2}) )?flares?\b/, count => [['dropFlares', [Number(count ?? 6)]]]),
     words => match(words, /^(?:guns|fire (?:the |your )?(?:guns|bullets)|open fire)\b/, () => [['fireBullets', [20]]]),
@@ -165,7 +172,7 @@ const RULES = [
     },
     // ---- questions ----
     words => match(words, /^radio check\b|^(?:do you read(?: me)?|how do you read)\b/, () => [{ ask: 'check' }]),
-    words => match(words, /^(?:whats|what is|say|report|how is|hows|check) (?:your |the )?(status|position|fuel|altitude|speed|heading|state)\b|^(status|fuel state|fuel)\b/, (a, b) => [{ ask: (a ?? b).replace(/^fuel state|state$/, m => (m === 'state' ? 'status' : 'fuel')) }]),
+    words => match(words, /^(?:whats|what is|say|report|how is|hows|check) (?:your |the )?(status|position|fuel|altitude|speed|heading|squawk|state)\b|^(status|fuel state|fuel)\b/, (a, b) => [{ ask: (a ?? b).replace(/^fuel state|state$/, m => (m === 'state' ? 'status' : 'fuel')) }]),
     words => match(words, /^(?:what are you doing|where are you)\b/, () => [{ ask: 'status' }]),
 ];
 
@@ -234,7 +241,7 @@ export function understand(text, fleet, picked = []) {
     }
     if (!steps.length) return null;
     // Two of the same kind would be one after the other, which takes somebody who waits for the first.
-    const tasks = steps.filter(s => s.ask || !['setAltitude', 'setSpeed', 'setSmoke', 'dropFlares', 'fireBullets', 'fireMissile'].includes(s[0]));
+    const tasks = steps.filter(s => s.ask || !['setAltitude', 'setSpeed', 'setSmoke', 'dropFlares', 'fireBullets', 'fireMissile', 'squawk', 'ident', 'setTransponder'].includes(s[0]));
     if (tasks.length > 1 || new Set(steps.map(s => s[0])).size !== steps.filter(s => !s.ask).length + (steps.some(s => s.ask) ? 1 : 0)) return null;
     // The task first: altitude and speed then belong to it.
     return { names, steps: [...tasks, ...steps.filter(s => !tasks.includes(s))] };
@@ -245,10 +252,16 @@ export function understand(text, fleet, picked = []) {
 const whole = (n, unit) => `${Math.round(n)} ${unit}`;
 
 export function report(aircraft, what) {
-    const { instruments: i, mission: m } = aircraft;
+    const { instruments: i, mission: m, transponder: t } = aircraft;
     const heading = `heading ${String(Math.round(i.headingDeg) % 360).padStart(3, '0')}`, altitude = whole(Math.round(i.altitudeFt / 100) * 100, 'ft'), speed = whole(i.speedKt, 'kt');
     const fuel = `fuel ${whole(i.fuelPercent, 'percent')}`, task = [m?.task, m?.phase].filter(Boolean).join(', ');
-    return { check: 'loud and clear', heading, altitude, speed, fuel, position: `${altitude}, ${heading}, ${speed}`, status: [task, altitude, speed, fuel].filter(Boolean).join(', ') }[what];
+    return { check: 'loud and clear', squawk: squawkOf(t), heading, altitude, speed, fuel, position: `${altitude}, ${heading}, ${speed}`, status: [task, altitude, speed, fuel].filter(Boolean).join(', ') }[what];
+}
+
+// What a transponder does, in words.
+export function squawkOf(t) {
+    if (!t?.fitted) return 'no transponder';
+    return t.mode === 'on' ? `squawking ${String(t.squawk).padStart(4, '0')}${t.ident ? ', ident' : ''}` : t.mode === 'standby' ? 'transponder on standby' : 'transponder off';
 }
 
 const MOST_REFUSALS = 3;

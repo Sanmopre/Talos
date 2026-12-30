@@ -1,6 +1,7 @@
 #pragma once
 
 #include "entity.h"
+#include "transponder.h"
 
 #include "stl/talos/talos.stl.h"
 
@@ -28,10 +29,14 @@ class SmartAircraftImpl final : public SmartAircraftBase {
 public:
     // `isFlying` tells whether an aircraft or a contact with that name exists.
     SmartAircraftImpl(flight::Aircraft& aircraft, Team team, std::uint16_t number,
-                      std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land);
+                      std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land, const SecretCodes& codes);
     ~SmartAircraftImpl() override = default;
 
     const std::shared_ptr<Entity>& entity() const { return entity_; }
+    const std::shared_ptr<TransponderEntity>& transponder() const { return transponder_; }
+
+    // The number of its rpr.Aircraft.
+    std::uint16_t number() const { return number_; }
 
     // Publishes the state of the aircraft, which is `late` seconds old. The instruments are only read when asked, since people do not
     // need them as often.
@@ -76,6 +81,9 @@ protected:
     Reply takeOffImpl(f64 altitudeFt) override;
     Reply landImpl(const std::string& airport, const std::string& runway, bool touchAndGo) override;
     Reply levelOffImpl() override;
+    Reply setTransponderImpl(const TransponderMode& mode) override;
+    Reply squawkImpl(u32 code) override;
+    Reply identImpl() override;
 
 private:
     Instruments seen() const;
@@ -89,6 +97,8 @@ private:
     Ropes ropes_;
     Land land_;
     std::shared_ptr<Entity> entity_;
+    std::shared_ptr<TransponderEntity> transponder_;
+    std::uint16_t number_;
     Smoke smoke_ = Smoke::white; // the colour, whether it is on or not
 };
 

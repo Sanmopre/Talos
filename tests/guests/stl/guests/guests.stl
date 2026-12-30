@@ -35,6 +35,12 @@ class GuestHost
   var guests    : GuestList [static];
 
   fn leave(name : string);
+  // Give a platform a transponder, or change what it answers.
+  // @param squawk the number that the four digits are in base 8
+  // @param secret what it answers to Mode 4
+  fn answer(name : string, squawk : u16, secret : u16);
+  // Send a tone by the radio of a platform: 440 Hz, in 16 bits and 16000 samples a second.
+  fn speak(name : string, frequencyMHz : f64, seconds : f64);
 }
 
 // Stands in for the image generator Iris: takes the cameras and sensors from a bus and answers like Iris, without drawing anything.

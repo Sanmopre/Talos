@@ -1,6 +1,7 @@
 // What the commander can do: the same commands that the web page has, but for several aircraft at a time.
 import { DISPLAYS, EXERCISES, FIGURES, FORMATIONS, SEARCHES, FAILURES, SMOKES, TACTICS, TEAM_TACTICS, kindOf, places, teamOrder, troublesOf } from '../web/js/catalog.js';
 import { distanceBetween, pointFrom } from '../web/js/fleet.js';
+import { squawkOf } from '../web/js/phrases.js';
 import { CLOUDS, DAY_TIMES, PRECIPITATIONS, SKIES, dateText, skyOver, skyText, sunTime } from '../web/js/skies.js';
 
 const text = description => ({ type: 'string', description });
@@ -77,6 +78,8 @@ export const TOOLS = [
     tool('break_something', `Lets something fail on aircraft, to see how their pilots cope: ${Object.entries(FAILURES).map(([id, { note }]) => `${id}: ${note}`).join(' ')} Only when the order asks for a failure.`,
         object({ aircraft, failure: one(Object.keys(FAILURES)), engine: num('Which engine, from 1, for failures of engines. The first one that runs when left out.', 1, 4) }, ['aircraft', 'failure'])),
     tool('repair', 'Makes everything on aircraft work again.', object({ aircraft }, ['aircraft'])),
+    tool('transponder', 'Sets the transponder (IFF) of aircraft: its code, whether it answers, or ident. Pilots squawk 7700 by themselves in an emergency.',
+        object({ aircraft, squawk: text('Four digits from 0 to 7, such as "4521".'), mode: one(['on', 'standby', 'off']), ident: { type: 'boolean', description: 'Press the ident button once.' } }, ['aircraft'])),
     tool('level_off', 'Ends the task and flies straight and level.', object({ aircraft }, ['aircraft'])),
     tool('add_aircraft', 'Puts a new aircraft in the air, already flying, or with an airport on its runway, or about to land there.',
         object({ name: text('Unique, letters, digits and _, starting with a letter.'), model: text('One of the model ids in the picture.'), ...point, altitude_ft: altitude, heading_deg: num('True heading. 0 when left out.', 0, 360), airport: text('Its code or its name. Then no point, altitude or heading is needed.'), runway, about_to_land: { type: 'boolean', description: 'In the air before the runway rather than standing on it.' }, team: one(['neutral', 'blue', 'red'], 'neutral when left out.') }, ['name', 'model'])),
@@ -181,7 +184,7 @@ export function picture(fleet) {
         return JSON.stringify({
             name: a.name, team: a.team, model: a.model.id, lat: near(i.latitudeDeg, 4), lon: near(i.longitudeDeg, 4), altitude_ft: near(i.altitudeFt),
             heading: near(i.headingDeg), speed_kt: near(i.speedKt), climb_fpm: near(i.verticalFpm), fuel_percent: near(i.fuelPercent),
-            on_ground: m.onGround || undefined, runway: m.runway || undefined, broken: a.troubles?.length ? troublesOf(a) : undefined, task: m.phase ? `${m.task}, ${m.phase}` : m.task,
+            transponder: a.transponder && squawkOf(a.transponder), on_ground: m.onGround || undefined, runway: m.runway || undefined, broken: a.troubles?.length ? troublesOf(a) : undefined, task: m.phase ? `${m.task}, ${m.phase}` : m.task,
         });
     });
     return `Weather: wind from ${near(windFromDeg)} at ${near(windKt)} kt, turbulence ${turbulence}${sky && `, ${sky}`}\nTime: ${dateText(fleet.dayTime.unixSeconds)}${fleet.dayTime.frozen ? ', stands still' : ''}\nAircraft (${lines.length}):\n${lines.join('\n')}${contactsText(fleet)}`;
@@ -197,7 +200,7 @@ function contactsText(fleet) {
         const i = c.instruments;
         return JSON.stringify({
             name: c.name, kind: kindOf(c), team: c.team, dis_type: c.entityType, marking: c.marking || undefined, lat: near(i.latitudeDeg, 4), lon: near(i.longitudeDeg, 4),
-            altitude_ft: near(i.altitudeFt), heading: near(i.headingDeg), ground_speed_kt: near(i.speedKt),
+            altitude_ft: near(i.altitudeFt), transponder: c.transponder?.fitted ? `${squawkOf(c.transponder)}${c.transponder.emergency ? ', emergency' : ''}, ${c.transponder.identity === 'friendly' ? 'friend' : 'not known as a friend'}` : undefined, heading: near(i.headingDeg), ground_speed_kt: near(i.speedKt),
         });
     });
     return `\nContacts of other programs (${lines.length} of ${fleet.others.length}):\n${lines.join('\n')}`;
@@ -380,6 +383,13 @@ export async function carryOut(fleet, name, given, wait, heard = [], order = 0) 
         break;
     case 'break_something':
         await tell(who, 'fail', [input.failure, Math.round(input.engine ?? 0)]);
+        break;
+    case 'transponder':
+        if (input.squawk === undefined && !input.mode && !input.ident) throw new Mistake('give a code, a mode or ident');
+        if (input.squawk !== undefined && !/^[0-7]{1,4}$/.test(input.squawk)) throw new Mistake('squawk must be four digits from 0 to 7');
+        if (input.squawk !== undefined) await tell(who, 'squawk', [Number(input.squawk)]);
+        if (input.mode) await tell(who, 'setTransponder', [input.mode]);
+        if (input.ident) await tell(who, 'ident', []);
         break;
     case 'repair':
         await tell(who, 'repair', []);

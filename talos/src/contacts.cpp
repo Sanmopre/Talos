@@ -2,6 +2,7 @@
 
 #include "convert.h"
 #include "entity.h"
+#include "transponder.h"
 
 #include "sen/util/dr/dead_reckoner.h"
 
@@ -22,6 +23,7 @@ public:
     rpr::SpatialVariantStruct getSpatial() const { return read<rpr::SpatialVariantStruct>(spatial_); }
     rpr::ForceIdentifierEnum8 getForceIdentifier() const { return read<rpr::ForceIdentifierEnum8>(force_); }
     rpr::EntityTypeStruct getEntityType() const { return read<rpr::EntityTypeStruct>(type_); }
+    rpr::EntityIdentifierStruct getEntityIdentifier() const { return read<rpr::EntityIdentifierStruct>(identifier_); }
     rpr::MarkingStruct getMarking() const { return read<rpr::MarkingStruct>(marking_); }
 
 private:
@@ -37,6 +39,7 @@ private:
     const sen::Property* spatial_ = find("spatial");
     const sen::Property* force_ = find("forceIdentifier");
     const sen::Property* type_ = find("entityType");
+    const sen::Property* identifier_ = find("entityIdentifier");
     const sen::Property* marking_ = find("marking");
 };
 
@@ -141,7 +144,9 @@ public:
         return visitor;
     }
 
-    void show(const flight::Visitor& visitor)
+    rpr::EntityIdentifierStruct identifier() const { return platform_.getEntityIdentifier(); }
+
+    void show(const flight::Visitor& visitor, const Transponder& transponder, bool transpondersOnly)
     {
         const auto& o = now_.orientation;
         ContactTrack track;
@@ -156,7 +161,8 @@ public:
         track.speedKt = std::hypot(visitor.velocity.x, visitor.velocity.y) / flight::kKnot;
         track.verticalFpm = -visitor.velocity.z / flight::kFoot * 60;
         setNextTrack(track);
-        setNextTeam(teamOf(platform_.getForceIdentifier()));
+        setNextTransponder(transponder);
+        setNextTeam(!transpondersOnly ? teamOf(platform_.getForceIdentifier()) : transponder.identity == Identity::friendly ? Team::blue : Team::neutral);
         setNextEntityType(textOf(platform_.getEntityType()));
         setNextMarking(textOf(platform_.getMarking()));
     }
@@ -170,9 +176,11 @@ private:
     sen::util::GeodeticSituation now_;
 };
 
-Contacts::Contacts(sen::kernel::KernelApi& api, const std::string& platformBus, const std::string& contactBus)
+Contacts::Contacts(sen::kernel::KernelApi& api, const std::string& platformBus, const std::string& signalBus, const std::string& contactBus, std::uint16_t friendly)
     : bus_(api.getSource(contactBus)),
-      platforms_(api.selectFrom<sen::Object>(platformBus, "SELECT rpr.Platform FROM " + platformBus))
+      platforms_(api.selectFrom<sen::Object>(platformBus, "SELECT rpr.Platform FROM " + platformBus)),
+      transponders_(api.selectFrom<sen::Object>(signalBus, "SELECT rpr.IFF FROM " + signalBus)),
+      friendly_(friendly)
 {
 }
 
@@ -202,11 +210,28 @@ void Contacts::update(sen::kernel::KernelApi& api, sen::TimeStamp time, bool sho
         it = contacts_.erase(it);
     }
 
+    // Whose is whose: by the name of the platform, or else by its number. Two programs can have the same numbers.
+    std::map<std::string, ForeignTransponder> byName;
+    std::vector<ForeignTransponder> nameless;
+    if (show)
+        for (const auto& object : transponders_->list.getUntypedObjects()) {
+            if (dynamic_cast<const TransponderEntity*>(object.get()) || !ForeignTransponder::is(*object)) continue;
+            const ForeignTransponder transponder(object);
+            if (const std::string host = transponder.host(); !host.empty()) byName.emplace(host, transponder);
+            else nameless.push_back(transponder);
+        }
+    const auto transponderOf = [&](const ContactImpl& contact) {
+        if (const auto it = byName.find(contact.getName()); it != byName.end()) return it->second.read(friendly_);
+        for (const ForeignTransponder& t : nameless)
+            if (t.entity() == contact.identifier()) return t.read(friendly_);
+        return Transponder {};
+    };
+
     visitors_.clear();
     for (const auto& [object, contact] : contacts_) {
         if (!contact->update(time)) continue;
         visitors_.push_back(contact->visitor());
-        if (show || !contact->shown) contact->show(visitors_.back());
+        if (show || !contact->shown) contact->show(visitors_.back(), show ? transponderOf(*contact) : Transponder {}, transpondersOnly_);
         if (!contact->shown) bus_->add(contact);
         contact->shown = true;
     }

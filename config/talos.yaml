@@ -34,6 +34,11 @@ build:
         terrainBus: iris.control # where Iris answers how high the ground is and where runways are: the publishBus of its configuration
         terrainQuestionsPerSecond: 20 # at most, for all aircraft together. 0 to take the sea level as the ground.
         runwayFile: web/data/runways.txt # the runways of the world, for when Iris is not there to tell about them
+        signalBus: ig.result # the transponders (IFF) and radios of the aircraft, and those of other programs
+        radioBus: talos.control # radioManager, the radio net
+        radioFrequencyMHz: 251.0 # of all radios here. Other programs are heard on the same one. The page can change it
+        blueCode: 1764 # the secret answers of the transponders of each team, 0 to 4094. Whoever gives the blue one is a friend
+        redCode: 3051
         environmentBus: ig.env # the weather and the time of day, for Iris
         startWeather: # more in docs/weather.md
           windFromDeg: 0

@@ -25,6 +25,11 @@ build:
         terrainBus: their.iris
         terrainQuestionsPerSecond: 20
         runwayFile: web/data/runways.txt
+        signalBus: my.signals
+        radioBus: my.radio
+        radioFrequencyMHz: 251
+        blueCode: 1
+        redCode: 2
         environmentBus: my.environment
         startWeather: {windFromDeg: 90, windKt: 10, turbulence: 0, clouds: [], precipitation: rain, precipitationMmH: 3, visibilityKm: 12, fogTopFt: 0, fogVisibilityM: 300, seaState: 4}
         startTime: "2026-06-21T10:00:00"
