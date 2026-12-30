@@ -18,7 +18,7 @@ The commander takes what the [short orders](radio.md) cannot: several steps, pla
 
 Step 4 is the interesting one. **The model gives orders, and nothing else.** It never touches the controls, and the pilots may refuse it like anybody else. If it is slow or gone, they go on with their last order. When it sends two aircraft over the same point, they get altitudes 1000 ft apart.
 
-The model can also use the page: show an aircraft, start a scenario, record. And with each order it hears what happened in the last five minutes, so you can ask it about that.
+It also commands [ships and ground vehicles](ships-and-vehicles.md), and fills the sea with civilian ones. It can use the page too: show an aircraft, start a scenario, record. And with each order it hears what happened in the last five minutes, so you can ask it about that.
 
 ## Choosing the model
 

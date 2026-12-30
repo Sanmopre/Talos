@@ -123,6 +123,15 @@ Place cameras on the page, and watch live what an image generator makes of them.
 </div>
 <div markdown>
 
+![](images/ships.jpg)
+
+### Sail and drive
+
+Frigates, tankers, tanks and trucks with their own engines and troubles, and civilian ships at sea, simulated or real. [Ships and ground vehicles](ships-and-vehicles.md)
+
+</div>
+<div markdown>
+
 ![](images/contacts.jpg)
 
 ### Bring in other programs
