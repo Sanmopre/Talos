@@ -370,9 +370,12 @@ test('the menu opens with a right click in the view, and only without a drag', a
 
 test('a right click on the ground opens a menu for that place', async () => {
     await page.getByRole('button', { name: 'Map' }).click();
+    // Not while the camera is still on its way up. After that the map moves on with an aircraft, so the place is read at the very click.
+    await page.waitForFunction(() => { const { away } = talosPage.world, still = away === globalThis.wasAway; globalThis.wasAway = away; return still; }, null, { polling: 300 });
     const free = await page.evaluate(() => {
+        addEventListener('pointerup', e => { globalThis.clicked = talosPage.world.groundAt(e.clientX, e.clientY); }, { capture: true, once: true });
         const taken = [...document.querySelectorAll('#labels .plane:not([hidden])')].map(l => l.getBoundingClientRect()), { world } = talosPage;
-        for (let y = 200; y < 700; y += 20) for (let x = 460; x < 980; x += 20) if (world.groundAt(x, y) && !taken.some(r => x > r.left - 60 && x < r.right + 60 && y > r.top - 60 && y < r.bottom + 60)) return { x, y, at: world.groundAt(x, y) };
+        for (let y = 200; y < 700; y += 20) for (let x = 460; x < 980; x += 20) if (world.groundAt(x, y) && !taken.some(r => x > r.left - 60 && x < r.right + 60 && y > r.top - 60 && y < r.bottom + 60)) return { x, y };
     });
     await page.mouse.click(free.x, free.y, { button: 'right' });
     assert.equal(await page.locator('#menu_who').textContent(), 'This place');
@@ -382,8 +385,8 @@ test('a right click on the ground opens a menu for that place', async () => {
     const heard = new Promise(resolve => { fleet.addEventListener('detonated', ({ detail }) => resolve(detail), { once: true }); });
     await shot('menu-place');
     await press('Set it off');
-    const [lat, lon, , size] = await heard;
-    assert.ok(Math.abs(lat - free.at.lat) < 1e-3 && Math.abs(lon - free.at.lon) < 1e-3 && size === 'small', `${lat} ${lon} ${size}`);
+    const [lat, lon, , size] = await heard, at = await page.evaluate(() => globalThis.clicked);
+    assert.ok(Math.abs(lat - at.lat) < 1e-3 && Math.abs(lon - at.lon) < 1e-3 && size === 'small', `${lat} ${lon} ${size}`);
     await closed();
     assert.equal(await page.locator('#labels .point').count(), 0);
     // An aircraft gets its own menu again.
