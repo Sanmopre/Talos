@@ -59,8 +59,15 @@ export function sky(app, dialog, tell) {
         const b = document.createElement('button');
         Object.assign(b, { type: 'button', textContent: name, onclick: act });
         dialog.querySelector(parent).append(b);
+        return b;
     };
-    for (const [id, { name }] of Object.entries(SKIES)) button('#skies', name, () => put(skyOver(id, app.world.heightAt(app.world.centre) / 0.3048)));
+    // The one that was pressed stays lit, as its values may be folded away.
+    const light = pressed => { for (const b of dialog.querySelectorAll('#skies button')) b.setAttribute('aria-pressed', b === pressed); };
+    // A value that cannot be is shown, not kept out of sight.
+    form.addEventListener('invalid', e => { const part = e.target.closest('details'); if (part) part.open = true; }, true);
+    for (const [id, { name }] of Object.entries(SKIES)) {
+        const b = button('#skies', name, () => { put(skyOver(id, app.world.heightAt(app.world.centre) / 0.3048)); light(b); });
+    }
     for (const [id, name] of Object.entries(DAY_TIMES)) {
         button('#day_times', name, () => {
             const seconds = sunTime(id, timeIn() || fleet.dayTime.unixSeconds, app.world.centre);
@@ -85,6 +92,7 @@ export function sky(app, dialog, tell) {
     };
     return {
         fill() {
+            light(null);
             put(fleet.weather);
             const { unixSeconds, frozen } = fleet.dayTime;
             putTime(unixSeconds);

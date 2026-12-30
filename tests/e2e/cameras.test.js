@@ -132,6 +132,7 @@ test('a gimbal: functions, mechanics and steering', async () => {
     await add('Gimbal');
     await until(() => views.get('camera_2')?.type === 'iris.GimbalView');
     const gimbal = () => views.get('camera_2');
+    await open('What it does');
     for (const [name, type] of [['Hold a direction in space', 'GimbalAzimuthElevation'], ['Look at a point', 'GimbalLookAt'], ['Look at the ground at a place', 'GimbalLookAtGround'],
         ['Lock what is in the centre now', 'GimbalLockPoint'], ['Scan a sector', 'GimbalScan'], ['Turn at a constant rate', 'GimbalRates'], ['Stow', 'GimbalStow'],
         ['Release', 'GimbalRelease'], ['Hold angles to the mount', 'GimbalAngles'], ['Track an entity', 'GimbalTrack']]) {
@@ -153,6 +154,8 @@ test('a gimbal: functions, mechanics and steering', async () => {
     await choose('Settings', 'My own');
     await until(() => gimbal().configuration?.panRateMaxDegS === 77);
 
+    await open('Steer');
+    await box.locator('.stick').scrollIntoViewIfNeeded();
     const stick = await box.locator('.stick').boundingBox();
     await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
     await page.mouse.down();

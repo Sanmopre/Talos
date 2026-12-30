@@ -42,7 +42,7 @@ const FUNCTIONS = {
 const lat = { min: -90, max: 90 }, lon = { min: -180, max: 180 }, positive = { min: 0 }, half = { min: -180, max: 180 }, quarter = { min: -90, max: 90 };
 
 export class CameraPanel {
-    #app; #box; #picked = null; #draft = null; #sent = Promise.resolve(); #busy = 0; #open = new Set(['Where', 'What it does', 'Steer', 'Lens']);
+    #app; #box; #picked = null; #draft = null; #sent = Promise.resolve(); #busy = 0; #open = new Set(['Where', 'Lens']);
     #edges = new Set(); // cameras whose field of view is edited edge by edge
     #form; #says; #list; #sensors; #iris; #video; #targets; #stick = null;
 

@@ -35,8 +35,9 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #link { color: var(--soft); margin-right: auto; }
 #link.lost { color: var(--alarm); }
 #roster { left: var(--gap); top: 78px; width: 250px; max-height: calc(100dvh - 300px); display: flex; flex-direction: column; }
-#radio { left: var(--gap); bottom: var(--gap); width: 400px; height: 200px; display: flex; flex-direction: column; }
-#panel, #cameras { right: var(--gap); top: 78px; width: 340px; max-height: calc(100dvh - 136px); overflow: auto; }
+#radio { left: var(--gap); bottom: var(--gap); width: 400px; max-height: 200px; display: flex; flex-direction: column; }
+/* They end above the sign of the assistant. */
+#panel, #cameras { right: var(--gap); top: 78px; width: 340px; max-height: calc(100dvh - 222px); overflow: auto; }
 
 #list, #others { overflow: auto; padding: 0 8px 8px; }
 #list { flex: 0 1 auto; min-height: 60px; }
@@ -54,7 +55,7 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #moving summary { font-size: 13px; cursor: pointer; }
 #moving .parts { margin-top: 8px; }
 
-#menu { position: fixed; z-index: 2; width: 330px; max-height: calc(100dvh - 24px); overflow: auto;}
+#menu { position: fixed; z-index: 2; width: 390px; max-height: calc(100dvh - 24px); overflow: auto;}
 #menu:focus { outline: none; }
 /* Out of the way while points are marked on the ground. */
 .placing #menu { left: auto !important; right: var(--gap); top: 78px !important; max-height: calc(100dvh - 92px); }
@@ -69,6 +70,7 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #choices select { min-width: 0; color: var(--ink); }
 #menu_says { padding: 0 16px 12px; color: var(--alarm); white-space: pre-line; }
 #menu_says:empty { display: none; }
+#menu .quick button { padding-inline: 11px; font-size: 13px; } /* all four fit in one line */
 
 #more { inset: 72px var(--gap) auto auto; margin: 0; width: 200px; }
 
@@ -116,6 +118,7 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #camera_box .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
 #camera_box > .row { align-items: center; }
 #camera_box > .row .note { min-width: 74px; }
+#camera_box > .row button { padding-inline: 10px; font-size: 13px; }
 #camera_video { display: grid; gap: 7px; border-block: 1px solid var(--line); padding-block: 9px; }
 #camera_video .check { color: var(--ink); font-size: 13px; font-weight: 600; }
 #camera_box ul { --team: #ffe08a; }
@@ -141,6 +144,8 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #camera_export { width: min(640px, 90vw); }
 
 #talk, #news { flex: 1; overflow: auto; padding: 0 16px; font-size: 13px; }
+/* Only as large as what there is to read. */
+:is(#talk, #news):empty { display: none; }
 #talk li { margin-bottom: 4px; overflow-wrap: anywhere; }
 #talk .you { color: var(--amber); }
 #talk .pilot b { color: var(--blue); font-weight: 600; }
@@ -153,6 +158,8 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #talk_key { white-space: nowrap; touch-action: none; }
 #feeds .new::after { content: " ●" / " something new"; color: var(--amber); font-size: 9px; vertical-align: middle; }
 #speak { display: flex; gap: 6px; padding: 8px 12px 12px; }
+/* Nothing written yet: then one can only talk. */
+#speak input:placeholder-shown + button { display: none; }
 #speak input { flex: 1; min-width: 0; border-radius: 99px; padding-inline: 14px; }
 
 /* The assistant: its sign at the bottom right, and above it what it says. */
@@ -169,6 +176,10 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #ground { width: 420px; }
 #weather { width: 400px; max-height: 92vh; overflow-y: auto; }
 #weather form { gap: 8px; }
+#weather details { border-block: 1px solid var(--line); padding: 9px 0; margin-top: 4px; }
+#weather summary { font-size: 13px; font-weight: 600; cursor: pointer; }
+#weather details[open] > summary { margin-bottom: 8px; }
+#weather details > div { display: grid; gap: 8px; }
 #weather h3 { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
 :is(#skies, #day_times) { display: flex; flex-wrap: wrap; gap: 6px; }
 #cloud_layers { display: grid; gap: 6px; }
@@ -176,8 +187,8 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 .cloud input::-webkit-inner-spin-button { appearance: none; }
 @media (min-width: 800px) {
     #weather { width: 760px; }
-    #weather form { grid-template-columns: 1fr 1fr; column-gap: 24px; }
-    #weather form > :not(label) { grid-column: 1 / -1; }
+    #weather :is(form, details > div) { grid-template-columns: 1fr 1fr; column-gap: 24px; }
+    #weather :is(form, details > div) > :not(label) { grid-column: 1 / -1; }
 }
 .cloud:not(:has(input:not([hidden]))) select { grid-column: 1 / -1; }
 #effects_list { display: grid; gap: 9px; padding: 12px 0; border-block: 1px solid var(--line); }
@@ -262,7 +273,7 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
   #roster { width: 40vw; max-height: 34dvh; }
   #panel, #cameras { width: calc(60vw - 36px); max-height: calc(100dvh - 300px); }
   #cockpit { grid-template-columns: 1fr; justify-items: center; }
-  #radio { width: auto; right: var(--gap); height: 180px; }
+  #radio { width: auto; right: var(--gap); max-height: 180px; }
 }
 
 /* Parts of a form that come and go together. */

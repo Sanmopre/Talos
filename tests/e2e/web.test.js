@@ -388,6 +388,7 @@ test('weather and the conversation with the commander', async () => {
     // By name, then changed by hand, together with a time of day.
     await more('Weather and time');
     const dialog = page.locator('#weather');
+    await dialog.getByText('Clouds, rain, fog and sea').click(); // folded away until somebody wants them
     await dialog.getByRole('button', { name: 'Rain' }).click();
     await dialog.getByLabel('Visibility, km').fill('6');
     await dialog.getByRole('group', { name: 'Clouds 2' }).getByRole('combobox').selectOption('cirrus');
@@ -418,6 +419,30 @@ test('the scenario starts from the page', async () => {
     await sleep(4);
     await shot('scenario');
     assert.equal(await page.locator('#list button').count(), 23);
+});
+
+test('what is not needed now is out of the way', async () => {
+    const seen = selector => page.locator(selector).isVisible(), box = selector => page.locator(selector).boundingBox();
+    await page.evaluate(() => talosPage.select([]));
+    assert.equal(await seen('#panel'), false, 'nobody is chosen, and the tip was read');
+    const input = page.getByLabel('Order in plain language'), send = page.getByRole('button', { name: 'Send' });
+    await input.fill('');
+    assert.equal(await send.isVisible(), false);
+    await input.fill('viper1, climb');
+    assert.equal(await send.isVisible(), true);
+    await input.fill('');
+    // Every button of the menu lies inside it.
+    await page.locator('#list button').first().click({ button: 'right' });
+    const menu = await box('#menu');
+    for (const button of await page.locator('#menu .quick button').all()) {
+        const { x, width } = await button.boundingBox();
+        assert.ok(x >= menu.x && x + width <= menu.x + menu.width - 8, await button.textContent());
+    }
+    await page.locator('#menu_close').click();
+    // The panels on the right end above the sign of the assistant.
+    await page.locator('#moving summary').click();
+    const panel = await box('#panel'), core = await box('#core');
+    assert.ok(panel.y + panel.height <= core.y, `${panel.y + panel.height} ${core.y}`);
 });
 
 test('nothing went wrong on the page', () => assert.deepEqual(problems, []));
