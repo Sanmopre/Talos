@@ -120,7 +120,8 @@ test('what was recorded happens again, and then the fleet goes on from where it 
     const seen = again();
     let back; // where it came back, however late this test looks
     const cameBack = ({ detail: name }) => { if (name === 'viper2') back ??= placeOf(fleet.aircraft.get(name).instruments); };
-    fleet.addEventListener('recorder', () => fleet.addEventListener('added', cameBack), { once: true });
+    // The one of the recording came long ago. The news that it is over can come before or after the aircraft: they are on different buses.
+    fleet.addEventListener('added', cameBack);
     await fleet.until(isIdle, length + 5);
 
     const way = flown.map(([values]) => JSON.parse(values)), times = flown.map(([, time]) => time);
