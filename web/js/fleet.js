@@ -5,8 +5,9 @@ const KEEP = 4; // positions kept for each aircraft, to draw smoothly between th
 
 export class Fleet extends EventTarget {
     aircraft = new Map();
-    contacts = new Map(); // platforms of other programs: { name, kind, team, source, entityType, marking, instruments, ... }
+    contacts = new Map(); // platforms of other programs: { name, kind, team, source, entityType, marking, federate, instruments, ... }
     models = [];
+    federates = []; // names of the other programs that an aircraft can be handed over to
     weather = { windFromDeg: 0, windKt: 0, turbulence: 0, clouds: [], precipitation: 'none', precipitationMmH: 0, visibilityKm: 0, fogTopFt: 0, fogVisibilityM: 300, seaState: 3 };
     #dayTime = { unixSeconds: Date.now() / 1000, frozen: false, since: Date.now() };
     terrain = { connected: false, places: 0, questions: 0 }; // what is known of the ground from Iris
@@ -169,6 +170,15 @@ export class Fleet extends EventTarget {
 
     remove(name) {
         return this.sen.invoke('fleet', 'fleetManager', 'remove', name);
+    }
+
+    // Another program goes on with an aircraft, or we with one of theirs. News tells what comes of it.
+    handOver(name, federate) {
+        return this.sen.invoke('fleet', 'fleetManager', 'handOver', name, federate);
+    }
+
+    takeOver(contact) {
+        return this.sen.invoke('fleet', 'fleetManager', 'takeOver', contact);
     }
 
     // An explosion that harms nobody. size: small, medium or large
@@ -341,6 +351,7 @@ export class Fleet extends EventTarget {
             if (values.weather) this.weather = values.weather;
             if (values.dayTime) this.#dayTime = { ...values.dayTime, since: Date.now() };
             if (values.terrain) this.terrain = values.terrain;
+            if (values.federates) this.federates = values.federates;
         }
         if (name === 'commandManager') {
             for (const key of ['conversation', 'online', 'commander']) if (key in values) this[key] = values[key];

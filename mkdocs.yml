@@ -82,6 +82,7 @@ nav:
   - Connect:
       - Iris, the image generator: iris.md
       - On the sen bus: bus.md
+      - Orders and handover between programs: orders-and-handover.md
   - Help:
       - Questions and answers: questions.md
       - Licenses and thanks: about.md

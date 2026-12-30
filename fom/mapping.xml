@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!--
-  Sen mapping for the RPR FOM 2.0 modules in rpr/, the event sources in base/ and the weather in netn/.
+  Sen mapping for the RPR FOM 2.0 modules in rpr/, the event sources in base/, what is used of NETN in netn/, and the
+  participants in federation/, which send each other the interactions of NETN-ETR and NETN-TMR.
   The events below are part of the types of these classes. They are declared exactly as Iris declares them, so that both
   programs agree on the types. The fleet emits munitionDetonation from its MunitionEventSource and WeaponFire from its
   aircraft, and none of the others. The same goes for the weather: Iris lets others write these properties.
@@ -31,5 +32,57 @@
     <class name="METOCRoot.EnvironmentCondition.Weather.TroposphereLayer">
         <property name="layer" writable="true" checked="true"/>
         <property name="cloud" writable="true" checked="true"/>
+    </class>
+    <class name="Participant">
+        <event hlaInteraction="InWeaponRangeReport"/>
+        <event hlaInteraction="SpotReport"/>
+        <event hlaInteraction="SensorReport"/>
+        <event hlaInteraction="DamageStatusReport"/>
+        <event hlaInteraction="PositionStatusReport"/>
+        <event hlaInteraction="ResourceStatusReport"/>
+        <event hlaInteraction="UnderAttackStatusReport"/>
+        <event hlaInteraction="CapabilitiesSupported"/>
+        <event hlaInteraction="MagicMove"/>
+        <event hlaInteraction="MagicResource"/>
+        <event hlaInteraction="QuerySupportedCapabilities"/>
+        <event hlaInteraction="AddPassage"/>
+        <event hlaInteraction="ClearObstacle"/>
+        <event hlaInteraction="CreateObstacle"/>
+        <event hlaInteraction="CreateMinefield"/>
+        <event hlaInteraction="Dismount"/>
+        <event hlaInteraction="DisruptCommunication"/>
+        <event hlaInteraction="EstablishCheckPoint"/>
+        <event hlaInteraction="FireAtEntity"/>
+        <event hlaInteraction="FireAtEntityWM"/>
+        <event hlaInteraction="FireAtLocation"/>
+        <event hlaInteraction="FireAtLocationWM"/>
+        <event hlaInteraction="FollowEntity"/>
+        <event hlaInteraction="Move"/>
+        <event hlaInteraction="MoveIntoFormation"/>
+        <event hlaInteraction="MoveToEntity"/>
+        <event hlaInteraction="MoveToLocation"/>
+        <event hlaInteraction="Mount"/>
+        <event hlaInteraction="Observe"/>
+        <event hlaInteraction="OperateCheckPoint"/>
+        <event hlaInteraction="Patrol"/>
+        <event hlaInteraction="PatrolRepeating"/>
+        <event hlaInteraction="RemoveCheckPoint"/>
+        <event hlaInteraction="RemovePassage"/>
+        <event hlaInteraction="SetOrderedAltitude"/>
+        <event hlaInteraction="SetOrderedSpeed"/>
+        <event hlaInteraction="SetRulesOfEngagement"/>
+        <event hlaInteraction="SetTransmitterStatus"/>
+        <event hlaInteraction="StopAtSideOfRoad"/>
+        <event hlaInteraction="TurnToHeading"/>
+        <event hlaInteraction="TurnToOrientation"/>
+        <event hlaInteraction="Wait"/>
+        <event hlaInteraction="CancelAllTasks"/>
+        <event hlaInteraction="CancelSpecifiedTasks"/>
+        <event hlaInteraction="TaskStatusReport"/>
+        <event hlaInteraction="InitiateTransfer"/>
+        <event hlaInteraction="RequestTransfer"/>
+        <event hlaInteraction="OfferTransfer"/>
+        <event hlaInteraction="CancelRequest"/>
+        <event hlaInteraction="TransferResult"/>
     </class>
 </senMapping>

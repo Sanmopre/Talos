@@ -190,6 +190,11 @@ public:
     bool settled() const { return age_ >= 2; }
     void setFloor(double metresAboveGround) { floor_ = metresAboveGround; }
 
+    // How often it has begun another task, by order or by itself.
+    unsigned changes() const { return changes_; }
+    // Taking off, until it has climbed out, or standing where it can.
+    bool departing() const { return std::holds_alternative<Departure>(task_); }
+
     // For display.
     std::string task() const;
     std::string phase() const { return phase_; }
@@ -447,6 +452,7 @@ private:
     Model able_; // what it can still do to get out of a dive, when model_ has the lower limits of a broken aircraft
     Task task_ = Cruise{};
     Overhead overhead_;
+    unsigned changes_ = 0;
     double altitude_ = 0;
     double speed_ = 0;
     double routeAltitude_ = 0;

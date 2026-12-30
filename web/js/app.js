@@ -808,6 +808,7 @@ fleet.addEventListener('removed', ({ detail: name }) => {
     rows.get(name)?.parentElement.remove();
     rows.delete(name);
     selected.delete(name);
+    showContacts(); // another program may have taken it over
     showSelection();
 });
 fleet.addEventListener('news', ({ detail: { name, text } }) => tell(name, text));

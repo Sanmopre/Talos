@@ -40,9 +40,11 @@ T byName(const std::string& name)
 
 } // namespace
 
-Entity::Entity(const flight::Aircraft& aircraft, Team team, std::uint16_t number)
-    : AircraftBase(aircraft.name(), typeOf(aircraft.model()), identifier(number), typeOf(aircraft.model()))
+Entity::Entity(const flight::Aircraft& aircraft, Team team, const Identity& identity)
+    : NETNAircraftBase(aircraft.name(), typeOf(aircraft.model()), identity.number, typeOf(aircraft.model()),
+                       idAs<netn::UuidArrayOfHLAbyte16>(identity.id), aircraft.name())
 {
+    setNextStatus(netn::ActiveStatusEnum8::active);
     for (const flight::Part& part : aircraft.model().parts) {
         rpr::ArticulatedPartsStruct value;
         value.classVal = byName<rpr::ArticulatedPartsTypeEnum32>(part.type);

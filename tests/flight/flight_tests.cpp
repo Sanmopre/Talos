@@ -1220,6 +1220,66 @@ void mockFight()
 }
 
 // Somebody simulated elsewhere: an aircraft to fly with, and things too slow for that.
+// Another simulation takes over in the middle of whatever the aircraft does, and nobody sees it.
+void handover(const std::string& id)
+{
+    const Weather windy{{8, -12, 0}, 0};
+    Fleet from(MODEL_FOLDER, JSBSIM_FOLDER), to(MODEL_FOLDER, JSBSIM_FOLDER);
+    from.setWeather(windy), to.setWeather(windy);
+    const Model& model = *from.findModel(id);
+    const auto type = to.findModel(model.dis);
+    check(type && type->id == id, "found another model for the type of " + id);
+    const Start start{{47, 11, std::min(3000.0, 0.6 * model.ceiling)}, 1, model.cruiseSpeed};
+    Aircraft& old = from.spawn("one", id, start);
+    for (const char* what : {"level", "turning", "climbing"}) {
+        if (what[0] == 't') accept(old.pilot().setHeading(old.state().heading + 2.5, Side::right));
+        if (what[0] == 'c') accept(old.pilot().setAltitude(old.state().position.alt + 600));
+        from.advance(6);
+        const State a = old.state();
+        const Start near{a.position, a.heading, clamp(a.calibrated, model.minSpeed, model.maxSpeed)};
+        Aircraft& taken = to.adopt(to.prepare("one", id, near), {a.position, a.velocity, a.heading, a.pitch, a.roll, a.rates});
+        const State b = taken.state();
+        const std::string who = std::string(what) + ": ";
+        measure(who + "moved, m", norm(offsetNed(a.position, b.position)), 0, 0.05);
+        measure(who + "velocity changed, m/s", norm(b.velocity - a.velocity), 0, 0.05);
+        measure(who + "attitude changed, deg", degrees(std::abs(wrapPi(a.heading - b.heading)) + std::abs(a.pitch - b.pitch) + std::abs(a.roll - b.roll)), 0, 0.05);
+        double load = 1, least = 1, lowest = b.position.alt;
+        for (int i = 0; i < 20 * 120; ++i) {
+            to.advance(Airframe::kStep);
+            const State& s = taken.state();
+            load = std::max(load, s.load), least = std::min(least, s.load), lowest = std::min(lowest, s.position.alt);
+        }
+        measure(who + "most load, g", load, 0, 1 + 0.6 * (model.maxLoad - 1));
+        measure(who + "load before, g", a.load, model.minLoad, model.maxLoad);
+        measure(who + "least load, g", least, 0, 1);
+        measure(who + "height lost, m", b.position.alt - lowest, 0, 40);
+        measure(who + "off its altitude in the end, m", std::abs(taken.state().position.alt - taken.pilot().targetAltitude()), 0, 15);
+        measure(who + "still turning, deg", degrees(std::abs(taken.state().roll)), 0, 5);
+        to.remove("one");
+    }
+}
+
+// From a simulation that draws its aircraft with the nose where they fly to.
+void handoverFlat()
+{
+    Fleet to(MODEL_FOLDER, JSBSIM_FOLDER);
+    for (const char* id : {"f16", "a320", "c172"}) {
+        const Model& model = *to.findModel(id);
+        const GeoPoint at{47, 11, std::min(3000.0, 0.6 * model.ceiling)};
+        Aircraft& taken = to.adopt(to.prepare(id, id, {at, 0, model.cruiseSpeed}), {at, {1.15 * model.cruiseSpeed, 0, 0}, 0, 0, 0, {}});
+        double lowest = at.alt;
+        for (int i = 0; i < 40; ++i) to.advance(0.5), lowest = std::min(lowest, taken.state().position.alt);
+        measure(std::string(id) + ": height lost, m", at.alt - lowest, 0, 40);
+        measure(std::string(id) + ": off its altitude, m", std::abs(taken.state().position.alt - at.alt), 0, 15);
+    }
+    check(!to.findModel(std::array<int, 7>{1, 1, 225, 1, 3, 0, 0}), "a tank is no F-16");
+    try {
+        to.prepare("f16", "f16", {{47, 12, 3000}, 0, 200});
+        check(false, "two with the same name");
+    } catch (const std::invalid_argument&) {
+    }
+}
+
 void visitors()
 {
     {
@@ -2355,6 +2415,9 @@ int main(int argc, char** argv)
     cases.emplace_back("chase", chase);
     cases.emplace_back("mock-fight", mockFight);
     cases.emplace_back("visitors", visitors);
+    for (const Model& m : loadModels(MODEL_FOLDER))
+        if (!m.glider) cases.emplace_back("handover/" + m.id, [id = m.id] { handover(id); });
+    cases.emplace_back("handover/flat", handoverFlat);
     cases.emplace_back("many", manyAircraft);
     cases.emplace_back("flares", flares);
     cases.emplace_back("shots", shots);

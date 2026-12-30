@@ -37,7 +37,7 @@ export class Happenings extends EventTarget {
             this.#broken.delete(name);
             // The news of a crash can come just after this.
             setTimeout(() => {
-                if (Date.now() - (this.#crashed.get(name) ?? -Infinity) > CRASHES && !fleet.aircraft.has(name)) this.#comes('lost', 'info', name, `${name} has left`);
+                if (Date.now() - (this.#crashed.get(name) ?? -Infinity) > CRASHES && !fleet.find(name)) this.#comes('lost', 'info', name, `${name} has left`);
             }, 500);
         });
         on('contactAdded', name => {
@@ -45,7 +45,8 @@ export class Happenings extends EventTarget {
             const contact = fleet.contacts.get(name);
             this.#comes('contact', 'notice', name, `New contact: ${name}, ${kindOf(contact)}${contact.team === 'neutral' ? '' : `, ${contact.team} team`}`);
         });
-        on('contactRemoved', name => { if (!fleet.aircraft.has(name)) this.#comes('contactLost', 'notice', name, `Contact lost: ${name}`); });
+        // It may be here in a moment, taken over.
+        on('contactRemoved', name => setTimeout(() => { if (!fleet.find(name)) this.#comes('contactLost', 'notice', name, `Contact lost: ${name}`); }, 500));
         on('fired', ({ from, target, missile, at }) => (missile
             ? this.#tell('missile', 'notice', from, `${from} has fired a missile${target && ` at ${target}`}`, target, at)
             : this.#tell('guns', 'info', from, `${from} fires its guns`, '', at)));

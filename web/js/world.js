@@ -294,7 +294,7 @@ export class World {
         plane.mast.geometry.dispose();
         plane.label.remove();
         this.#planes.delete(name);
-        if (this.#follow === name) this.#follow = null;
+        if (this.#follow === name && !this.fleet.find(name)) this.#follow = null; // unless it goes on in other hands
     }
 
     explode({ lat, lon, alt, size }) {

@@ -15,7 +15,7 @@ const plain = (title, text, method, args, note = '') => ({
 });
 
 // The combo boxes of the menu: { its name: { a heading in it, or '': { id: order } } }. An order may also have `off`, why these
-// aircraft cannot do it, and `whom`, when it is about somebody else.
+// aircraft cannot do it, and `whom`, when it is about somebody else. Combo boxes that are of no use now are left out.
 export function orders(app) {
     const aircraft = app.names().map(n => app.fleet.aircraft.get(n)).filter(Boolean);
     const able = aircraft.some(a => a.model.aerobatic), light = aircraft.length > 0 && aircraft.every(a => ['light', 'glider'].includes(a.model.category));
@@ -60,8 +60,35 @@ export function orders(app) {
             chance: plain('Something at random', 'Break something', 'fail', name => anyFailure(app.fleet.aircraft.get(name)), 'Each aircraft gets a failure of its own.'),
             repair: plain('Repair', 'Repair everything', 'repair', [], 'Everything works again, and the fuel that leaked out is back.'),
         } },
+        ...(app.fleet.federates.length && { Handover: { '': { give: { title: 'Hand over', off: aircraft.some(a => !a.mission?.onGround) ? '' : 'none is in the air', show: handOver } } } }),
         Display: { '': display(app), Smoke: each(SMOKES, (id, title) => ({ ...plain(id === 'off' ? title : `${title} smoke`, id === 'off' ? 'Stop the smoke' : 'Let it out', 'setSmoke', [id]) })) },
     };
+}
+
+// The same for a platform of another program, whether aircraft are chosen or not.
+export function ordersFor(app, contact) {
+    const federate = app.fleet.contacts.get(contact)?.federate;
+    if (!federate) return {};
+    return { Handover: { '': { take: { title: 'Take over', whom: true, show: (_, box) => {
+        form(box, `<p class="note">${escaped(federate)} flies it now, and is asked first. Then it flies on here, straight and level, and takes your orders.</p><button>Take over</button>`,
+            async () => [{ name: contact, ...await app.fleet.takeOver(contact) }]);
+    } } } } };
+}
+
+const escaped = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+
+function handOver(app, box) {
+    const f = form(box, `<div class="row"><label>To <select name="to"></select></label><button>Hand over</button></div>
+        <p class="note">That program is asked first. It then flies the aircraft on from where it is, and commands it. It stays on the map.</p>`,
+    e => Promise.all(app.names().map(async name => ({ name, ...await app.fleet.handOver(name, e.to.value) }))));
+    const renew = () => {
+        const { to } = f.elements, before = to.value;
+        to.replaceChildren(...app.fleet.federates.map(name => new Option(name)));
+        if (app.fleet.federates.includes(before)) to.value = before;
+        f.querySelector('button').disabled = !to.options.length;
+    };
+    renew();
+    return { renew };
 }
 
 const canFail = ({ model }, id) => model.failures?.includes(id);

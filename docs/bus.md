@@ -9,7 +9,7 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 
 | Bus | Object | Class | What |
 |---|---|---|---|
-| `ig.result` | one for each aircraft, with its name | `rpr.Aircraft` | The aircraft for image generators and other simulations |
+| `ig.result` | one for each aircraft, with its name | `netn.NETNAircraft`, an `rpr.Aircraft` with a UUID | The aircraft for image generators and other simulations |
 | `ig.result` | `flare_<n>` | `rpr.Expendables` | A burning flare, for as long as it burns |
 | `ig.result` | `missile_<n>`, `bullet_<n>` | `rpr.Munition` | A missile or a bullet, for as long as it flies |
 | `ig.result` | `detonationManager` | `base.MunitionEventSource` | Explosions, as events |
@@ -22,6 +22,7 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 | `ig.env` | one for each camera, with its name | `iris.FreeView`, `iris.AttachView`, `iris.GimbalView` | The cameras that Iris shows |
 | `ig.env` | one for each sensor, with its name | `iris.ElectroOpticSensor`, `iris.InfraredSensor` | What the cameras see through |
 | `ig.env` | `talos_weather`, `talos_sea`, `talos_fog`, `talos_clouds_1` to `_3`, `talos_metoc` | `netn.Weather`, `netn.WaterSurface`, `netn.TroposphereLayer`, `netn.Service` | [The weather](#the-weather-and-the-time) |
+| `ig.netn` | `talos` | `federation.Participant` | [Orders of other programs, and handovers](orders-and-handover.md) |
 | `ig.env` | `talos_time` | `ig_interface.CelestialSphere` | [The time of day](#the-weather-and-the-time) |
 | `talos.control` | `recordingManager` | `talos.RecordingManager` | [Recording and playing](#recordings) |
 | `talos.control` | `heightManager` | `talos.HeightManager` | [Heights of the ground from files](map.md#heights-without-internet), for the page |
@@ -35,7 +36,7 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 |---|---|---|---|---|
 | `fleetManager` | `bus` | out | `fleetManager` itself | `talos.control` |
 | | `aircraftBus` | out | `talos.SmartAircraft` | `talos.aircraft` |
-| | `entityBus` | out | `rpr.Aircraft` | `ig.result` |
+| | `entityBus` | out | `netn.NETNAircraft` | `ig.result` |
 | | `effectBus` | out | Flares, missiles and bullets | `ig.result` |
 | | `detonationBus` | out | `detonationManager` | `ig.result` |
 | | `contactBus` | out | `talos.Contact` | `local.contacts` |
@@ -45,6 +46,7 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | | `recordingBus` | out | `recordingManager` | `talos.control` |
 | | `recordedBuses` | in | What a recording holds: everything on these buses | `[ig.result, talos.aircraft]` |
 | | `controlBus` | in | sen's web server, the `controlBusName` of `jsonrpc`, which has to see the fleet leave before a recording plays | `local.jsonrpc_control` |
+| | `federationBus` | both | [Orders and handovers](orders-and-handover.md) between programs | `ig.netn` |
 | `commandManager` | `bus` | out | `commandManager` itself | `talos.control` |
 | `cameraManager` | `bus` | out | `cameraManager` itself | `talos.control` |
 | | `viewBus` | out | The cameras and sensors for Iris | `ig.env` |
@@ -90,7 +92,8 @@ follow it. None has a `geoReference`: they hold for the whole world.
 | Attribute | What it holds |
 |---|---|
 | `entityType`, `alternateEntityType` | The DIS type from the model file, such as 1.2.225.1.3.0.0 for the F-16C |
-| `entityIdentifier` | Site 1, application 1, and a number that counts up |
+| `entityIdentifier` | Site 1, application 1, and a number that counts up. One that was [taken over](orders-and-handover.md) keeps the one it had |
+| `uniqueId`, `callsign`, `status` | A random UUID, the name, and `active`. They are those of `netn.NETNAircraft` |
 | `marking` | The name, up to 11 characters |
 | `forceIdentifier` | `friendly` for blue, `opposing` for red, `neutral` for the others |
 | `spatial` | Position, attitude, velocity, acceleration and rotation, always as `SpatialRVW`. A new one for every aircraft in every cycle, 60 times a second: see [Smooth in the picture](#smooth-in-the-picture) |

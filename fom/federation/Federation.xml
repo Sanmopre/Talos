@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  One object class of TALOS. NETN sends orders (NETN-ETR) and handovers (NETN-TMR) as HLA interactions, which sen has no direct
+  equivalent for: in sen only objects can tell something, as events. So every program that takes part publishes one
+  federation.Participant, whose name is the name of its federate, tells the others through it, and listens to theirs.
+  ../mapping.xml attaches the interactions to it.
+-->
+<objectModel xsi:schemaLocation="http://standards.ieee.org/IEEE1516-2010 http://standards.ieee.org/downloads/1516/1516.2-2010/IEEE1516-DIF-2010.xsd" xmlns="http://standards.ieee.org/IEEE1516-2010" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <modelIdentification>
+        <name>Federation</name>
+        <type>FOM</type>
+        <version>1.0</version>
+        <modificationDate>2026-12-30</modificationDate>
+        <securityClassification>unclassified</securityClassification>
+        <purpose>Carries the interactions of NETN-ETR and NETN-TMR as sen events.</purpose>
+        <applicationDomain>Real-time simulation</applicationDomain>
+        <description>An object class that every program publishes that gives orders or hands over entities.</description>
+        <useLimitation></useLimitation>
+        <reference>
+            <type>Dependency</type>
+            <identification>NETN-ETR</identification>
+        </reference>
+        <reference>
+            <type>Dependency</type>
+            <identification>NETN-TMR</identification>
+        </reference>
+        <other>Part of TALOS (https://github.com/Sanmopre/Talos).</other>
+    </modelIdentification>
+    <objects>
+        <objectClass>
+            <name>HLAobjectRoot</name>
+            <objectClass>
+                <name>Participant</name>
+                <sharing>PublishSubscribe</sharing>
+                <semantics>A program that takes part in the simulation. Its name is the name of its federate in NETN-TMR.</semantics>
+            </objectClass>
+        </objectClass>
+    </objects>
+</objectModel>

@@ -1,6 +1,6 @@
 // The menu that opens with a right click: combo boxes with everything that the chosen aircraft can do, and below them what the
 // order that was picked still needs.
-import { orders } from './orders.js';
+import { orders, ordersFor } from './orders.js';
 
 const EDGE = 12; // px that stay free around it
 
@@ -73,7 +73,7 @@ export class Menu {
     // One combo box for each kind of order.
     #choices(any) {
         const boxes = [];
-        for (const [name, parts] of any ? Object.entries(orders(this.#app)) : []) {
+        for (const [name, parts] of [...(any ? Object.entries(orders(this.#app)).filter(([kind]) => !this.#contact || kind !== 'Handover') : []), ...Object.entries(this.#contact ? ordersFor(this.#app, this.#contact) : {})]) {
             const label = document.createElement('label'), select = document.createElement('select'), all = new Map();
             select.append(new Option('Choose', ''));
             for (const [part, list] of Object.entries(parts)) {

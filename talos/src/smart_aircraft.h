@@ -27,7 +27,7 @@ class SmartAircraftImpl final : public SmartAircraftBase {
 
 public:
     // `isFlying` tells whether an aircraft or a contact with that name exists.
-    SmartAircraftImpl(flight::Aircraft& aircraft, Team team, std::uint16_t number,
+    SmartAircraftImpl(flight::Aircraft& aircraft, Team team, const Identity& identity,
                       std::function<bool(const std::string&)> isFlying, Ropes ropes, Land land);
     ~SmartAircraftImpl() override = default;
 
@@ -42,6 +42,8 @@ public:
 
     // Hands a command to the pilot, unless one of the numbers in it is not a number.
     Reply tell(std::initializer_list<double> numbers, const std::function<flight::Reply(flight::Pilot&)>& command);
+    // How often a command gave it something else to do. A new altitude or speed does not count.
+    unsigned redirected() const { return redirected_; }
 
 protected:
     Reply flyHeadingImpl(f64 headingDeg, const Side& side) override;
@@ -85,6 +87,7 @@ private:
     std::string wrongWith(const NameList& rivals) const;
 
     flight::Aircraft* aircraft_;
+    unsigned redirected_ = 0;
     std::function<bool(const std::string&)> isFlying_;
     Ropes ropes_;
     Land land_;
