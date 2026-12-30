@@ -26,12 +26,17 @@ function endRest(pid) {
     return spawnSync('powershell', ['-NoProfile', '-Command', find], { encoding: 'utf8', timeout: 30000 });
 }
 
-export const freePort = () => new Promise(resolve => {
-    const server = createServer().listen(0, '127.0.0.1', () => {
-        const { port } = server.address();
-        server.close(() => resolve(port));
-    });
-});
+// Below the ports that the system gives away by itself. One of those can be gone again before the program that it is for has started:
+// to the network of a second program, or to any connection.
+export async function freePort() {
+    for (;;) {
+        const port = 20000 + Math.floor(12000 * Math.random());
+        const free = await new Promise(resolve => {
+            const server = createServer().once('error', () => resolve(false)).listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
+        });
+        if (free) return port;
+    }
+}
 
 export const sleep = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000));
 
