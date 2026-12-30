@@ -102,6 +102,7 @@ export function aloud(text) {
         .replace(/\b(\d+) ft\b/g, (_, n) => `${height(Number(n))} feet`)
         .replace(/\b(\d+) kt\b/g, (_, n) => `${oneByOne(n)} knots`)
         .replace(/\b(heading|inbound|turning (?:left|right) to) (\d{3})\b/g, (_, word, n) => `${word} ${oneByOne(n)}`)
+        .replace(/\bsquawk(ing)? (\d{4})\b/g, (_, ing = '', n) => `squawk${ing} ${oneByOne(n)}`)
         .replace(/\b(\d+)(?:\.0)? g\b/g, '$1 G')
         .replace(/\b(\d+) km\b/g, '$1 kilometres').replace(/\b(\d+) m\b/g, '$1 metres').replace(/\b(\d+) s\b/g, '$1 seconds')
         .replace(/([A-Za-z])_?(\d{1,2})(?:_(\d+))?\b/g, (_, letter, n, more) => (more ? `${letter} ${n} ${oneByOne(more)}` : `${letter} ${oneByOne(n)}`))
@@ -124,6 +125,8 @@ export class Mouth {
     #ahead = null;    // the next sentence, which is made while the last one is heard
     #sound = null;    // { source, level } of what is heard now
     #stopped = () => {};
+    onAir = () => {};   // (who, call, text, sound or null) when a pilot begins to speak
+    ownPilots = () => false; // whether the pilots have to use the voices of the program, whose sound can be sent elsewhere
     onSpeak = () => {}; // (who, text), and (null) when it is over
 
     static get voices() { return globalThis.speechSynthesis?.getVoices() ?? []; }
@@ -136,10 +139,11 @@ export class Mouth {
 
     // from: who speaks. Each has always the same voice. important: goes before the others and may push them out of the queue, but is never pushed out itself.
     // alarm: is said even if the person talks in between.
+    // call: a name for it that is the same on every page that says it.
     // assistant: the voice of the room, without the sounds of a radio. shown: the text as it is written.
-    say(from, text, { language = 'en', important = false, alarm = false, assistant = false, shown = text } = {}) {
+    say(from, text, { language = 'en', important = false, alarm = false, assistant = false, shown = text, call = '' } = {}) {
         if ((!globalThis.speechSynthesis && !Mouth.own) || !text) return;
-        const it = { from, text, language, important, alarm, assistant, shown }, first = important ? this.#waiting.findIndex(w => !w.important) : -1;
+        const it = { from, text, language, important, alarm, assistant, shown, call }, first = important ? this.#waiting.findIndex(w => !w.important) : -1;
         this.#waiting.splice(first < 0 ? this.#waiting.length : first, 0, it);
         while (this.#waiting.length > MOST_WAITING) {
             const least = this.#waiting.findIndex(w => !w.important);
@@ -184,6 +188,7 @@ export class Mouth {
         if (next?.own !== undefined) this.#make(following, next.own);
         if (!this.#quiet) {
             this.onSpeak(it.from, it.shown);
+            if (!it.assistant) this.onAir(it.from, it.call, it.text, made);
             const noise = it.assistant ? null : this.#open();
             await (made ? this.#play(made, it.assistant) : this.#speak(it, voice));
             noise?.();
@@ -204,7 +209,7 @@ export class Mouth {
             const british = voices.filter(v => of(v).startsWith('en-gb'));
             return { voice: short === 'en' ? british.find(v => BRITISH.test(v.name)) ?? british[0] ?? choice[0] : choice[0], pitch: 0.9, rate: 1.05 };
         }
-        if (Mouth.own && short === 'en' && !choice.length) return { own: OWN_PILOTS[h % OWN_PILOTS.length] };
+        if (Mouth.own && short === 'en' && (!choice.length || this.ownPilots())) return { own: OWN_PILOTS[h % OWN_PILOTS.length] };
         return { voice: choice[h % choice.length], pitch: 0.75 + ((h >>> 4) % 8) / 14, rate: 1.1 + ((h >>> 8) % 5) / 25 };
     }
 

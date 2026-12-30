@@ -29,6 +29,7 @@ The name is that of the bronze guardian of Crete.
   speed, a bullet flies straight on, and whoever they reach flies on unharmed.
 - **Failures:** let engines fail or burn, fuel leak, flaps, gear or controls stick. The flight model feels it, the pilot copes, and
   [page and Iris show it](docs/failures.md).
+- **Friend or foe, and the radio net:** each aircraft has a transponder and a radio that other simulations [see and hear](docs/bus.md#transponders), and theirs are seen and heard here.
 - **Mountains:** with Iris running, the pilots know its terrain and [stay above it](docs/iris.md#mountains).
 - **Web page:** the whole fleet in 3D on a Cesium globe, or on a [2D map with NATO symbols](docs/map.md#the-2d-map), with instruments, trails and orders
   for one or many. It is a dark [chart](docs/map.md) with height lines, airports, runways and radio beacons. The [ground](docs/map.md#choosing-the-ground) is open relief, your own 3D Tiles, or the maps of Cesium ion.
@@ -146,11 +147,11 @@ model. If the commander is off or slow, the aircraft go on with their last comma
 
 | Bus | What |
 |---|---|
-| `ig.result` | One `rpr.Aircraft` for each aircraft: position with dead reckoning, moving parts, engines, lights, team. One `rpr.Expendables` for each burning flare, and one `rpr.Munition` for each missile or bullet in the air. The `base.MunitionEventSource` called `detonationManager`, whose `munitionDetonation` events are the explosions. The aircraft that fires sends a `weaponFire`. For image generators such as Iris. The platforms of other programs are found here |
+| `ig.result` | One `rpr.Aircraft` for each aircraft: position with dead reckoning, moving parts, engines, lights, team. One `rpr.Expendables` for each burning flare, and one `rpr.Munition` for each missile or bullet in the air. The `base.MunitionEventSource` called `detonationManager`, whose `munitionDetonation` events are the explosions. The aircraft that fires sends a `weaponFire`. For image generators such as Iris. Each aircraft also has a transponder (`rpr.NatoIFFTransponder`) and a radio (`rpr.RadioTransmitter`). The platforms of other programs are found here |
 | `talos.aircraft` | One [`talos.SmartAircraft`](talos/stl/talos/talos.stl) for each aircraft: instruments, task, and the commands |
 | `local.contacts` | One [`talos.Contact`](talos/stl/talos/talos.stl) for each platform of another program. Not sent over the network |
 | `ig.env` | The cameras and sensors for Iris: `iris.FreeView`, `iris.AttachView`, `iris.GimbalView`, `iris.ElectroOpticSensor`, `iris.InfraredSensor`. Also [the weather and the time of day](docs/bus.md#the-weather-and-the-time), as objects of NETN-METOC and an `ig_interface.CelestialSphere` |
-| `talos.control` | `fleetManager` (add and remove aircraft, weather, time of day, explosions), `commandManager` (orders in plain language), `cameraManager` (cameras for Iris), `videoManager` (their live video) and `recordingManager` (record and play) |
+| `talos.control` | `fleetManager` (add and remove aircraft, weather, time of day, explosions), `commandManager` (orders in plain language), `cameraManager` (cameras for Iris), `videoManager` (their live video), `radioManager` (the radio net) and `recordingManager` (record and play) |
 
 Every one of these buses can be changed in [config/talos.yaml](config/talos.yaml). See [Choosing the buses](docs/bus.md#choosing-the-buses).
 

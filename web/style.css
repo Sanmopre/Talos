@@ -270,3 +270,12 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 
 /* Parts of a form that come and go together. */
 dialog [data-where]:not([hidden]) { display: grid; gap: inherit; }
+
+/* Other programs: a row for each radio, and the short boxes at the end of their lines. */
+#others_settings h3 { font-size: var(--text-small); color: var(--soft); margin: 6px 0 0; }
+#others_settings label:has([type=checkbox]) { grid-template-columns: 1fr auto; }
+#stations { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 180px; overflow-y: auto; }
+#stations li { display: flex; align-items: center; gap: 8px; }
+#stations span { overflow-wrap: anywhere; }
+#stations small { color: var(--soft); margin-right: auto; }
+#net_says:empty { display: none; }

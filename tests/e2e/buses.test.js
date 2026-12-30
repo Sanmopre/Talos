@@ -30,11 +30,11 @@ test('everything is on the bus that the configuration names', async () => {
     assert.deepEqual(fleet.buses, {
         aircraftBus: 'my.aircraft', contactBus: 'my.contacts', entityBus: 'my.entities', effectBus: 'my.effects',
         detonationBus: 'my.detonations', platformBus: 'their.platforms',
-        recordingBus: 'my.recordings',
+        recordingBus: 'my.recordings', signalBus: 'my.signals', radioBus: 'my.radio',
     });
     const heard = {};
     for (const bus of ['my.manager', 'my.commands', 'my.aircraft', 'my.entities', 'my.effects', 'my.detonations', 'my.contacts', 'my.recordings',
-        'my.cameras', 'my.heights', 'my.views', 'my.environment', 'ig.env', 'ig.result', 'talos.aircraft', 'talos.control', 'local.contacts']) heard[bus] = await listen(bus);
+        'my.cameras', 'my.heights', 'my.views', 'my.environment', 'my.signals', 'my.radio', 'ig.env', 'ig.result', 'talos.aircraft', 'talos.control', 'local.contacts']) heard[bus] = await listen(bus);
 
     await fleet.until(() => fleet.aircraft.has('viper1') && fleet.contacts.has('rafale'));
     assert.ok((await fleet.order('viper1', 'chase', 'rafale', 300)).accepted);
@@ -49,6 +49,7 @@ test('everything is on the bus that the configuration names', async () => {
     await fleet.report('nobody');
     await fleet.until(() => fleet.online && heard['my.detonations'].events.length > 0 && heard['my.views'].objects.size > 0, 5);
 
+    const [room] = [...heard['my.signals'].objects.keys()].filter(name => /^talos_[0-9a-f]{6}_radio$/.test(name));
     const seen = Object.fromEntries(Object.entries(heard).map(([bus, { objects }]) => [bus, Object.fromEntries(objects)]));
     assert.deepEqual(seen, {
         'my.manager': { fleetManager: 'talos.FleetManager' },
@@ -65,6 +66,8 @@ test('everything is on the bus that the configuration names', async () => {
             talos_metoc: 'netn.Service', talos_weather: 'netn.Weather', talos_sea: 'netn.WaterSurface', talos_fog: 'netn.TroposphereLayer', talos_time: 'ig_interface.CelestialSphere',
             talos_clouds_1: 'netn.TroposphereLayer', talos_clouds_2: 'netn.TroposphereLayer', talos_clouds_3: 'netn.TroposphereLayer',
         },
+        'my.signals': { viper1_iff: 'rpr.NatoIFFTransponder', viper1_radio: 'rpr.RadioTransmitter', [room]: 'rpr.RadioTransmitter' },
+        'my.radio': { radioManager: 'talos.RadioManager' },
         'my.recordings': { recordingManager: 'talos.RecordingManager' },
         'ig.env': {}, 'ig.result': {}, 'talos.aircraft': {}, 'talos.control': {}, 'local.contacts': {},
     });

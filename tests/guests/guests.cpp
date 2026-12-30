@@ -1,5 +1,7 @@
 #include "stl/guests/guests.stl.h"
 
+#include "rpr/rpr-communication_v2.0.xml.h"
+#include "rpr/rpr-der_v2.0.xml.h"
 #include "rpr/rpr-physical_v2.0.xml.h"
 
 #include "sen/kernel/component_api.h"
@@ -81,6 +83,51 @@ Mover make(const Guest& guest, std::uint16_t number)
     }
 }
 
+class Transponder final : public rpr::NatoIFFTransponderBase<> {
+    SEN_NOCOPY_NOMOVE(Transponder)
+
+public:
+    using NatoIFFTransponderBase::NatoIFFTransponderBase;
+    ~Transponder() override = default;
+};
+
+class Radio final : public rpr::RadioTransmitterBase<> {
+    SEN_NOCOPY_NOMOVE(Radio)
+
+public:
+    using RadioTransmitterBase::RadioTransmitterBase;
+    ~Radio() override = default;
+
+    double left = 0;       // s of the tone
+    std::uint32_t sent = 0; // samples
+
+    void sing(double dt)
+    {
+        constexpr int kPacket = 320;
+        const bool on = left > 0;
+        setNextTransmitterOperationalStatus(on ? rpr::TransmitterOperationalStatusEnum8::onAndTransmitting : rpr::TransmitterOperationalStatusEnum8::onButNotTransmitting);
+        if (!on) return;
+        left -= dt;
+        for (due_ += dt; due_ > 0; due_ -= kPacket / 16000.0) {
+            rpr::AudioDataTypeStruct audio;
+            audio.streamTag = 7;
+            audio.encodingType = rpr::EncodingTypeEnum32::encoding16BitLinearPcm;
+            audio.sampleRate = 16000;
+            audio.sampleCount = kPacket;
+            audio.dataLength = 16 * kPacket;
+            for (int i = 0; i < kPacket; ++i, ++sent) {
+                const auto sample = static_cast<std::int16_t>(16000 * std::sin(2 * 3.14159265358979 * 440 * sent / 16000));
+                audio.data.push_back(static_cast<u8>(sample >> 8 & 255));
+                audio.data.push_back(static_cast<u8>(sample & 255));
+            }
+            encodedAudioRadioSignal(audio);
+        }
+    }
+
+private:
+    double due_ = 0;
+};
+
 } // namespace
 
 class GuestHostImpl final : public GuestHostBase {
@@ -119,6 +166,7 @@ public:
             m.show(g);
             if (first) bus_->add(m.object);
         }
+        for (auto& [name, radio] : radios_) radio->sing(dt);
     }
 
 protected:
@@ -130,9 +178,40 @@ protected:
         movers_.erase(it);
     }
 
+    void answerImpl(const std::string& name, u16 squawk, u16 secret) override
+    {
+        auto& t = transponders_[name];
+        const bool fresh = !t;
+        if (fresh) t = std::make_shared<Transponder>(name + "_transponder", rpr::EntityIdentifierStruct {}, name, rpr::IffSystemNameEnum16::markXII, rpr::IffSystemTypeEnum16::markTransponder);
+        t->setNextSystemIsOn(true);
+        t->setNextSystemIsOperational(true);
+        t->setNextSystemMode(rpr::IffSystemModeEnum8::normal);
+        t->setNextMode3AIsOn(true);
+        t->setNextMode3ACode(squawk);
+        t->setNextMode5CIsOn(true);
+        t->setNextMode5CAltitudeAvailable(true);
+        t->setNextMode5CAltitude(210);
+        t->setNextMode4IsOn(true);
+        t->setNextMode4PseudoCryptoAvailable(true);
+        t->setNextMode4PseudoCrypto(secret);
+        if (fresh) bus_->add(t);
+    }
+
+    void speakImpl(const std::string& name, f64 frequencyMHz, f64 seconds) override
+    {
+        auto& radio = radios_[name];
+        const bool fresh = !radio;
+        if (fresh) radio = std::make_shared<Radio>(name + "_voice", rpr::EntityIdentifierStruct {}, name, 1, rpr::RadioTypeStruct {});
+        radio->setNextFrequency(static_cast<u64>(std::llround(frequencyMHz * 1e6)));
+        radio->left = seconds;
+        if (fresh) bus_->add(radio);
+    }
+
 private:
     std::shared_ptr<sen::ObjectSource> bus_;
     std::map<std::string, Mover> movers_;
+    std::map<std::string, std::shared_ptr<Transponder>> transponders_;
+    std::map<std::string, std::shared_ptr<Radio>> radios_;
     sen::TimeStamp time_;
 };
 

@@ -156,6 +156,43 @@ struct Trouble
 }
 sequence<Trouble> TroubleList;
 
+enum TransponderMode : u8
+{
+  off,
+  standby,  // it is warm, but does not answer
+  on
+}
+
+// What the answers of a transponder say about whose side it is on.
+enum Identity : u8
+{
+  unknown,  // no transponder, no answer, or none to the secret question (Mode 4). It can still be a friend
+  friendly  // it knows the code of the day
+}
+
+// The transponder of an aircraft or a contact, which answers those who ask who it is (IFF).
+struct Transponder
+{
+  fitted     : bool,
+  mode       : TransponderMode,
+  squawk     : u32,   // Mode 3/A, the four digits as they are read, such as 7700. Each is 0 to 7
+  altitudeFt : f64,   // Mode C, in steps of 100 ft. -10000 if it does not tell
+  ident      : bool,  // the pilot has just pressed the button that makes it stand out
+  emergency  : bool,
+  identity   : Identity
+}
+
+// A radio of another program.
+struct Station
+{
+  name         : string,  // of the rpr.RadioTransmitter
+  host         : string,  // whom it belongs to
+  frequencyMHz : f64,
+  speaking     : bool,
+  heard        : bool     // it is on our frequency and not encrypted
+}
+sequence<Station> StationList;
+
 // What kind of rpr.Platform a contact is.
 enum ContactKind : u8
 {

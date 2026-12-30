@@ -20,6 +20,7 @@ Say **who**, then **what**. If you leave out who, it goes to those who are chose
 | Runways | "cleared for take-off", "take off and climb to 5,000 feet", "land", "land at Seville, runway two seven", "touch and go at lima echo zulu lima" |
 | Figures | "do a barrel roll to the left", "Immelmann", "fly a zoom climb" |
 | With others | "join on Viper two", "follow Herky", "high yo-yo on Toro one", "attack the red team", "shake off Toro one", "fox two on Toro one" |
+| Transponder | "squawk four five two one", "squawk ident", "squawk standby", "squawk mayday", "say squawk" |
 | For show | "drop six flares", "smoke on", "guns" |
 | Questions | "status", "say fuel", "what's your position", "radio check" |
 
@@ -32,6 +33,19 @@ Short orders in English are understood by the page itself, at once, without any 
 Whatever it does not understand to the last word goes to the [commander](commander.md), if there is one. That one also takes several steps, places by name and other languages: "blue team, climb to 25,000 ft and circle over Huelva".
 
 Questions about everybody are for [Talos](assistant.md), the voice of the room: "Talos, who is lowest on fuel?"
+
+## With other programs
+
+If another simulation is on the same network, both can talk to each other. **More > Other programs** has what it takes:
+
+![The dialog for other programs](images/other-programs.jpg "The frequency, who else has a radio, and the transponders.")
+
+- **Frequency:** you hear everybody who is on it. The list shows the radios of the others. **Tune in** goes to theirs, with all your aircraft.
+- **They hear the pilots:** the answers of your pilots go out as sound. In the window of a release they do. A browser keeps the voices of your system to itself, so others
+  only see which pilot speaks.
+- **They hear you while you hold to talk** is off to begin with. Switch it on, and everybody on the frequency hears your voice, together with your order.
+
+Who speaks from outside is in the news at the bottom left. For what programs exchange, see [the radio net](bus.md#the-radio-net).
 
 ## The settings of the radio
 
@@ -47,7 +61,7 @@ They open with **Settings** at the bottom left.
 
 ### Where your voice goes
 
-In the window of a release, your voice never leaves your computer.
+In the window of a release, your voice never leaves your computer, unless you let [other programs](#with-other-programs) hear you.
 
 In a browser it depends on the setting **Understand speech on this computer**. With it, nothing leaves your computer either, and the browser downloads the language the first time. Without it, the browser sends what you say to its own speech service, which is Google's for Chrome. Where a browser cannot do it on your computer, the setting is grey.
 

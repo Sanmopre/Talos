@@ -143,6 +143,11 @@ keep flying their last task. The web page and the LLM use the same commands.
   in three.js, and `web/js/stage.js` hands them to Cesium, so that a mountain hides an aircraft behind it.
 - **The 2D map is the same scene** through a lens without perspective, with labels in place of the aircraft. So orders, routes and
   tiles work in it without code of their own.
+- **Not answering is not hostile.** A transponder can only prove a friend. So a contact is friendly or unknown, never an enemy, and by default its team stays the
+  one that its program tells.
+- **The page makes the sound, C++ sends it.** The voices are in the page, but only the simulation can keep 20 ms packets in real time and knows which radio is whose.
+  So `radioManager` takes whole pieces of sound and hands them out by the clock.
+- **The microphone is off for others until somebody wants it.** The release promises that no voice leaves the computer.
 - **The page is a chart, not a landscape.** No atmosphere and no colours of nature, as Santiago asked: what counts are heights, places and who is where.
   Height lines and grid are drawn by the shader of the globe (`web/js/chart.js`), so they are sharp from any distance and work on any
   terrain. Names and signs are on a canvas above it, which leaves out what would cover something else.
@@ -186,6 +191,7 @@ keep flying their last task. The web page and the LLM use the same commands.
 - [x] 21. Weather and time of day for Iris. Tried with the real one, without a graphics card
 - [x] 22. Take-off and landing on the runways of the world, which Iris tells about (`AirportManager`), or else a file of our own. Principle 1 holds: the wheels,
   brakes and rudder of JSBSim do it. Tried with the real Iris, headless
+- [x] 23. Friend or foe by transponder, and the radio net with other programs. Tried between two programs on one computer, not yet between two computers or with another simulation
 
 Not done: taxiing. Of the manoeuvres and tactics:
 
@@ -244,6 +250,7 @@ request GitHub runs the first part of them on a build (`test.yml`), and every en
   - `flying`: takes aircraft over with a gamepad, a joystick and the keyboard that the test plays, every model once, wins and loses a round, and takes a seat in the big fight.
   - `failures`: breaks things from the page, and checks what the pilot says, what the page shows and what Iris would get.
   - `effects`: every effect with what it shows, the switch that turns them off, and a computer that is too slow for them.
+  - `signals`: transponders and radios between TALOS and the guests: codes, emergencies, who is a friend, and sound in both directions.
   - `monkey`: 900 presses of anything on the page. `MONKEY=<number>` gives another order.
   - `display`: plays the show of the display team and watches that all seven stay close, fly on their back together, and never touch.
   - `huelva`: plays the scenario in about four minutes and watches all 23 aircraft: nobody gets closer than 15 m or

@@ -4,6 +4,7 @@
 #include "effects.h"
 #include "environment.h"
 #include "iris_ground.h"
+#include "radios.h"
 #include "recordings.h"
 #include "smart_aircraft.h"
 
@@ -31,6 +32,8 @@ constexpr double kInstrumentPeriod = 0.05; // s
 // How often Iris is asked again about a runway that somebody uses: the ground there gets finer when its cameras come closer.
 constexpr double kRunwayPeriod = 3;      // s
 constexpr double kRunwayRange = 40000;   // m
+
+constexpr u32 kMostSecret = 4094; // that the FOM allows for Mode 4
 
 constexpr const char* kAway = "a recording is playing, and the fleet waits until it is over";
 
@@ -63,7 +66,14 @@ public:
         ground_.emplace(api, *this, fleet_->terrain(), getTerrainBus(), most);
 
         airports_.emplace(api, *this, getTerrainBus(), getRunwayFile());
-        contacts_.emplace(api, getPlatformBus(), getContactBus());
+        for (const u32 code : {getBlueCode(), getRedCode()})
+            if (code > kMostSecret) throw std::runtime_error("blueCode and redCode go from 0 to 4094");
+        codes_ = {static_cast<std::uint16_t>(getBlueCode()), static_cast<std::uint16_t>(getRedCode())};
+        signalBus_ = api.getSource(getSignalBus());
+        contacts_.emplace(api, getPlatformBus(), getSignalBus(), getContactBus(), codes_.blue);
+        radios_ = std::make_shared<Radios>("radioManager", api, getSignalBus(), getRadioFrequencyMHz());
+        radioBus_ = api.getSource(getRadioBus());
+        radioBus_->add(radios_);
 
         environment_.emplace(api.getSource(getEnvironmentBus()), getStartTime());
         if (const Reply reply = setWeatherImpl(getStartWeather()); !reply.accepted) throw std::runtime_error("startWeather: " + reply.message);
@@ -95,7 +105,10 @@ public:
         contacts_->update(api, now, instruments);
         recordings_->advance(now);
         if (environment_->advance(passed)) setNextDayTime(environment_->time());
-        if (away_) return;
+        if (away_) {
+            radios_->update({}, false, passed);
+            return;
+        }
         ground_->update(std::clamp(passed, 0.0, kLongestStep));
         airports_->update(passed);
         if ((sinceRunways_ += passed) >= kRunwayPeriod) {
@@ -115,6 +128,10 @@ public:
         for (const std::string& name : fleet_->takeLandings())
             if (const auto it = aircraft_.find(name); it != aircraft_.end()) log_->info("{} has landed", name), withdraw(it);
         bringGliders();
+
+        std::map<std::string, RadioPlace> places;
+        for (const auto& [name, aircraft] : aircraft_) places[name] = {aircraft->number(), fleet_->aircraft().at(name)->state().position};
+        radios_->update(places, true, std::clamp(passed, 0.0, kLongestStep));
 
         // JSBSim runs in fixed steps, so what it shows can be a moment behind the clock.
         const double late = fleet_->pending();
@@ -190,6 +207,13 @@ protected:
         return {true, "the time has changed"};
     }
 
+    Reply setTeamsByTransponderImpl(bool on) override
+    {
+        contacts_->trustTransponders(on);
+        setNextTeamsByTransponder(on);
+        return {true, on ? "contacts are friends only if their transponder proves it" : "contacts have the team that their program tells"};
+    }
+
     Reply detonateImpl(f64 latitudeDeg, f64 longitudeDeg, f64 altitudeFt, const BlastSize& size) override
     {
         if (away_) return {false, kAway};
@@ -209,6 +233,8 @@ private:
         if (away_) return {false, kAway};
         if (aircraft_.count(name) || coming_.count(name)) return {false, "there already is an aircraft called " + name};
         if (contacts_->has(name)) return {false, "another program already has something called " + name};
+        for (const std::string end : {"_iff", "_radio"})
+            if (name.size() > end.size() && name.compare(name.size() - end.size(), end.size(), end) == 0) return {false, "a name cannot end in " + end + ", as those of transponders and radios do"};
         return {true, {}};
     }
 
@@ -307,9 +333,11 @@ private:
         for (const auto& [name, aircraft] : aircraft_) {
             if (show) {
                 entityBus_->add(aircraft->entity());
+                signalBus_->add(aircraft->transponder());
                 aircraftBus_->add(aircraft);
             } else {
                 entityBus_->remove(aircraft->entity());
+                signalBus_->remove(aircraft->transponder());
                 aircraftBus_->remove(aircraft);
             }
         }
@@ -335,8 +363,9 @@ private:
                 [this](const std::string& other) { return aircraft_.count(other) > 0 || contacts_->has(other); },
                 Ropes{[this](const std::string& tug) { return towGlider(tug); }, [this](const std::string& end) { return release(end); },
                       [this](const std::string& tug) { return fleet_->towedBy(tug); }},
-                [this](const std::string& who, const std::string& airport, const std::string& runway, bool again) { return land(who, airport, runway, again); });
+                [this](const std::string& who, const std::string& airport, const std::string& runway, bool again) { return land(who, airport, runway, again); }, codes_);
             entityBus_->add(aircraft->entity());
+            signalBus_->add(aircraft->transponder());
             aircraftBus_->add(aircraft);
             aircraft_[name] = std::move(aircraft);
         } catch (const std::exception& e) {
@@ -392,6 +421,7 @@ private:
     {
         it->second->retire();
         entityBus_->remove(it->second->entity());
+        signalBus_->remove(it->second->transponder());
         aircraftBus_->remove(it->second);
         aircraft_.erase(it);
     }
@@ -446,9 +476,11 @@ private:
     std::optional<Airports> airports_;
     std::optional<Contacts> contacts_;
     std::optional<Environment> environment_;
-    std::shared_ptr<sen::ObjectSource> aircraftBus_, entityBus_, effectBus_, detonationBus_;
+    std::shared_ptr<sen::ObjectSource> aircraftBus_, entityBus_, effectBus_, detonationBus_, signalBus_, radioBus_;
     std::shared_ptr<Detonations> detonations_;
     std::shared_ptr<Recordings> recordings_;
+    std::shared_ptr<Radios> radios_;
+    SecretCodes codes_;
     bool away_ = false; // off the buses, because a recording plays
     Flying aircraft_;
     std::set<std::string> coming_; // to an airport, as soon as Iris has answered

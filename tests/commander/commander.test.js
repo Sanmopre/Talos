@@ -288,6 +288,9 @@ test('every tool reaches the aircraft', async () => {
     assert.deepEqual(await last('break_something', { aircraft: ['viper1'], failure: 'engineFire', engine: 2 }), [['viper1', 'fail', 'engineFire', 2]]);
     assert.deepEqual(await last('break_something', { aircraft: ['viper1'], failure: 'fuelLeak' }), [['viper1', 'fail', 'fuelLeak', 0]]);
     assert.deepEqual(await last('repair', { aircraft: two }), [['viper1', 'repair'], ['viper2', 'repair']]);
+    assert.deepEqual(await last('transponder', { aircraft: ['viper1'], squawk: '0421', mode: 'on', ident: true }), [['viper1', 'squawk', 421], ['viper1', 'setTransponder', 'on'], ['viper1', 'ident']]);
+    await assert.rejects(run('transponder', { aircraft: two }), /code, a mode or ident/);
+    await assert.rejects(run('transponder', { aircraft: two, squawk: '4581' }), /four digits/);
     assert.deepEqual(await last('fire_missile', { aircraft: two, target: 'viper2' }), [['viper1', 'fireMissile', 'viper2']]);
     assert.deepEqual(await last('fire_bullets', { aircraft: two }), [['viper1', 'fireBullets', 20], ['viper2', 'fireBullets', 20]]);
     const [[, , route, repeat]] = await last('fly_route', { aircraft: ['viper1'], points: [{ latitude: 37, longitude: -7, altitude_ft: 9000 }, { relative_to: 'herky', bearing_deg: 90, distance_km: 10 }] });
@@ -393,6 +396,8 @@ test('contacts can be targets but take no orders', async () => {
     });
     add('fragata', 'surfaceVessel', 36.9);
     assert.match(picture(fleet), /Contacts of other programs \(1 of 1\):\n.*"name":"fragata","kind":"ship","team":"red"/);
+    fleet.contacts.get('fragata').transponder = { fitted: true, mode: 'on', squawk: 7700, ident: false, emergency: true, identity: 'friendly' };
+    assert.match(picture(fleet), /"transponder":"squawking 7700, emergency, friend"/);
     await run('form_up', { leader: 'fragata', followers: ['viper1'] });
     await run('chase', { aircraft: ['viper1'], target: 'fragata' });
     await run('mock_fight', { aircraft: ['viper1'], rivals: ['fragata', 'viper2'] });

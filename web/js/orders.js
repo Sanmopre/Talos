@@ -55,6 +55,11 @@ export function orders(app) {
             'One tactic': each(TACTICS, (id, title) => ({ title, whom: true, show: (app, box) => tactic(app, box, id) })),
         },
         Team: { '': team(app) },
+        Sensors: { Transponder: {
+            squawk: { title: 'Transponder code', show: squawk }, ident: plain('Ident', 'Squawk ident', 'ident', [], 'It stands out on every radar screen for 18 seconds.'),
+            transponderOn: plain('Transponder on', 'Switch it on', 'setTransponder', ['on']), standby: plain('Transponder standby', 'Set it to standby', 'setTransponder', ['standby'], 'It stays warm but does not answer.'),
+            transponderOff: plain('Transponder off', 'Switch it off', 'setTransponder', ['off']),
+        } },
         Failures: { '': {
             ...each(FAILURES, (id, { name }) => ({ title: name, off: aircraft.some(a => canFail(a, id)) ? '' : 'not with this model', show: (app, box) => failure(app, box, id) })),
             chance: plain('Something at random', 'Break something', 'fail', name => anyFailure(app.fleet.aircraft.get(name)), 'Each aircraft gets a failure of its own.'),
@@ -104,6 +109,12 @@ function altitude(app, box) {
 function speed(app, box) {
     form(box, '<div class="row"><label>Speed, kt <input name="v" type="number" min="50" required></label><button>Set speed</button></div>', e => app.order('setSpeed', [number(e.v)]))
         .elements.v.value = Math.round((first(app).mission?.targetSpeedKt ?? first(app).instruments.speedKt) / 10) * 10;
+}
+
+function squawk(app, box) {
+    form(box, `<div class="row"><label>Four digits, 0 to 7 <input name="v" inputmode="numeric" pattern="[0-7]{4}" maxlength="4" autocomplete="off" required></label><button>Squawk</button></div>
+        <p class="note">After 7700 for an emergency, which the pilot sets, it goes back to this code.</p>`, e => app.order('squawk', [Number(e.v.value)]))
+        .elements.v.value = String(first(app).transponder.squawk).padStart(4, '0');
 }
 
 function flares(app, box) {

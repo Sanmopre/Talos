@@ -47,6 +47,7 @@
     <button data-open="ground">Ground</button>
     <button data-open="weather">Weather and time</button>
   </div>
+  <button data-open="others_settings">Other programs</button>
   <button id="blast">Explosion</button>
   <button data-open="picture">Picture in the sky</button>
   <button data-open="effects_choice">Effects</button>
@@ -128,6 +129,23 @@
     <p class="note" id="local_note"></p>
     <label><span>Crackle of the radio</span> <input name="crackle" type="checkbox"></label>
     <p class="note" id="voice_note"></p>
+    <div class="row"><button>Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="others_settings">
+  <form method="dialog">
+    <h2>Other programs</h2>
+    <h3>Radio</h3>
+    <label>Frequency, MHz <input name="frequency" type="number" min="2" max="400" step="any"></label>
+    <label>They hear the pilots <input name="pilots" type="checkbox"></label>
+    <label>They hear you while you hold to talk <input name="person" type="checkbox"></label>
+    <ul id="stations" aria-label="Their radios"></ul>
+    <p class="note" id="no_stations">No other program has a radio.</p>
+    <h3>Transponders</h3>
+    <label>Blue only if the transponder proves it <input name="proof" type="checkbox"></label>
+    <p class="note">Everybody else is then neutral. Otherwise the others have the side that their program tells.</p>
+    <p id="net_says" role="alert"></p>
     <div class="row"><button>Close</button></div>
   </form>
 </dialog>

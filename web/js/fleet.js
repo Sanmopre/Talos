@@ -22,8 +22,10 @@ export class Fleet extends EventTarget {
     iris = null;          // the iris.IrisControl of the Iris that is there, or null
     connected = false;
     // What recordingManager does. state: idle, recording or playing; path: the recording; recordings: the ones in the folder
+    radioNet = { frequencyMHz: 0, stations: [] }; // our frequency, and the radios of other programs (talos.Station)
+    teamsByTransponder = false; // whether contacts are only blue if their transponder proves it
     recorder = { state: 'idle', path: '', seconds: 0, length: 0, recordings: [] };
-    buses = null;      // of the fleet manager: { aircraftBus, contactBus, entityBus, effectBus, detonationBus, platformBus, recordingBus }
+    buses = null;      // of the fleet manager: { aircraftBus, contactBus, entityBus, effectBus, detonationBus, platformBus, recordingBus, signalBus, radioBus }
     clock = Infinity;  // our clock minus the one of the simulation, ms
     lag = 130;         // ms that the page draws behind, so that there is always a next position
 
@@ -59,7 +61,12 @@ export class Fleet extends EventTarget {
             this.close();
             throw new Error(`there is no fleetManager on ${fleetBus}`);
         }
-        const { aircraftBus, contactBus, effectBus, detonationBus, recordingBus } = this.buses;
+        const { aircraftBus, contactBus, effectBus, detonationBus, recordingBus, radioBus } = this.buses;
+        const net = (_, values) => { Object.assign(this.radioNet, values); this.#tell('radioNet'); };
+        await this.sen.watch('radio', `SELECT talos.RadioManager FROM ${radioBus}`, {
+            added: net, changed: net,
+            event: (_, event, [station, sampleRate, sound, last]) => this.#tell('radioHeard', { station, sampleRate, sound, last }),
+        });
         await this.sen.watch('recordings', `SELECT talos.RecordingManager FROM ${recordingBus}`, {
             added: (name, values) => this.#recorder(values),
             changed: (name, values) => this.#recorder(values),
@@ -248,6 +255,21 @@ export class Fleet extends EventTarget {
         return this.sen.invoke('cameras', 'cameraManager', 'steer', name, x, y);
     }
 
+    // The frequency of all our radios
+    tune(frequencyMHz) {
+        return this.sen.invoke('radio', 'radioManager', 'tune', frequencyMHz);
+    }
+
+    // Says something by the radio of an aircraft, or of the room (from: ''). sound: mu-law with 8000 samples a second as base64, or '' to only be
+    // seen speaking for `seconds`. The pieces of one call have the same name; `last` ends it.
+    transmit(from, call, { seconds = 0, sound = '', last = true } = {}) {
+        return this.sen.invoke('radio', 'radioManager', 'transmit', from, call, seconds, sound, last);
+    }
+
+    setTeamsByTransponder(on) {
+        return this.sen.invoke('fleet', 'fleetManager', 'setTeamsByTransponder', on);
+    }
+
     // Records everything on the bus, until stopRecorder().
     record() {
         return this.sen.invoke('recordings', 'recordingManager', 'record');
@@ -334,13 +356,14 @@ export class Fleet extends EventTarget {
     #control(name, values) {
         if (name === 'fleetManager') {
             if (values.aircraftBus) {
-                const { aircraftBus, contactBus, entityBus, effectBus, detonationBus, platformBus, recordingBus } = values;
-                this.buses = { aircraftBus, contactBus, entityBus, effectBus, detonationBus, platformBus, recordingBus };
+                const { aircraftBus, contactBus, entityBus, effectBus, detonationBus, platformBus, recordingBus, signalBus, radioBus } = values;
+                this.buses = { aircraftBus, contactBus, entityBus, effectBus, detonationBus, platformBus, recordingBus, signalBus, radioBus };
             }
             if (values.models) this.models = values.models;
             if (values.weather) this.weather = values.weather;
             if (values.dayTime) this.#dayTime = { ...values.dayTime, since: Date.now() };
             if (values.terrain) this.terrain = values.terrain;
+            if ('teamsByTransponder' in values) this.teamsByTransponder = values.teamsByTransponder;
         }
         if (name === 'commandManager') {
             for (const key of ['conversation', 'online', 'commander']) if (key in values) this[key] = values[key];

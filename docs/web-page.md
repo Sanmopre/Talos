@@ -39,6 +39,7 @@ Click on one, in the list or in the view. With ++ctrl++ or ++shift++ you add mor
 | **Cameras** | [What Iris shows](iris.md#cameras), and its [live video](iris.md#live-video) |
 | **World > Ground** | [What the map is made of](map.md#choosing-the-ground), and what is drawn on it |
 | **World > Weather and time** | [Wind, clouds, rain, fog, the sea and the time of day](weather.md), for everybody |
+| **Other programs** | [The radio](radio.md#with-other-programs) and [the transponders](orders.md#transponder) between you and other simulations |
 | **Explosion** | One where you click on the ground. It harms nobody |
 | **Picture in the sky** | Up to sixty aircraft as the dots of a picture or a text |
 | **Effects** | [The camera flights, target locks and the rest](effects.md), one switch each |

@@ -12,6 +12,7 @@ class SmartAircraft
   var parts       : PartList [confirmed];
   // What is broken.
   var troubles    : TroubleList [confirmed];
+  var transponder : Transponder [confirmed];
 
   // Fly a heading. Also ends any other task, as do the commands below it.
   // @param headingDeg true heading
@@ -144,6 +145,17 @@ class SmartAircraft
   // Drop the task and fly straight and level.
   fn levelOff() -> Reply;
 
+  // Switch the transponder. It is on to begin with.
+  fn setTransponder(mode : TransponderMode) -> Reply;
+
+  // Set the code that the transponder answers with. After 7700 for an emergency, which the pilot sets when the aircraft burns or no engine runs,
+  // it goes back to this one.
+  // @param code four digits from 0 to 7, such as 4521
+  fn squawk(code : u32) -> Reply;
+
+  // Press the ident button: for 18 seconds the transponder says that this is the one that was asked.
+  fn ident() -> Reply;
+
   // Something worth telling: a waypoint passed, a figure finished, an aircraft avoided.
   event news(text : string) [confirmed];
 }
@@ -159,6 +171,7 @@ class Contact
   // The DIS type, such as "1.1.225.1.1.3.0".
   var entityType : string [confirmed];
   var marking    : string [confirmed];
+  var transponder : Transponder [confirmed];
   var track      : ContactTrack;
 }
 
@@ -193,6 +206,16 @@ class FleetManager
   var startWeather  : Weather [static];
   // The date and time to begin with, in UTC, such as 2026-06-21T10:00:00. Empty for the clock of this computer.
   var startTime     : string [static];
+  // Publishes the transponders of the aircraft here as rpr.NatoIFFTransponder, and their radios as rpr.RadioTransmitter. Receives those of
+  // other programs from here.
+  var signalBus     : string [static];
+  // Publishes radioManager here.
+  var radioBus      : string [static];
+  // The frequency to begin with.
+  var radioFrequencyMHz : f64 [static];
+  // The secret answers of the two teams (the pseudo-crypto value of Mode 4), 0 to 4094. A contact that gives the one of the blue team is a friend.
+  var blueCode      : u32 [static];
+  var redCode       : u32 [static];
   // Publishes recordingManager here.
   var recordingBus  : string [static];
   // What a recording holds: everything on these buses.
@@ -209,6 +232,8 @@ class FleetManager
   // Told once a second, and at once when somebody sets it.
   var dayTime : DayTime [confirmed];
   var terrain : TerrainStatus [confirmed];
+  // Whether contacts are blue only if their transponder proves it, and neutral otherwise. If not, their team is the one that their program tells.
+  var teamsByTransponder : bool [confirmed];
 
   fn spawn(start : Start) -> Reply;
   // Make an aircraft that stands on a runway, or that is about to land on it. Iris is asked first where the runway is; if it cannot be made after
@@ -223,6 +248,9 @@ class FleetManager
   // Set the date and time of the simulation. It then runs on at the speed of a clock, unless it is frozen. Only Iris shows it.
   fn setTime(time : DayTime) -> Reply;
 
+  // Choose how the team of a contact is known: only from its transponder, or as its program tells it.
+  fn setTeamsByTransponder(on : bool) -> Reply;
+
   // Show an explosion somewhere. It is only there to be seen: no aircraft is harmed.
   fn detonate(latitudeDeg : f64, longitudeDeg : f64, altitudeFt : f64, size : BlastSize) -> Reply;
 
@@ -232,6 +260,33 @@ class FleetManager
   // detonation bus has the same as a munitionDetonation of detonationManager. The text is empty for bullets, since
   // there can be many.
   event detonated(latitudeDeg : f64, longitudeDeg : f64, altitudeFt : f64, size : BlastSize, text : string) [confirmed];
+}
+
+// The radio net. Each aircraft has a radio on the signal bus, and so has the room, which is whoever sits in front of the page. What is said on it is made
+// and heard elsewhere, such as on the page: sound is 8-bit mu-law, as base64.
+class RadioManager
+{
+  // The frequency of all our radios.
+  var frequencyMHz : f64         [confirmed];
+  // The radios of other programs.
+  var stations     : StationList [confirmed];
+
+  // Change the frequency.
+  // @param frequencyMHz 2 to 400
+  fn tune(frequencyMHz : f64) -> Reply;
+
+  // Say something on the radio. Long calls and those that are still being spoken come in pieces.
+  // @param from name of the aircraft, or empty for the room
+  // @param call any name for this call, the same for all its pieces. One that is over is not said again, as several pages may want to
+  // @param seconds how long this piece is, if there is no sound. Then others only see that somebody speaks
+  // @param sound 8000 samples a second, at most 10 s
+  // @param last whether the call ends with this piece
+  fn transmit(from : string, call : string, seconds : f64, sound : string, last : bool) -> Reply;
+
+  // Another program was heard on our frequency.
+  // @param sampleRate of the sound
+  // @param last whether it stopped speaking. Then the sound can be empty
+  event heard(station : string, sampleRate : u32, sound : string, last : bool) [confirmed];
 }
 
 // Records what happens, and plays recordings of sen, also those of other programs. While one plays, the fleet is off its buses and

@@ -12,6 +12,7 @@ import { Happenings } from './happenings.js';
 import { Menu } from './menu.js';
 import { chooseAirport, parts } from './orders.js';
 import { flyPicture, picture } from './picture.js';
+import { squawkOf } from './phrases.js';
 import { drawHorizon } from './horizon.js';
 import { Radio } from './radio.js';
 import { sky } from './sky.js';
@@ -233,6 +234,9 @@ function addRow(name) {
 
 const contactRows = new Map();
 
+const aboutContact = ({ name, marking, source, transponder: t, ...contact }) => [kindOf(contact), source, marking !== name && marking,
+    t?.fitted && squawkOf(t), t?.emergency && 'emergency', t?.identity === 'friendly' && 'proven friend'].filter(Boolean).join(', ');
+
 function showContacts() {
     const there = new Map(fleet.others.map(c => [c.name, c]));
     for (const [name, row] of contactRows) {
@@ -250,7 +254,7 @@ function showContacts() {
         row.dataset.team = contact.team;
         row.innerHTML = '<b></b><span class="num"></span><small></small>';
         row.firstChild.textContent = name;
-        row.lastChild.textContent = [kindOf(contact), contact.source, contact.marking !== name && contact.marking].filter(Boolean).join(', ');
+        row.lastChild.textContent = aboutContact(contact);
         row.title = `DIS type ${contact.entityType}`;
         row.setAttribute('aria-pressed', app.target === name);
         row.onclick = () => pickContact(name);
@@ -303,7 +307,8 @@ function showInstruments() {
         row.classList.toggle('broken', Boolean(a.troubles?.length));
     }
     for (const [name, row] of contactRows) {
-        const i = fleet.contacts.get(name)?.instruments;
+        const contact = fleet.contacts.get(name), i = contact?.instruments;
+        if (contact) write(row.children[2], aboutContact(contact));
         if (i) write(row.children[1], `${i.speedKt.toFixed(0)} kt  ${(i.altitudeFt / 1000).toFixed(1)}k ft`);
     }
     const a = fleet.aircraft.get([...selected][0]);
