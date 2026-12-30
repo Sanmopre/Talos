@@ -70,6 +70,11 @@ flight::Weather toFlight(const Weather& weather)
     return {{-speed * std::cos(from), -speed * std::sin(from), 0}, weather.turbulence};
 }
 
+flight::LocalWeather toFlight(const LocalWeather& place)
+{
+    return {{place.latitudeDeg, place.longitudeDeg, 0}, place.radiusKm * 1000, toFlight(place.weather)};
+}
+
 flight::Start toFlight(const Start& start, const flight::Model& model)
 {
     flight::Start s;

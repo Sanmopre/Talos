@@ -130,6 +130,8 @@ function showSelection() {
     $('hologram_open').hidden = names.length !== 1;
     $('nobody').hidden = names.length > 0;
     $('picked').hidden = names.length === 0;
+    if (names.length) learn();
+    showPanel();
     menu.refresh();
     if (!names.length) return;
     const first = fleet.aircraft.get(names[0]);
@@ -137,6 +139,17 @@ function showSelection() {
     $('who').title = names.join(', ');
     showInstruments();
 }
+
+// Without anybody chosen there is only a tip on the right, and that only until somebody was chosen once in this browser.
+const LEARNT = 'talos.learnt';
+let learnt = false;
+try { learnt = Boolean(localStorage.getItem(LEARNT)); } catch { /* nothing kept */ }
+function learn() {
+    if (learnt) return;
+    learnt = true;
+    try { localStorage.setItem(LEARNT, '1'); } catch { /* then only until the page closes */ }
+}
+function showPanel() { $('panel').hidden = cameras.shown || (learnt && !selected.size); }
 
 // Somebody of another program cannot be commanded, only be the target of an order.
 function pickContact(name) {
@@ -159,9 +172,13 @@ world.onPick = (name, add) => {
 // ---- the menu ----
 
 // Opens the menu for an aircraft, and for all that are chosen if it is one of them. A contact can only be what an order is about.
+// Where nobody is, it is about that place on the ground.
 function openMenu(name, x, y) {
     if (app.flying.name) return;
-    if (!name) return menu.close();
+    if (!name) {
+        const at = world.earth && world.groundAt(x, y);
+        return at ? menu.openGround(x, y, at) : menu.close();
+    }
     if (touring) setView('around', name);
     if (fleet.aircraft.has(name)) {
         if (!selected.has(name)) select([name]);
@@ -183,7 +200,7 @@ function menuOf(row, name) {
 
 $('menu_open').onclick = () => {
     const { left, top } = $('panel').getBoundingClientRect();
-    menu.open(left - 340, top);
+    menu.open(left - 400, top);
 };
 $('menu_fly').onclick = () => { const [name] = selected; menu.close(); app.fly(name); };
 $('menu_hologram').onclick = () => { const [name] = selected; menu.close(); app.effects.hologram(name); };
@@ -369,7 +386,20 @@ for (const button of document.querySelectorAll('[data-open]')) {
 
 picture(app, $('picture'));
 const skyForm = sky(app, $('weather'), tell);
-$('more').onclick = e => { if (e.target.closest('button')) $('more').hidePopover(); };
+// The parts of "More" open in place; everything else in it is done with one click.
+function openPart(chosen) {
+    for (const button of $('more').querySelectorAll('[data-part]')) {
+        const part = $(button.dataset.part);
+        part.hidden = button !== chosen || !part.hidden;
+        button.setAttribute('aria-expanded', !part.hidden);
+    }
+}
+$('more').onclick = e => {
+    const button = e.target.closest('button');
+    if (button?.dataset.part) openPart(button);
+    else if (button) $('more').hidePopover();
+};
+$('more').addEventListener('toggle', e => { if (e.newState === 'closed') openPart(null); });
 
 const spawnForm = $('spawn').querySelector('form').elements;
 
@@ -533,7 +563,7 @@ const cameras = new CameraPanel(app, $('camera_box'));
 function showCameras(on) {
     app.stopPlacing();
     cameras.shown = on;
-    $('panel').hidden = on;
+    showPanel();
     $('cameras_open').setAttribute('aria-pressed', on);
 }
 $('cameras_open').onclick = () => showCameras(!cameras.shown);
@@ -748,7 +778,7 @@ function append(list, item, most) {
 const NOTES = / \((?:picked on the page|your name): [^()]*\)$/; // that the commander gets with an order
 
 function showTalk() {
-    write($('commander'), fleet.online ? fleet.commander : 'short orders only');
+    write($('commander'), fleet.online ? fleet.commander : '');
     const lines = fleet.conversation, key = JSON.stringify(lines);
     if (key === showTalk.last) return;
     const yours = lines.filter(l => l.from === 'you').length;

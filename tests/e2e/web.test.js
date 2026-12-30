@@ -368,6 +368,44 @@ test('the menu opens with a right click in the view, and only without a drag', a
     assert.ok(!await menu.isVisible());
 });
 
+test('a right click on the ground opens a menu for that place', async () => {
+    await page.getByRole('button', { name: 'Map' }).click();
+    const free = await page.evaluate(() => {
+        const taken = [...document.querySelectorAll('#labels .plane:not([hidden])')].map(l => l.getBoundingClientRect()), { world } = talosPage;
+        for (let y = 200; y < 700; y += 20) for (let x = 460; x < 980; x += 20) if (world.groundAt(x, y) && !taken.some(r => x > r.left - 60 && x < r.right + 60 && y > r.top - 60 && y < r.bottom + 60)) return { x, y, at: world.groundAt(x, y) };
+    });
+    await page.mouse.click(free.x, free.y, { button: 'right' });
+    assert.equal(await page.locator('#menu_who').textContent(), 'This place');
+    assert.match(await page.locator('#menu_note').textContent(), /^\d\d°\d\d\.\d′N 0\d\d°/);
+    assert.ok(!await page.locator('#menu_look').isVisible());
+    await choose('Explosion', 'Small');
+    const heard = new Promise(resolve => { fleet.addEventListener('detonated', ({ detail }) => resolve(detail), { once: true }); });
+    await shot('menu-place');
+    await press('Set it off');
+    const [lat, lon, , size] = await heard;
+    assert.ok(Math.abs(lat - free.at.lat) < 1e-3 && Math.abs(lon - free.at.lon) < 1e-3 && size === 'small', `${lat} ${lon} ${size}`);
+    await closed();
+    assert.equal(await page.locator('#labels .point').count(), 0);
+    // An aircraft gets its own menu again.
+    await on.openMenu(page, 'viper1');
+    assert.ok(await page.locator('#menu_look').isVisible());
+    await page.keyboard.press('Escape');
+});
+
+test('More keeps the world in a part of its own', async () => {
+    await page.locator('#more_open').click();
+    const weather = page.locator('#more').getByRole('button', { name: 'Weather and time' }), world = page.locator('#more').getByRole('button', { name: 'World' });
+    assert.ok(!await weather.isVisible());
+    await world.click();
+    assert.ok(await weather.isVisible());
+    await shot('more-world');
+    await page.keyboard.press('Escape');
+    // It is closed again the next time.
+    await page.locator('#more_open').click();
+    assert.ok(!await weather.isVisible());
+    await page.keyboard.press('Escape');
+});
+
 test('when nobody can do it, the menu says why and stays', async () => {
     await on.openMenu(page, 'airbus');
     await choose('Fly', 'Climb or descend');
@@ -388,6 +426,7 @@ test('weather and the conversation with the commander', async () => {
     // By name, then changed by hand, together with a time of day.
     await more('Weather and time');
     const dialog = page.locator('#weather');
+    await dialog.getByText('to be seen in Iris').click(); // folded away until somebody wants them
     await dialog.getByRole('button', { name: 'Rain' }).click();
     await dialog.getByLabel('Visibility, km').fill('6');
     await dialog.getByRole('group', { name: 'Clouds 2' }).getByRole('combobox').selectOption('cirrus');
@@ -409,6 +448,63 @@ test('weather and the conversation with the commander', async () => {
     assert.match(await page.locator('#talk .you').first().textContent(), /<b>climb/);
 });
 
+test('a place gets a weather of its own', async () => {
+    await more('Weather and time');
+    const dialog = page.locator('#weather'), where = dialog.getByLabel('Where'), set = dialog.getByRole('button', { name: 'Set', exact: true });
+    assert.ok(!await dialog.getByLabel('Up to, km around').isVisible());
+    await where.selectOption({ label: 'New, in this view' });
+    assert.ok(!await dialog.getByLabel('Date, UTC').isVisible(), 'the time is the same everywhere');
+    assert.ok(!await dialog.getByRole('button', { name: 'End this weather' }).isVisible());
+    await dialog.getByRole('button', { name: 'Storm' }).click();
+    await dialog.getByLabel('Up to, km around').fill('15');
+    if (!await dialog.getByLabel('Snow on the ground, cm').isVisible()) await dialog.getByText('to be seen in Iris').click();
+    await dialog.getByLabel('Snow on the ground, cm').fill('5');
+    await dialog.locator('select[name=ground]').selectOption('puddles');
+    await shot('weather-place');
+    await set.click();
+    await fleet.until(() => fleet.localWeather.length === 1, 5);
+    const centre = await page.evaluate(() => ({ ...talosPage.world.centre })), near = (a, b) => assert.ok(Math.abs(a - b) < 0.05, `${a} instead of ${b}`);
+    const [storm] = fleet.localWeather;
+    near(storm.latitudeDeg, centre.lat);
+    near(storm.longitudeDeg, centre.lon);
+    assert.deepEqual([storm.name, storm.radiusKm, storm.weather.windKt, storm.weather.snowDepthCm, storm.weather.ground], ['Storm', 15, 45, 5, 'puddles']);
+    assert.equal(fleet.weather.windKt, 35, 'elsewhere it stays');
+    await shot('weather-map');
+
+    // Changed, and then ended.
+    await page.waitForFunction(() => talosPage.fleet.localWeather.length === 1);
+    await more('Weather and time');
+    assert.equal(await dialog.getByLabel('Snow on the ground, cm').inputValue(), '', 'it begins with everywhere');
+    await where.selectOption({ label: 'Storm' });
+    assert.equal(await dialog.getByLabel('Wind, kt').inputValue(), '45');
+    await dialog.getByLabel('Wind, kt').fill('30');
+    await set.click();
+    await fleet.until(() => fleet.localWeather[0].weather.windKt === 30, 5);
+    assert.equal(fleet.localWeather[0].latitudeDeg, storm.latitudeDeg);
+    await page.waitForFunction(() => talosPage.fleet.localWeather[0].weather.windKt === 30);
+    await more('Weather and time');
+    await where.selectOption({ label: 'Storm' });
+    await dialog.getByRole('button', { name: 'End this weather' }).click();
+    await fleet.until(() => fleet.localWeather.length === 0, 5);
+
+    // From the menu of a place, which can end it too.
+    await page.waitForFunction(() => talosPage.fleet.localWeather.length === 0);
+    const at = { lat: 47.5, lon: 12 }, open = () => page.evaluate(spot => talosPage.menu.openGround(400, 200, spot), at);
+    await open();
+    await choose('Weather here', 'Fog');
+    await page.locator('#orders').getByLabel('Up to, km around').fill('8');
+    await press('Set the weather here');
+    await fleet.until(() => fleet.localWeather.length === 1, 5);
+    assert.deepEqual([fleet.localWeather[0].name, fleet.localWeather[0].latitudeDeg, fleet.localWeather[0].radiusKm, fleet.localWeather[0].weather.windKt], ['Fog', 47.5, 8, 35]);
+    await closed();
+    await page.waitForFunction(() => talosPage.fleet.localWeather.length === 1);
+    await open();
+    await choose('Weather here', 'End “Fog”');
+    await press('As everywhere else');
+    await fleet.until(() => fleet.localWeather.length === 0, 5);
+    await closed();
+});
+
 test('the scenario starts from the page', async () => {
     await more('Scenario');
     assert.deepEqual(await page.locator('#play_which option').allTextContents(), ['Huelva: the big mock fight', 'Display team: seven with smoke']);
@@ -418,6 +514,30 @@ test('the scenario starts from the page', async () => {
     await sleep(4);
     await shot('scenario');
     assert.equal(await page.locator('#list button').count(), 23);
+});
+
+test('what is not needed now is out of the way', async () => {
+    const seen = selector => page.locator(selector).isVisible(), box = selector => page.locator(selector).boundingBox();
+    await page.evaluate(() => talosPage.select([]));
+    assert.equal(await seen('#panel'), false, 'nobody is chosen, and the tip was read');
+    const input = page.getByLabel('Order in plain language'), send = page.getByRole('button', { name: 'Send' });
+    await input.fill('');
+    assert.equal(await send.isVisible(), false);
+    await input.fill('viper1, climb');
+    assert.equal(await send.isVisible(), true);
+    await input.fill('');
+    // Every button of the menu lies inside it.
+    await page.locator('#list button').first().click({ button: 'right' });
+    const menu = await box('#menu');
+    for (const button of await page.locator('#menu .quick button').all()) {
+        const { x, width } = await button.boundingBox();
+        assert.ok(x >= menu.x && x + width <= menu.x + menu.width - 8, await button.textContent());
+    }
+    await page.locator('#menu_close').click();
+    // The panels on the right end above the sign of the assistant.
+    await page.locator('#moving summary').click();
+    const panel = await box('#panel'), core = await box('#core');
+    assert.ok(panel.y + panel.height <= core.y, `${panel.y + panel.height} ${core.y}`);
 });
 
 test('nothing went wrong on the page', () => assert.deepEqual(problems, []));

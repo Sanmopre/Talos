@@ -1,7 +1,7 @@
 // What the commander can do: the same commands that the web page has, but for several aircraft at a time.
 import { DISPLAYS, EXERCISES, FIGURES, FORMATIONS, SEARCHES, FAILURES, SMOKES, TACTICS, TEAM_TACTICS, kindOf, places, teamOrder, troublesOf } from '../web/js/catalog.js';
 import { distanceBetween, pointFrom } from '../web/js/fleet.js';
-import { CLOUDS, DAY_TIMES, PRECIPITATIONS, SKIES, dateText, skyOver, skyText, sunTime } from '../web/js/skies.js';
+import { CLOUDS, DAY_TIMES, GROUNDS, PLACE_KM, PRECIPITATIONS, SKIES, dateText, skyOver, skyText, sunTime } from '../web/js/skies.js';
 
 const text = description => ({ type: 'string', description });
 const num = (description, minimum, maximum) => ({ type: 'number', description, minimum, maximum });
@@ -22,6 +22,15 @@ const altitude = num('Feet above the sea. Keeps the altitude when left out.', 50
 const airport = text('Its code, such as LEZL or SVQ, or its name. The nearest one that is long enough when left out.');
 const runway = text('Such as 27 or 09L. The best one in this wind when left out.');
 const speed = num('Knots of calibrated airspeed. Keeps the speed when left out.', 40, 900);
+
+const weatherFields = {
+    kind: one(Object.keys(SKIES), 'Sets clouds, rain, snow, hail, visibility and fog together; storm also wind and turbulence.'),
+    wind_from_deg: num('Where the wind comes from.', 0, 360), wind_kt: num('', 0, 150), turbulence: num('0 calm, 1 light, 3 moderate, 5 severe, 7 extreme.', 0, 7),
+    clouds: { ...list(object({ kind: one(Object.keys(CLOUDS)), cover_percent: num('25 few, 50 scattered, 75 broken, 100 overcast.', 0, 100), base_ft: num('', 0, 60000), top_ft: num('Above the base.', 0, 60000) }, ['kind', 'cover_percent', 'base_ft', 'top_ft']), 'All layers of clouds, an empty list for none. At most three, one of them cirrus.'), minItems: 0, maxItems: 3 },
+    precipitation: one(Object.keys(PRECIPITATIONS)), precipitation_mm_h: num('2 light, 8 heavy.', 0, 100),
+    visibility_km: num('0 for clear air.', 0, 100), fog_top_ft: num('Above the sea, so it has to be higher than the ground. 0 for no fog.', 0, 20000), fog_visibility_m: num('', 10, 10000),
+    snow_depth_cm: num('Snow on the ground. -1 for what the weather leaves.', -1, 50), ground: one(Object.keys(GROUNDS), 'How wet the ground is.'),
+};
 
 // What the page can do, see web/js/requests.js. The assistant there answers the same words when they are said to it.
 const PAGE = [
@@ -83,13 +92,14 @@ export const TOOLS = [
     tool('remove_aircraft', 'Takes aircraft out of the simulation. Only when the order asks for it.', object({ aircraft }, ['aircraft'])),
     tool('set_weather', 'Changes the weather for everyone. Only what is given changes. The aircraft feel wind and turbulence; the rest is only seen, in the image generator Iris. A kind of weather comes first, and the other values change it.',
         object({
-            kind: one(Object.keys(SKIES), 'Sets clouds, rain, snow, hail, visibility and fog together; storm also wind and turbulence.'),
-            wind_from_deg: num('Where the wind comes from.', 0, 360), wind_kt: num('', 0, 150), turbulence: num('0 calm, 1 light, 3 moderate, 5 severe, 7 extreme.', 0, 7),
-            clouds: { ...list(object({ kind: one(Object.keys(CLOUDS)), cover_percent: num('25 few, 50 scattered, 75 broken, 100 overcast.', 0, 100), base_ft: num('', 0, 60000), top_ft: num('Above the base.', 0, 60000) }, ['kind', 'cover_percent', 'base_ft', 'top_ft']), 'All layers of clouds, an empty list for none. At most three, one of them cirrus.'), minItems: 0, maxItems: 3 },
-            precipitation: one(Object.keys(PRECIPITATIONS)), precipitation_mm_h: num('2 light, 8 heavy.', 0, 100),
-            visibility_km: num('0 for clear air.', 0, 100), fog_top_ft: num('Above the sea, so it has to be higher than the ground. 0 for no fog.', 0, 20000), fog_visibility_m: num('', 10, 10000),
+            ...weatherFields,
             sea_state: num('Douglas scale from 0 calm to 9; -1 for the one that goes with the wind.', -1, 9),
         })),
+    tool('set_local_weather', 'Gives a place a weather of its own, such as a storm over a town or fog in a valley. The aircraft feel its wind inside. Changes the one of that name if there is one already; otherwise it needs a point. What is left out is as everywhere else.',
+        object({
+            name: text('Short, such as Storm. It is written on the map.'), ...point, radius_km: num(`How far it reaches. ${PLACE_KM} when left out.`, 1, 300), ...weatherFields,
+            end: { type: 'boolean', description: 'Ends the weather of that name, so that it is as everywhere else there.' },
+        }, ['name'])),
     tool('set_time', 'Sets the date and time of the simulation, which place the sun, moon and stars in the image generator Iris. Give a time of day by the sun at a point, or a date and time.',
         object({ sun: one(Object.keys(DAY_TIMES), 'By the sun, at the point, on the day that it is there.'), ...point, utc: text('Date and time in UTC, such as 2026-06-21T20:30:00Z.'), frozen: { type: 'boolean', description: 'Whether the time stands still.' } })),
     tool('use_page', `Asks the page of the person to do one thing, in English words. It takes: ${PAGE.map(p => `"${p}"`).join(', ')}. Answers what the page says about it.`,
@@ -168,6 +178,7 @@ function weatherOf(input) {
     const change = {
         windFromDeg: input.wind_from_deg, windKt: input.wind_kt, turbulence: input.turbulence, precipitation: input.precipitation, precipitationMmH: input.precipitation_mm_h,
         visibilityKm: input.visibility_km, fogTopFt: input.fog_top_ft, fogVisibilityM: input.fog_visibility_m, seaState: input.sea_state === undefined ? undefined : Math.round(input.sea_state),
+        snowDepthCm: input.snow_depth_cm === undefined ? undefined : input.snow_depth_cm < 0 ? -1 : input.snow_depth_cm, ground: input.ground,
         clouds: input.clouds?.map(c => ({ kind: c.kind, coverPercent: c.cover_percent, baseFt: c.base_ft, topFt: c.top_ft })),
     };
     return { ...(input.kind ? skyOver(input.kind) : {}), ...Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined)) };
@@ -184,7 +195,13 @@ export function picture(fleet) {
             on_ground: m.onGround || undefined, runway: m.runway || undefined, broken: a.troubles?.length ? troublesOf(a) : undefined, task: m.phase ? `${m.task}, ${m.phase}` : m.task,
         });
     });
-    return `Weather: wind from ${near(windFromDeg)} at ${near(windKt)} kt, turbulence ${turbulence}${sky && `, ${sky}`}\nTime: ${dateText(fleet.dayTime.unixSeconds)}${fleet.dayTime.frozen ? ', stands still' : ''}\nAircraft (${lines.length}):\n${lines.join('\n')}${contactsText(fleet)}`;
+    return `Weather: wind from ${near(windFromDeg)} at ${near(windKt)} kt, turbulence ${turbulence}${sky && `, ${sky}`}\n${placesText(fleet)}Time: ${dateText(fleet.dayTime.unixSeconds)}${fleet.dayTime.frozen ? ', stands still' : ''}\nAircraft (${lines.length}):\n${lines.join('\n')}${contactsText(fleet)}`;
+}
+
+// The places with a weather of their own, a line for each.
+function placesText({ localWeather = [] }) {
+    return localWeather.map(({ name, latitudeDeg, longitudeDeg, radiusKm, weather: w }) =>
+        `Weather called ${JSON.stringify(name)}, ${near(radiusKm)} km around ${near(latitudeDeg, 3)}, ${near(longitudeDeg, 3)}: wind from ${near(w.windFromDeg)} at ${near(w.windKt)} kt, turbulence ${w.turbulence}, ${skyText(w) || 'clear'}\n`).join('');
 }
 
 // The platforms of other programs. If there are very many, the ones closest to our aircraft.
@@ -406,6 +423,15 @@ export async function carryOut(fleet, name, given, wait, heard = [], order = 0) 
         break;
     case 'set_weather':
         return (await fleet.setWeather(weatherOf(input))).message;
+    case 'set_local_weather': {
+        const old = fleet.localWeather.find(p => p.name.toLowerCase() === input.name.toLowerCase());
+        if (input.end) return (await fleet.removeLocalWeather(old?.name ?? input.name)).message;
+        const given = ['latitude', 'longitude', 'relative_to'].some(key => input[key] !== undefined);
+        const { lat, lon } = given || !old ? place(input) : { lat: old.latitudeDeg, lon: old.longitudeDeg };
+        return (await fleet.setLocalWeather({
+            name: old?.name ?? input.name, latitudeDeg: lat, longitudeDeg: lon, radiusKm: input.radius_km ?? old?.radiusKm ?? PLACE_KM, weather: { ...old?.weather, ...weatherOf(input) },
+        })).message;
+    }
     case 'set_time': {
         const time = { frozen: input.frozen };
         if (input.sun) {

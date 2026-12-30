@@ -1,4 +1,5 @@
-// Kinds of weather by name, times of day by the sun, and both in words. The page, the assistant and the commander share them.
+// Kinds of weather by name, places with a weather of their own, times of day by the sun, and both in words. The page, the assistant and the commander share them.
+import { distanceBetween } from './fleet.js';
 
 const layer = (kind, coverPercent, baseFt, topFt) => ({ kind, coverPercent, baseFt, topFt });
 const dry = { clouds: [], precipitation: 'none', precipitationMmH: 0, visibilityKm: 0, fogTopFt: 0, fogVisibilityM: 300 };
@@ -16,6 +17,7 @@ export const SKIES = {
 };
 export const CLOUDS = { cumulus: 'Cumulus', stratocumulus: 'Stratocumulus', stratus: 'Stratus', cirrus: 'Cirrus' };
 export const PRECIPITATIONS = { none: 'None', rain: 'Rain', snow: 'Snow', hail: 'Hail' };
+export const GROUNDS = { followsWeather: 'As the weather leaves it', dry: 'Dry', wet: 'Wet', puddles: 'Large puddles', flooded: 'Flooded' };
 export const SEAS = { '-1': 'As the wind makes it', 0: 'Calm', 1: 'Rippled', 2: 'Smooth', 3: 'Slight', 4: 'Moderate', 5: 'Rough', 6: 'Very rough', 7: 'High', 8: 'Very high', 9: 'Phenomenal' };
 
 // One of them where the ground is so high: the fog has to lie on it.
@@ -24,14 +26,30 @@ export function skyOver(id, groundFt = 0) {
     return weather.fogTopFt ? { ...weather, fogTopFt: Math.min(20000, Math.max(0, Math.round(groundFt / 100) * 100) + weather.fogTopFt) } : { ...weather };
 }
 
+export const PLACE_KM = 25; // how far the weather of a place reaches, unless something else is said
+
+// A name for one more place with a weather of its own: "Storm", then "Storm 2".
+export function placeName(id, places) {
+    const { name } = SKIES[id] ?? { name: 'Place' };
+    for (let i = 1; ; ++i) {
+        const one = i > 1 ? `${name} ${i}` : name;
+        if (!places.some(p => p.name === one)) return one;
+    }
+}
+
+// The place whose weather counts at a point, or nothing. Where two overlap it is the later one.
+export const placeAt = (places, at) => places.findLast(p => distanceBetween({ lat: p.latitudeDeg, lon: p.longitudeDeg }, at) < p.radiusKm * 1000);
+
 // "overcast at 3,500 ft, rain, 8 km of visibility". Nothing for a clear sky.
-export function skyText({ clouds = [], precipitation = 'none', visibilityKm = 0, fogTopFt = 0, fogVisibilityM = 0 }) {
+export function skyText({ clouds = [], precipitation = 'none', visibilityKm = 0, fogTopFt = 0, fogVisibilityM = 0, snowDepthCm = -1, ground = 'followsWeather' }) {
     const cover = p => (p >= 90 ? 'overcast' : p >= 60 ? 'broken clouds' : p >= 35 ? 'scattered clouds' : 'a few clouds');
     return [
         ...clouds.filter(c => c.coverPercent > 0).map(c => `${cover(c.coverPercent)} at ${Math.round(c.baseFt).toLocaleString('en')} ft`),
         precipitation !== 'none' && precipitation,
         visibilityKm > 0 && `${Number(visibilityKm.toFixed(1))} km of visibility`,
         fogTopFt > 0 && `fog up to ${Math.round(fogTopFt).toLocaleString('en')} ft with ${Math.round(fogVisibilityM)} m of visibility`,
+        snowDepthCm > 0 && `${Number(snowDepthCm.toFixed(1))} cm of snow on the ground`,
+        ground !== 'followsWeather' && { dry: 'dry ground', wet: 'wet ground', puddles: 'large puddles', flooded: 'flooded ground' }[ground],
     ].filter(Boolean).join(', ');
 }
 

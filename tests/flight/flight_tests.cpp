@@ -377,6 +377,46 @@ void windAtTheStart()
     }
 }
 
+// A storm over one place is felt there and not beside it, and nothing jumps at its border.
+void windOfOnePlace()
+{
+    Fleet fleet{MODEL_FOLDER, JSBSIM_FOLDER};
+    fleet.setWeather({{5, 0, 0}, 0});
+    Start start;
+    start.position = {47.3, 11.4, 5000};
+    start.calibrated = fleet.findModel("c130")->cruiseSpeed;
+    Aircraft& inside = fleet.spawn("inside", "c130", start);
+    start.position = moved(start.position, {40000, 0, 0});
+    Aircraft& outside = fleet.spawn("outside", "c130", start);
+    const Vec3 storm{-15, 10, 0};
+    fleet.setLocalWeather({{{47.3, 11.4, 0}, 10000, {storm, 0}}});
+    check(norm(fleet.weatherAt(inside.state().position).wind - storm) < 0.01, "no storm in its middle");
+    check(norm(fleet.weatherAt(outside.state().position).wind - Vec3{5, 0, 0}) < 0.01, "the storm reaches too far");
+    const Vec3 border = fleet.weatherAt(moved({47.3, 11.4, 0}, {0, 9000, 0})).wind;
+    measure("wind in the middle of the border, north, m/s", border.x, -5.5, -4.5);
+
+    // Over the ground they are carried along by the air where each of them is.
+    const auto carried = [](const Aircraft& a) {
+        const State& s = a.state();
+        return Vec3{s.velocity.x - norm(s.velocity) * std::cos(s.heading), s.velocity.y - norm(s.velocity) * std::sin(s.heading), 0};
+    };
+    for (int i = 0; i < 20; ++i) fleet.advance(1);
+    check(std::abs(carried(outside).y) < 2, "the storm carries whoever is not in it");
+    // Out of it to the north: the speed through the air stays, whatever the border does.
+    double slowest = 1e9, fastest = 0;
+    for (int i = 0; i < 120; ++i) {
+        fleet.advance(1);
+        slowest = std::min(slowest, inside.state().calibrated);
+        fastest = std::max(fastest, inside.state().calibrated);
+    }
+    check(norm(fleet.weatherAt(inside.state().position).wind - Vec3{5, 0, 0}) < 0.01, "it has not left the storm");
+    measure("slowest through the border, part of its speed", slowest / start.calibrated, 0.88, 1.05);
+    measure("fastest through the border, part of its speed", fastest / start.calibrated, 0.95, 1.12);
+    // And where the storm has ended there is none.
+    fleet.setLocalWeather({});
+    check(norm(fleet.weatherAt({47.3, 11.4, 0}).wind - Vec3{5, 0, 0}) < 0.01, "the storm is still there");
+}
+
 // ---------------------------------------------------------------------------------------------- one aircraft, any model
 
 void straightAndLevel(const std::string& model)
@@ -2335,6 +2375,7 @@ int main(int argc, char** argv)
     cases.emplace_back("runway-orders/refusals", runwayRefusals);
     cases.emplace_back("airports/book", airports);
     cases.emplace_back("runway-wind/at-the-start", windAtTheStart);
+    cases.emplace_back("runway-wind/one-place", windOfOnePlace);
     for (const char* id : {"f16", "t38", "p51d"}) {
         cases.emplace_back(std::string("together/loop/") + id, [id] { figureTogether(id, Figure::loop); });
         cases.emplace_back(std::string("together/barrel-roll/") + id, [id] { figureTogether(id, Figure::barrelRoll); });

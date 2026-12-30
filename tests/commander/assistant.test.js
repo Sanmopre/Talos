@@ -11,6 +11,7 @@ import { aloud } from '../../web/js/voice.js';
 
 class StandInFleet extends EventTarget {
     weather = { windFromDeg: 270, windKt: 12, turbulence: 1, clouds: [], precipitation: 'none', visibilityKm: 0, fogTopFt: 0 };
+    localWeather = [];
     dayTime = { unixSeconds: Date.now() / 1000, frozen: false };
     recorder = { state: 'idle', path: '' };
     models = [{ id: 'f16', name: 'F-16C Fighting Falcon', engines: 1 }, { id: 'c130', name: 'C-130H Hercules', engines: 4 }];
@@ -22,6 +23,8 @@ class StandInFleet extends EventTarget {
     get others() { return [...this.contacts.values()]; }
     find(name) { return this.aircraft.get(name) ?? this.contacts.get(name); }
     async setWeather(change) { this.weather = { ...this.weather, ...change }; return { accepted: true, message: '' }; }
+    async setLocalWeather(place) { this.localWeather = [...this.localWeather.filter(p => p.name !== place.name), place]; return { accepted: true, message: '' }; }
+    async removeLocalWeather(name) { this.localWeather = this.localWeather.filter(p => p.name !== name); return { accepted: true, message: '' }; }
     async setTime(change) { this.dayTime = { ...this.dayTime, ...change }; return { accepted: true, message: '' }; }
     async remove(name) { this.aircraft.delete(name); }
     async record() { return { accepted: true, message: '' }; }
@@ -87,6 +90,29 @@ test('the page does what it is told', async () => {
     }
     assert.match(await talos.answer('set the wind to 270 at 30 knots'), /30 kt from 270/);
     assert.deepEqual([fleet.weather.windFromDeg, fleet.weather.windKt], [270, 30]);
+});
+
+test('a weather of its own for a place, and the ground', async () => {
+    app.world.centre = { lat: 37.2, lon: -6.9 };
+    app.world.heightAt = () => 640;
+    app.world.chart.find = name => (name === 'seville' ? { name: 'Sevilla', lat: 37.4, lon: -6 } : undefined);
+    const places = async text => { assert.ok(await talos.answer(text), text); return fleet.localWeather.map(p => [p.name, p.latitudeDeg, p.longitudeDeg, p.radiusKm]); };
+    assert.equal(await talos.answer('put a storm over Seville'), 'A storm over Sevilla, up to 25 km around.');
+    assert.deepEqual([fleet.localWeather[0].weather.windKt, fleet.weather.windKt], [45, 12]);
+    assert.deepEqual((await places('make it snow over viper2 with a radius of 10 km'))[1], ['Snow', 47.1, 11, 10]);
+    assert.deepEqual((await places('give me fog here'))[2], ['Fog', 37.2, -6.9, 25]);
+    assert.equal(fleet.localWeather[2].weather.fogTopFt, 2900);
+    assert.match(await talos.answer('how is the weather'), /Storm, Snow and Fog have a weather of their own/);
+    assert.equal((await places('end the storm over Seville')).length, 2);
+    assert.deepEqual(await places('remove all local weather'), []);
+    assert.match(await talos.answer('stop the storm'), /sky is clear/, 'then it means the weather of everywhere');
+    assert.equal(await talos.answer('put a storm over Atlantis'), null);
+
+    const ground = async text => { assert.ok(await talos.answer(text), text); return [fleet.weather.snowDepthCm, fleet.weather.ground]; };
+    assert.deepEqual(await ground('cover the ground with snow'), [15, undefined]);
+    assert.match(await talos.answer('how is the weather'), /15 cm of snow on the ground/);
+    assert.deepEqual(await ground('melt the snow'), [-1, 'followsWeather']);
+    assert.deepEqual(await ground('make the ground wet'), [-1, 'wet']);
 });
 
 test('the weather and the time of day', async () => {

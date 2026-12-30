@@ -206,6 +206,8 @@ class FleetManager
 
   var models  : ModelList [static_no_config];
   var weather : Weather [confirmed];
+  // Places with a weather of their own, at most 8. Where two of them overlap, the later one counts.
+  var localWeather : LocalWeatherList [confirmed];
   // Told once a second, and at once when somebody sets it.
   var dayTime : DayTime [confirmed];
   var terrain : TerrainStatus [confirmed];
@@ -219,6 +221,10 @@ class FleetManager
   fn findAirports(latitudeDeg : f64, longitudeDeg : f64, rangeKm : f64, runwayM : f64) -> AirportInfoList;
   fn remove(name : string) -> Reply;
   fn setWeather(weather : Weather) -> Reply;
+  // Gives a place a weather of its own, or changes the one with this name.
+  fn setLocalWeather(place : LocalWeather) -> Reply;
+  // The weather there is again as everywhere else.
+  fn removeLocalWeather(name : string) -> Reply;
 
   // Set the date and time of the simulation. It then runs on at the speed of a clock, unless it is frozen. Only Iris shows it.
   fn setTime(time : DayTime) -> Reply;

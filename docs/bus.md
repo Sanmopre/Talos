@@ -21,7 +21,7 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 | `talos.control` | `videoManager` | `talos.VideoManager` | [The live video of Iris](#live-video-from-iris) |
 | `ig.env` | one for each camera, with its name | `iris.FreeView`, `iris.AttachView`, `iris.GimbalView` | The cameras that Iris shows |
 | `ig.env` | one for each sensor, with its name | `iris.ElectroOpticSensor`, `iris.InfraredSensor` | What the cameras see through |
-| `ig.env` | `talos_weather`, `talos_sea`, `talos_fog`, `talos_clouds_1` to `_3`, `talos_metoc` | `netn.Weather`, `netn.WaterSurface`, `netn.TroposphereLayer`, `netn.Service` | [The weather](#the-weather-and-the-time) |
+| `ig.env` | `talos_weather`, `talos_land`, `talos_sea`, `talos_fog`, `talos_clouds_1` to `_3`, `talos_metoc` | `netn.Weather`, `netn.LandSurface`, `netn.WaterSurface`, `netn.TroposphereLayer`, `netn.Service` | [The weather](#the-weather-and-the-time) |
 | `ig.env` | `talos_time` | `ig_interface.CelestialSphere` | [The time of day](#the-weather-and-the-time) |
 | `talos.control` | `recordingManager` | `talos.RecordingManager` | [Recording and playing](#recordings) |
 | `talos.control` | `heightManager` | `talos.HeightManager` | [Heights of the ground from files](map.md#heights-without-internet), for the page |
@@ -67,7 +67,7 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 ## The weather and the time
 
 The weather goes out in the objects of [NETN-METOC](https://github.com/AMSP-04/NETN-FOM), the weather module of the NATO Education and Training Network, so any program that knows them can
-follow it. None has a `geoReference`: they hold for the whole world.
+follow it. Those in this table have no `geoReference`: they hold for the whole world.
 
 | Object | Property | What |
 |---|---|---|
@@ -75,12 +75,22 @@ follow it. None has a `geoReference`: they hold for the whole world.
 | `talos_weather` | `wind` | `direction` in degrees, where it comes from, and `horizontalSpeed` in m/s |
 | | `precipitation` | `noPrecipitation`, `rain`, `snow` or `hail`, and mm/h |
 | | `visibilityRange` | Metres. Empty in clear air |
+| `talos_land` | `snow`, `moisture` | Depth of the snow on the ground in metres, and `dry`, `wet`, `flooded` (large puddles) or `heavilyFlooded`. Empty where it follows the weather |
 | `talos_sea` | `seaState` | 0 to 9 on the scale of Douglas |
 | `talos_fog` | `layer`, `haze`, `visibilityRange` | From 0 up to the top of the fog, the kind `fog` or `none`, and metres |
 | `talos_clouds_1` to `_3` | `layer`, `cloud` | Base and thickness in metres, the kind, and the cover in percent. `noCloud` in one that is not used |
 | `talos_time` | `currentTime`, `frozen` | UTC, once a second while it runs, and at once when it is set |
 
-- All of them are there all the time, also in clear weather. That is how a receiver knows that the sky is meant to be clear.
+A [place with a weather of its own](weather.md#a-storm-over-one-town) adds five objects, all with the same `geoReference`, a `GeodeticCircle`, and with its name in the property that NETN calls `Name`:
+
+| Object | What |
+|---|---|
+| `talos_place_<n>` | `netn.LandSurface` with wind, precipitation, visibility, snow and moisture |
+| `talos_place_<n>_fog`, `_clouds_1` to `_3` | `netn.TroposphereLayer`, as above |
+
+- A place that is moved gets new objects with a new number, because a `geoReference` cannot change.
+- Inside the circle its weather takes the place of the one everywhere. NETN itself would take the average of both, so that a storm in clear air would be half a storm.
+- The objects for the whole world are there all the time, also in clear weather. That is how a receiver knows that the sky is meant to be clear.
 - NETN gives heights above mean sea level. TALOS and Iris count from the ellipsoid, as `rpr.Aircraft` does, and take the two as the same. In Europe
   they differ by about 50 m, which nobody sees on a cloud.
 - The turbulence is only in `fleetManager`, because NETN has nothing for it.
@@ -394,6 +404,7 @@ A refused command changes nothing.
 | `spawnAtAirport` | Adds an aircraft that stands on a runway, or that is about to land on it |
 | `findAirports` | The airports around a place, with their runways |
 | `setWeather` | All of the weather at once: read the property `weather` first to change a part. The answer says what is wrong with it, if something is |
+| `setLocalWeather`, `removeLocalWeather` | Gives a place a weather of its own, or changes the one with that name, and ends it. The property `localWeather` lists them |
 | `setTime` | The time of day, and whether it stands still. The property `dayTime` has it, once a second |
 | `detonate` | Shows an explosion |
 | `news` | An event: something worth telling that is not about one aircraft, such as why one could not come |

@@ -320,7 +320,17 @@ enum Precipitation: u8
   hail
 }
 
-// The weather everywhere. The aircraft feel the wind and the turbulence. The rest is there to be seen, in Iris.
+// How wet the ground is, whatever falls.
+enum GroundState: u8
+{
+  followsWeather, // rain wets it, snow whitens it, and both go away again
+  dry,
+  wet,            // with small puddles
+  puddles,        // large ones
+  flooded
+}
+
+// The weather everywhere, or inside a LocalWeather. The aircraft feel the wind and the turbulence. The rest is there to be seen, in Iris.
 struct Weather
 {
   windFromDeg    : f64,
@@ -332,8 +342,22 @@ struct Weather
   visibilityKm   : f64,           // 0 for clear air
   fogTopFt       : f64,           // 0 for no fog
   fogVisibilityM : f64,           // inside the fog
-  seaState       : i32            // of the Douglas scale, 0 calm to 9; -1 for the one that goes with the wind
+  seaState       : i32,           // of the Douglas scale, 0 calm to 9; -1 for the one that goes with the wind
+  snowDepthCm    : f64,           // that lies on the ground, whatever falls, up to 50; -1 for what the weather leaves there
+  ground         : GroundState
 }
+
+// A place with a weather of its own: a storm, fog in a valley, snow in the mountains. It takes the place of the other weather inside a circle, and
+// begins softly at its border. Only the sea stays as it is everywhere.
+struct LocalWeather
+{
+  name         : string,  // unique
+  latitudeDeg  : f64,
+  longitudeDeg : f64,
+  radiusKm     : f64,     // 1 to 300
+  weather      : Weather
+}
+sequence<LocalWeather> LocalWeatherList;
 
 // The date and time in the simulation, which place the sun, the moon and the stars in Iris.
 struct DayTime

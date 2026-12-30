@@ -46,6 +46,8 @@ build:
           fogTopFt: 0 # no fog
           fogVisibilityM: 300
           seaState: 3 # slight. 0 is calm, 9 the worst, -1 the one that goes with the wind
+          snowDepthCm: -1 # on the ground, -1 for what the weather leaves there
+          ground: followsWeather # or dry, wet, puddles, flooded
         startTime: "" # the clock of this computer, or a date and time in UTC, such as "2026-06-21T10:00:00"
         recordingBus: talos.control # recordingManager, which records and plays
         recordedBuses: [ig.result, talos.aircraft] # what a recording holds

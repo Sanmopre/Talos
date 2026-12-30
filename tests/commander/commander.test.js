@@ -441,3 +441,22 @@ test('the weather and the time of day', async () => {
     assert.match(await run('set_time', { utc: 'tomorrow' }), /has to be a date/);
     assert.match(await run('set_time', { sun: 'sunset', latitude: 80, longitude: 0 }), /no sunset there/);
 });
+
+test('a weather of its own for a place', async () => {
+    const fleet = new StandInFleet();
+    fleet.localWeather = [];
+    fleet.setLocalWeather = async place => { fleet.localWeather = [...fleet.localWeather.filter(p => p.name !== place.name), { ...place, weather: { ...fleet.weather, ...place.weather } }]; return { accepted: true, message: 'set' }; };
+    fleet.removeLocalWeather = async name => { fleet.localWeather = fleet.localWeather.filter(p => p.name !== name); return { accepted: true, message: 'gone' }; };
+    const run = (name, input) => carryOut(fleet, name, input, async () => {});
+    await run('set_local_weather', { name: 'Storm', relative_to: 'viper1', bearing_deg: 0, distance_km: 0, kind: 'storm', radius_km: 12 });
+    const [storm] = fleet.localWeather;
+    assert.deepEqual([storm.latitudeDeg, storm.radiusKm, storm.weather.windKt, fleet.weather.windKt], [37, 12, 45, 12]);
+    // Changed by its name alone: it stays where it is and keeps the rest.
+    await run('set_local_weather', { name: 'storm', snow_depth_cm: 10, ground: 'puddles' });
+    assert.equal(fleet.localWeather.length, 1);
+    assert.deepEqual([fleet.localWeather[0].latitudeDeg, fleet.localWeather[0].weather.snowDepthCm, fleet.localWeather[0].weather.windKt], [37, 10, 45]);
+    assert.match(picture(fleet), /\nWeather called "Storm", 12 km around 37, -7: wind from 270 at 45 kt, turbulence 5, .*10 cm of snow on the ground, large puddles\nTime: /);
+    await run('set_local_weather', { name: 'Storm', end: true });
+    assert.deepEqual(fleet.localWeather, []);
+    await assert.rejects(run('set_local_weather', { name: 'Fog', kind: 'fog' }), /point|latitude/);
+});

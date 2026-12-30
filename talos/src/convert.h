@@ -28,6 +28,7 @@ flight::Search toFlight(SearchPattern pattern);
 flight::Tactic toFlight(Tactic tactic);
 flight::TeamOrder toFlight(const TeamOrder& order);
 flight::Weather toFlight(const Weather& weather);
+flight::LocalWeather toFlight(const LocalWeather& place);
 flight::Start toFlight(const Start& start, const flight::Model& model);
 
 ModelInfo describe(const flight::Model& model);

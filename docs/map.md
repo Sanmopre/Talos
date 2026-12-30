@@ -17,7 +17,7 @@ The earth here looks like a screen in a command centre: a black sky, dark land t
 
 ![Seville airport and the beacons around it](images/airport.jpg "Seville, with its runway and frequencies.")
 
-Is it too much? **More > Ground** switches each of these off and on, and the browser remembers it.
+Is it too much? **More > World > Ground** switches each of these off and on, and the browser remembers it.
 
 !!! warning "Not for real navigation"
     Airports and beacons are open data of [OurAirports](https://ourairports.com/data/), made by volunteers. That is good for a simulation, and only for that. Airspaces, airways and waypoints are not in it.
@@ -36,7 +36,7 @@ Everything works as in 3D. You can choose, right-click and mark a route here too
 
 ## Choosing the ground
 
-**More > Ground** also decides what the land is made of:
+**More > World > Ground** also decides what the land is made of:
 
 ![Choosing the ground](images/ground.jpg "The source at the top, and what is drawn on it below.")
 

@@ -134,7 +134,9 @@ public:
     const std::map<std::string, std::unique_ptr<Aircraft>>& aircraft() const { return aircraft_; }
 
     void setWeather(const Weather& weather);
-    const Weather& weather() const { return weather_; }
+    // Places with a weather of their own. Where two of them overlap, the later one counts.
+    void setLocalWeather(std::vector<LocalWeather> places);
+    Weather weatherAt(const GeoPoint& at) const;
 
     // The ground. Whoever knows its height answers the questions of the pilots there.
     Terrain& terrain() { return terrain_; }
@@ -192,7 +194,11 @@ private:
     std::vector<std::string> landings_;
     std::uint32_t flareId_ = 0;
     std::uint32_t shotId_ = 0;
+    void blow();
+
     Weather weather_;
+    std::vector<LocalWeather> places_;
+    double sinceWind_ = 0;
     Terrain terrain_;
     double pending_ = 0; // s
     std::uint32_t seed_ = 0;

@@ -10,8 +10,10 @@ export async function choose(page, box, order) {
     await page.locator('#choices').getByLabel(box, { exact: true }).selectOption({ label: order });
 }
 
-// Presses one of the buttons under "More".
+// Presses one of the buttons under "More", also in one of its parts.
 export async function more(page, name) {
     await page.locator('#more_open').click();
-    await page.locator('#more').getByRole('button', { name, exact: true }).click();
+    const button = page.locator('#more').getByRole('button', { name, exact: true, includeHidden: true });
+    if (!await button.isVisible()) await page.locator(`#more [data-part=${await button.evaluate(b => b.closest('.part').id)}]`).click();
+    await button.click();
 }
