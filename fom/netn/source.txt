@@ -6,4 +6,4 @@ Licence: Creative Commons Attribution-NoDerivatives 4.0 International (CC BY-ND 
 https://creativecommons.org/licenses/by-nd/4.0/ and https://github.com/AMSP-04/NETN-FOM/blob/master/LICENCE.md
 The files are redistributed unchanged; do not modify them here.
 
-TALOS publishes its weather with them, for Iris and other simulations. They are the same copies as in Iris.
+TALOS publishes its weather with them (BASE, METOC), for Iris and other simulations, and the AIS messages of its ships (AIS, which needs ORG and ETR).

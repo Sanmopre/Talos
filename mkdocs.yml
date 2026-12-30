@@ -69,6 +69,7 @@ nav:
           - Orders: orders.md
           - Fights and teams: tactics.md
           - Fly it yourself: flying-yourself.md
+          - Ships and ground vehicles: ships-and-vehicles.md
           - Break something: failures.md
           - Scenarios and recordings: scenarios.md
           - Weather and time of day: weather.md

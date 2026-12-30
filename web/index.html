@@ -42,8 +42,12 @@
   <button data-open="fly">Fly yourself</button>
   <hr>
   <button id="cameras_open" aria-pressed="false">Cameras</button>
-  <button data-open="ground">Ground</button>
-  <button data-open="weather">Weather and time</button>
+  <button data-part="more_world" aria-expanded="false" aria-controls="more_world">World</button>
+  <div id="more_world" class="part" role="group" aria-label="World" hidden>
+    <button data-open="ground">Ground</button>
+    <button data-open="weather">Weather and time</button>
+    <button data-open="surface">Ships and vehicles</button>
+  </div>
   <button id="blast">Explosion</button>
   <button data-open="picture">Picture in the sky</button>
   <button data-open="effects_choice">Effects</button>
@@ -57,6 +61,10 @@
 <aside class="glass" id="roster" aria-label="Aircraft">
   <div class="head"><h2>Aircraft</h2><div class="group" id="picks"></div></div>
   <ul id="list" class="rows scrolls"></ul>
+  <div id="units" hidden>
+    <div class="head"><h2>Ships and vehicles</h2></div>
+    <ul id="units_list" class="rows scrolls"></ul>
+  </div>
   <div id="contacts" hidden>
     <div class="head"><h2>From other programs</h2></div>
     <ul id="others" class="rows scrolls"></ul>
@@ -75,11 +83,18 @@
     </div>
     <details id="moving"><summary>Moving parts</summary><div id="parts"></div></details>
   </div>
+  <div id="unit" hidden>
+    <div class="head"><h2 id="unit_who"></h2><div class="group"><button id="unit_orders" title="Or right-click it">Orders</button></div></div>
+    <p id="unit_task"></p>
+    <ul id="unit_troubles" class="troubles" aria-label="What is broken" hidden></ul>
+    <dl id="unit_numbers" class="numbers"></dl>
+    <div id="unit_systems"></div>
+  </div>
 </aside>
 
 <div id="menu" class="glass" role="dialog" aria-labelledby="menu_who" tabindex="-1" hidden>
   <div class="head"><h2 id="menu_who"></h2><button id="menu_close" class="quiet" aria-label="Close the menu">✕</button></div>
-  <div class="quick">
+  <div class="quick" id="menu_quick">
     <button id="menu_fly">Fly it yourself</button><button id="menu_look">Look at it</button><button id="menu_hologram">Hologram</button><button id="remove" class="quiet">Remove</button>
   </div>
   <p id="menu_note" class="note" hidden></p>
@@ -202,6 +217,30 @@
   </form>
 </dialog>
 
+<dialog id="surface">
+  <form>
+    <h2>Ships and vehicles</h2>
+    <label>Add <select name="model"></select></label>
+    <label>Name <input name="name" required pattern="[A-Za-z][A-Za-z0-9_]*" title="Letters, digits and _, starting with a letter"></label>
+    <label>Team <select name="team"><option>neutral</option><option>blue</option><option>red</option></select></label>
+    <label>Heading, ° <input name="heading" type="number" min="0" max="360" value="0" required></label>
+    <p class="note">It starts in the middle of the view. A right click on the map adds one there.</p>
+    <div class="row"><button>Add</button></div>
+    <details><summary>Civilian ships</summary>
+      <label>Around the view, km <input name="radius" type="number" min="1" max="500" value="40"></label>
+      <h3>Simulated</h3>
+      <label>How many <input name="ships" type="number" min="1" max="150" value="40"></label>
+      <p class="note" id="traffic_now"></p>
+      <div class="row"><button type="button" id="traffic_none" class="quiet">Take them away</button><button type="button" id="traffic_set">Let them sail here</button></div>
+      <h3>Real ones, by AIS</h3>
+      <p class="note" id="ais_now"></p>
+      <div class="row"><button type="button" id="ais_set"></button></div>
+    </details>
+    <p id="surface_problem" role="alert"></p>
+    <div class="row"><button type="button" id="surface_close" class="quiet">Close</button></div>
+  </form>
+</dialog>
+
 <dialog id="ground">
   <form method="dialog">
     <h2>Ground</h2>
@@ -279,7 +318,7 @@
         <dt>JSBSim, the flight model</dt><dd>LGPL 2.1, some aircraft GPL</dd>
         <dt>3D models of Tacview, by Frantz “Vyrtuoz” Raia and contributors</dt><dd>GPL 3</dd>
         <dt>RPR FOM 2.0</dt><dd>SISO, with permission</dd>
-        <dt>NETN FOM, the weather, by the NATO Modelling and Simulation Group</dt><dd>CC BY-ND 4.0</dd>
+        <dt>NETN FOM, the weather and ship traffic, by the NATO Modelling and Simulation Group</dt><dd>CC BY-ND 4.0</dd>
         <dt>CesiumJS, the globe</dt><dd>Apache 2.0</dd>
         <dt>three.js</dt><dd>MIT</dd>
         <dt>milsymbol, the symbols</dt><dd>MIT</dd>
@@ -289,6 +328,7 @@
         <dt>Canary 180M Flash by NVIDIA, which understands speech</dt><dd>CC BY 4.0</dd>
         <dt>Kokoro 82M by hexgrad, the voice of Talos</dt><dd>Apache 2.0</dd>
         <dt>Natural Earth, land and borders</dt><dd>Public domain</dd>
+        <dt>Norwegian Coastal Administration, real ships off Norway</dt><dd>NLOD 2.0</dd>
         <dt>OurAirports, airports and beacons, not for navigation</dt><dd>Public domain</dd>
       </dl>
       <p><a href="https://github.com/Sanmopre/sen-jsbsim/blob/main/THIRD-PARTY.md" target="_blank" rel="noopener">The whole list</a> is also in THIRD-PARTY.md, next to the program.</p>

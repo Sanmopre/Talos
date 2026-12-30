@@ -8,7 +8,7 @@ TALOS itself is under the [Apache License 2.0](LICENSE), the license of sen. The
 |---|---|---|
 | `talos/sen_replayer/` | [sen](https://github.com/airbus/sen) 0.7.2, with one change, see its `source.txt` | Apache 2.0 |
 | `fom/rpr/` | RPR FOM 2.0 by [SISO](https://www.sisostandards.org/), unmodified | SISO's own, in each file. Reprinted with permission from SISO Inc. |
-| `fom/netn/` | [NETN FOM](https://github.com/AMSP-04/NETN-FOM), its modules BASE and METOC, by the NATO Modelling and Simulation Group, unmodified | [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/) |
+| `fom/netn/` | [NETN FOM](https://github.com/AMSP-04/NETN-FOM), its modules BASE, METOC, AIS, ORG and ETR, by the NATO Modelling and Simulation Group, unmodified | [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/) |
 | `models/jsbsim/f16/` | The F-16 of [JSBSim](https://github.com/JSBSim-Team/jsbsim) 1.3.1, with the change that `f16.xml` describes | GPL, as `f16.xml` says: [version 2](licenses/GPL-2.0.txt) or any other |
 | `models/jsbsim/C130/` | The C-130 of JSBSim 1.3.1, with the change that `C130.xml` describes | LGPL 2.1, the license of JSBSim: the file names none of its own |
 | `submodules/jsbsim/` (a link to its repository) | JSBSim 1.3.1, unmodified | LGPL 2.1 (`COPYING` there). Some of its aircraft, engines and systems are under the GPL, as their files say |
@@ -17,6 +17,7 @@ TALOS itself is under the [Apache License 2.0](LICENSE), the license of sen. The
 | `web/vendor/milsymbol.js` | Parts of [milsymbol](https://github.com/spatialillusions/milsymbol) by Måns Beckman, packed by `tools/vendor` | MIT (`web/vendor/milsymbol.LICENSE.txt`) |
 | `web/vendor/three.js` | Parts of [three.js](https://threejs.org/), packed by `tools/vendor` | MIT (`web/vendor/three.LICENSE.txt`) |
 | `web/data/countries-50m.json` | [Natural Earth](https://www.naturalearthdata.com/), packed by Michael Bostock | ISC (`web/data/countries-50m.LICENSE.txt`); the data is in the public domain |
+| `models/coast.txt` | The coasts of [Natural Earth](https://www.naturalearthdata.com/), made smaller by `tools/coast.js` | In the public domain |
 | `web/data/navigation.json.gz` | Airports, runways, frequencies and radio beacons of [OurAirports](https://ourairports.com/data/), packed by `tools/navdata.js` | In the public domain |
 | `web/models/tacview/` | 3D models from the [Tacview public repository](https://github.com/Vyrtuoz/Tacview) by Frantz "Vyrtuoz" Raia and contributors, unmodified, see [the list](web/models/tacview/README.md) | [GPL 3](web/models/tacview/LICENSE.txt) |
 
@@ -29,6 +30,12 @@ GPL does not extend to it.
 |---|---|---|
 | `spain-portugal.pmtiles` of the release [heights-1](https://github.com/Sanmopre/sen-jsbsim/releases/tag/heights-1) | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) by Mapzen, rounded and packed by `tools/heights` | Open data of many sources, which [have to be named](web/data/relief-credits.txt) |
 | `spain-portugal-15m.pmtiles` of the release [heights-2](https://github.com/Sanmopre/sen-jsbsim/releases/tag/heights-2) | [Mapterhorn](https://mapterhorn.com), rounded and packed by `tools/heights`: MDT02 and MDT05 of Spain (CC BY 4.0 scne.es), the LiDAR survey of Portugal by the DGT and the heights of Madeira (CC BY 4.0), RGE ALTI of IGN France, and Copernicus GLO-30 (© DLR and Airbus) elsewhere | Open data of many sources, all named in the `.credits.txt` of the release |
+
+## From the internet, only when switched on
+
+| What | From | License |
+|---|---|---|
+| Real ships, by AIS | The open receiver network of the [Norwegian Coastal Administration](https://www.kystverket.no/en/sea-transport-and-ports/ais/access-to-ais-data/) (Kystverket), shown live and not kept, except in recordings that you make | [Norwegian Licence for Open Government Data 2.0](https://data.norge.no/nlod/en/2.0) |
 
 ## Also in the releases
 

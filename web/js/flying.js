@@ -170,7 +170,7 @@ export class Flying {
         const { fleet, world } = this.app, me = world.where(this.name);
         if (!me) return [];
         const list = [];
-        for (const { name, team } of [...fleet.aircraft.values(), ...fleet.others]) {
+        for (const { name, team } of [...fleet.aircraft.values(), ...fleet.others.filter(c => !fleet.ships.has(c.name))]) { // civilian ships would hide the rest
             const place = name !== this.name && world.where(name);
             if (!place) continue;
             const away = place.at.distanceTo(me.at);

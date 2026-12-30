@@ -441,3 +441,40 @@ test('the weather and the time of day', async () => {
     assert.match(await run('set_time', { utc: 'tomorrow' }), /has to be a date/);
     assert.match(await run('set_time', { sun: 'sunset', latitude: 80, longitude: 0 }), /no sunset there/);
 });
+
+test('ships and vehicles have tools of their own', async () => {
+    const fleet = new StandInFleet(), run = (name, input) => carryOut(fleet, name, input), asked = [];
+    const unit = (name, kind, lat, lengthM) => [name, { name, team: 'blue', model: { id: name, name, kind, lengthM, engines: 1 }, instruments: { latitudeDeg: lat, longitudeDeg: -7, headingDeg: 0, speedKt: 0, turretDeg: 0 }, duty: { task: 'hold', phase: '', leader: '', avoiding: '', fuelPercent: 90, damagePercent: 0 }, troubles: [{ failure: 'fuelLeak', engine: 0 }] }];
+    Object.assign(fleet, {
+        surface: new Map([unit('navarra', 'ship', 36.5, 146), unit('leo', 'vehicle', 37, 8), unit('leo2', 'vehicle', 37, 8)]), ships: new Map(), sea: { models: [{ id: 'tug', name: 'Harbour tug', maxSpeedKt: 12 }] },
+        find: name => fleet.aircraft.get(name) ?? fleet.surface.get(name) ?? fleet.contacts.get(name),
+        orderUnit: async (...order) => { fleet.orders.push(order); return { accepted: true, message: 'on it' }; },
+        askSea: async (...what) => { asked.push(what); return { accepted: true, message: 'done' }; },
+        spawnUnit: async start => { asked.push(start); fleet.surface.set(start.name, {}); return { accepted: true, message: 'there' }; },
+    });
+    for (let i = 0; i < 30; ++i) {
+        const name = `ais_${i}`;
+        fleet.contacts.set(name, { name, kind: 'surfaceVessel', team: 'neutral', entityType: '', instruments: { latitudeDeg: 36, longitudeDeg: -7 + i / 10, altitudeFt: 0, headingDeg: 0, speedKt: 9 } });
+        fleet.ships.set(name, {});
+    }
+    fleet.contacts.set('navarra', { ...fleet.surface.get('navarra'), kind: 'surfaceVessel' });
+    const seen = picture(fleet);
+    assert.match(seen, /tug \(Harbour tug, up to 12 kt\)/);
+    assert.match(seen, /"name":"navarra".*"broken":\["Fuel leak"\]/);
+    assert.match(seen, /Civilian ships: 30/);
+    assert.equal(seen.match(/"name":"ais_/g).length, 10, 'only the nearest civilian ships');
+    assert.equal(seen.match(/"name":"navarra"/g).length, 1, 'ours are no contacts');
+    const last = async (name, input) => { fleet.orders = []; await run(name, input); return fleet.orders; };
+    assert.deepEqual(await last('move_unit', { units: ['navarra'], how: 'steer', heading_deg: 90, speed_kt: 12 }), [['navarra', 'steer', 90, 12]]);
+    assert.deepEqual(await last('move_unit', { units: ['leo', 'leo2'], how: 'follow', leader: 'navarra' }), [['leo', 'follow', 'navarra', 0, 40], ['leo2', 'follow', 'leo', 0, 40]]);
+    const there = await last('move_unit', { units: ['leo', 'leo2'], how: 'go_to', latitude: 37, longitude: -6 });
+    assert.ok(there[0][3] !== there[1][3], 'not both in the same place');
+    assert.deepEqual(await last('equip_unit', { units: ['leo'], what: 'aim', towards: 'viper2' }), [['leo', 'aim', 0, 0]]);
+    assert.deepEqual(await last('equip_unit', { units: ['leo'], what: 'fail', failure: 'trackLost' }), [['leo', 'fail', 'trackLost', 0]]);
+    await run('ship_traffic', { latitude: 36, longitude: -7, ships: 40 });
+    assert.deepEqual(asked.at(-1), ['setTraffic', { latitudeDeg: 36, longitudeDeg: -7, radiusKm: 40, ships: 40 }]);
+    await run('add_unit', { name: 'nansen', model: 'frigate', latitude: 36, longitude: -7 });
+    assert.equal(asked.at(-1).model, 'frigate');
+    await assert.rejects(run('move_unit', { units: ['viper1'], how: 'stop' }), /no ship or vehicle viper1/);
+    await assert.rejects(run('move_unit', { units: ['leo'], how: 'steer' }), /heading_deg/);
+});

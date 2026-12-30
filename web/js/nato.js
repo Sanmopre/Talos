@@ -20,20 +20,22 @@ const KINDS = {
     groundVehicle: [LAND, '000000', { 1: '120200', 2: '120101', 3: '120103', 4: '110900', 5: '110900', 6: '140100', 7: '140100', 8: '140100', 9: '140100', 28: '110500' }],
     surfaceVessel: [SEA, '110000', {
         1: '120100', 2: '120202', 3: '120202', 4: '120203', 5: '120203', 6: '120204', 7: '120500', 8: '120400', 9: '120307', 10: '120307', 11: '120308',
-        12: '120100', 13: '120202', 20: '120206', 50: '120204', 51: '120201', 52: '120202', 54: '120302', 80: '140000', 81: '140000', 82: '140000',
+        12: '120100', 13: '120202', 20: '120206', 50: '120204', 51: '120201', 52: '120202', 54: '120302', 80: '140000', 81: '140000', 82: '140000', 83: '140000', 84: '140000', 85: '140000', 86: '140000',
     }],
     submersibleVessel: [BELOW, '110100', {}],
     spacecraft: [SPACE, '110100', {}],
 };
+// Our own ships and vehicles by their shape: the category of the DIS type.
+const SHAPES = { frigate: 6, patrol: 7, tank: 1, carrier: 2, truck: 7, offroad: 6 };
 KINDS.amphibiousVehicle = KINDS.groundVehicle;
 
 // The code of the symbol for an aircraft or contact, 20 digits.
 export function codeOf({ model, team, kind, entityType = '' }) {
     let [set, entity] = [UNKNOWN, '000000'];
-    if (model) [set, entity] = [AIR, MODELS[model.id] ?? CATEGORIES[model.category] ?? '110000'];
+    if (model && !kind) [set, entity] = [AIR, MODELS[model.id] ?? CATEGORIES[model.category] ?? '110000'];
     else if (KINDS[kind]) {
         const [its, usual, special] = KINDS[kind];
-        [set, entity] = [its, special[entityType.split('.')[3]] ?? usual];
+        [set, entity] = [its, special[model ? SHAPES[model.shape] ?? 80 : entityType.split('.')[3]] ?? usual];
     }
     return `100${SIDES[team] ?? SIDES.neutral}${set}0000${entity}0000`;
 }
@@ -41,13 +43,13 @@ export function codeOf({ model, team, kind, entityType = '' }) {
 const typeOf = ({ model, name, marking }) => (model ? model.name.split(' ').find(word => /\d/.test(word)) ?? model.name : marking && marking !== name ? marking : '');
 
 // What is written on the map for somebody: a key that changes when it has to be drawn again, and how: { svg, x, y }, with the middle of the frame at x, y.
-// brief: only with the name
-export function symbolFor(who, { chosen, brief }) {
-    const { name, instruments: i } = who, code = codeOf(who), flies = code.slice(4, 6) === AIR;
+// brief: only with the name, title: if it goes by another one
+export function symbolFor(who, { chosen, brief, title = who.name }) {
+    const { instruments: i } = who, code = codeOf(who), flies = code.slice(4, 6) === AIR;
     const direction = (Math.round(i.headingDeg / 3) * 3) % 360, moves = i.speedKt > 1;
-    const texts = brief ? {} : { type: typeOf(who), speed: `${Math.round(i.speedKt / 5) * 5} kt`, altitudeDepth: flies ? `${Math.round(i.altitudeFt / 100) * 100} ft` : '' };
+    const texts = brief ? {} : { type: typeOf(who), speed: `${i.speedKt < 40 ? Math.round(i.speedKt) : Math.round(i.speedKt / 5) * 5} kt`, altitudeDepth: flies ? `${Math.round(i.altitudeFt / 100) * 100} ft` : '' };
     const options = {
-        size: 30, standard: 'APP6', civilianColor: false, uniqueDesignation: name, ...texts, ...(moves ? { direction } : {}),
+        size: 30, standard: 'APP6', civilianColor: false, uniqueDesignation: title, ...texts, ...(moves ? { direction } : {}),
         infoSize: 42, infoColor: '#fff', infoOutlineColor: '#10181e', infoOutlineWidth: 10, ...(chosen ? { outlineColor: '#f2b84b', outlineWidth: 14 } : {}),
     };
     return {

@@ -24,6 +24,14 @@ foreach(kind huelva low orders tactics teams failures low-hills orders-hills)
   endforeach()
 endforeach()
 
+# Ships and ground vehicles.
+add_executable(surface_tests surface/surface_tests.cpp)
+target_link_libraries(surface_tests PRIVATE surface)
+target_compile_definitions(surface_tests PRIVATE MODEL_FOLDER="${CMAKE_SOURCE_DIR}/models")
+foreach(kind speed turn stop route follow meet coast anchor engines flooding waves road field water column vehicle-failures turret coasts ais tracks traffic)
+  add_test(NAME surface/${kind} COMMAND surface_tests ${kind})
+endforeach()
+
 # The tests of the commander, the web page and the whole program are in JavaScript.
 find_program(NODE node)
 if(NODE)

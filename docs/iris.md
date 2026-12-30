@@ -77,6 +77,10 @@ An aircraft that cannot climb fast enough circles up in front of the mountains f
 
 In these two pictures a stand-in for Iris answers, with the heights that the page draws. How often the pilots ask, and how to limit it, is in [the ground, from Iris](bus.md#the-ground-from-iris).
 
+## Ships and vehicles
+
+The [ships and ground vehicles](ships-and-vehicles.md#in-iris) of TALOS arrive with their turrets, rudders and radars. Vehicles drive over the ground that Iris knows. Iris shows cubes until it gets models for them, and TALOS can make simple ones.
+
 ## Runways
 
 An aircraft on a runway should stand on it, not in it. Iris knows the airports of the world and how high its own terrain is there, so the pilots ask it, and touch down on what you see. An Iris that does not know them yet (interface 1.1), or none at all, does no harm: the pilots then use the published heights, which can be some metres off, and about 50 m over Spain, where Iris counts from another level.

@@ -32,4 +32,10 @@
         <property name="layer" writable="true" checked="true"/>
         <property name="cloud" writable="true" checked="true"/>
     </class>
+    <class name="AisEventSource">
+        <event hlaInteraction="AisMessage1"/>
+        <event hlaInteraction="AisMessage5"/>
+        <event hlaInteraction="AisMessage18"/>
+        <event hlaInteraction="AisMessage24"/>
+    </class>
 </senMapping>

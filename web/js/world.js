@@ -11,7 +11,9 @@ import { StoredHeights } from './heights.js';
 import { symbolFor } from './nato.js';
 import { Stage } from './stage.js';
 import { buildContact, buildPlane } from './planes.js';
+import { buildSurface } from './surface_shapes.js';
 import { distanceBetween, poseOf } from './fleet.js';
+import { speedOf } from './surface_orders.js';
 
 const RAD = Math.PI / 180;
 const TEAMS = { blue: new Color(0x4fa3ff), red: new Color(0xff5a47), neutral: new Color(0xf0dca0) };
@@ -60,6 +62,7 @@ function streak(rod) {
 
 export class World {
     selected = new Set();
+    unit = null;          // name of the ship or vehicle that is chosen
     onPick = () => {};    // (name or null, whether to add it to the selection)
     onMenu = () => {};    // after a click with the right button: (name or null, x, y)
     onPlace = null;       // set while the user marks points on the ground: ({ lat, lon })
@@ -260,15 +263,18 @@ export class World {
         return { x, y, z };
     }
 
-    // The points of a route or the centre of a circle, as the user marks them.
+    // The points of a route or the centre of a circle, as the user marks them, with their numbers or a `text` of their own.
     mark(points) {
         for (const p of this.#points) p.element.remove();
-        this.#points = points.map(({ lat, lon }, i) => ({ element: this.#label(String(i + 1), 'point'), lat, lon }));
+        this.#points = points.map(({ lat, lon, text }, i) => ({ element: this.#label(text ?? String(i + 1), 'point'), lat, lon }));
     }
 
     add(name) {
         const aircraft = this.fleet.find(name);
-        const { group, ...shape } = aircraft.model ? buildPlane(aircraft.model.id, aircraft.team) : buildContact(aircraft);
+        const unit = this.fleet.surface.get(name), ship = this.fleet.ships.get(name);
+        const { group, ...shape } = unit ? buildSurface(unit.model.shape, { team: unit.team, length: unit.model.lengthM, beam: unit.model.beamM })
+            : ship ? buildSurface(ship.shape, { length: ship.lengthM, beam: ship.beamM, civil: true })
+                : aircraft.model ? buildPlane(aircraft.model.id, aircraft.team) : buildContact(aircraft);
         group.rotation.order = 'YXZ';
         const colour = TEAMS[aircraft.team];
         const trail = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, side: DoubleSide, depthWrite: false }));
@@ -282,7 +288,7 @@ export class World {
         const label = this.#label('', 'plane');
         label.dataset.team = aircraft.team;
         label.classList.toggle('contact', !aircraft.model);
-        this.#planes.set(name, { group, shape, trail, mast, label, colour, ribbon: [] });
+        this.#planes.set(name, { group, shape, trail, mast, label, colour, ribbon: [], civil: Boolean(ship), low: unit || ship ? true : null });
     }
 
     remove(name) {
@@ -481,7 +487,13 @@ export class World {
         const pose = poseOf(this.fleet.find(name), this.fleet);
         if (!pose) return;
         const { lat, lon, alt } = pose;
-        this.earth.at(lat, lon, alt, plane.group.position);
+        // Ships and vehicles stand on the ground that is shown here. That of Iris is some metres off, and above another zero.
+        if (plane.low !== null) {
+            if (plane.low === true || Math.abs(plane.low - plane.ground) > 30) plane.low = this.ground.height(lat, lon);
+            else plane.low += (plane.ground - plane.low) * 0.12;
+        }
+        const high = plane.low ?? alt;
+        this.earth.at(lat, lon, high, plane.group.position);
         if (pose.between) {
             // Straight from the one attitude to the other: angles of their own would jump near the vertical.
             const [a, b, f] = pose.between;
@@ -489,9 +501,9 @@ export class World {
         } else plane.group.quaternion.copy(attitude({ headingDeg: pose.heading, pitchDeg: pose.pitch, rollDeg: pose.roll }));
         plane.group.quaternion.premultiply(this.earth.upright(pose));
         plane.heading = pose.heading * RAD;
-        plane.at = { lat, lon, alt };
+        plane.at = { lat, lon, alt: high };
         // Asking for the ground takes a while.
-        if (!(now - plane.asked < 250)) Object.assign(plane, { asked: now, ground: this.ground.height(lat, lon) });
+        if (!(now - plane.asked < (plane.civil ? 4000 : 250))) Object.assign(plane, { asked: now, ground: this.ground.height(lat, lon) });
     }
 
     #aim(seconds) {
@@ -650,6 +662,7 @@ export class World {
     // A band as wide as the wings that shows where the aircraft has been and how it was banked.
     #ribbon(aircraft, plane, eye) {
         const { trail, ribbon, colour, group } = plane;
+        if (plane.low !== null) return void (trail.visible = false); // on the ground and the water it would only flicker
         const from = ribbon.at(-1)?.time ?? -1;
         for (const s of aircraft.trail) {
             if (s.time <= from) continue;
@@ -805,7 +818,7 @@ export class World {
     #route() {
         const marked = this.#points;
         const first = this.fleet.aircraft.get([...this.selected][0]);
-        const points = marked.length ? marked.map(p => ({ ...p, alt: 0 })) : (first?.mission?.route ?? []).map(p => ({ lat: p.latitudeDeg, lon: p.longitudeDeg, alt: p.altitudeFt * 0.3048 }));
+        const points = marked.length ? marked.map(p => ({ ...p, alt: 0 })) : (first?.mission?.route ?? this.fleet.surface.get(this.unit)?.duty.route.map(p => ({ ...p, altitudeFt: 0 })) ?? []).map(p => ({ lat: p.latitudeDeg, lon: p.longitudeDeg, alt: p.altitudeFt * 0.3048 }));
         const key = JSON.stringify(points.map(p => [p.lat, p.lon, p.alt]));
         this.route.visible = points.length > 1;
         if (key === this._route) return;
@@ -838,10 +851,11 @@ export class World {
         };
         const flat = this.#flat, close = this.#planes.size > 12 && this.#seen.away > 4000;
         for (const [name, plane] of this.#planes) {
-            const who = this.fleet.find(name), i = who.instruments, on = this.selected.has(name), { label } = plane;
+            const its = (plane.civil && this.fleet.ships.get(name)?.name) || name; // a civilian ship goes by the name that AIS tells
+            const who = this.fleet.find(name), i = who.instruments, on = this.selected.has(name) || name === this.unit, { label } = plane;
             let dx = 14, dy = -24;
             if (flat) {
-                const symbol = symbolFor(who, { chosen: on, brief: close && !on });
+                const symbol = symbolFor(who, { chosen: on, brief: (close || plane.civil) && !on, title: its });
                 if (plane.written !== symbol.key) {
                     plane.symbol = symbol.draw();
                     label.innerHTML = plane.symbol.svg;
@@ -849,7 +863,8 @@ export class World {
                 plane.written = symbol.key;
                 [dx, dy] = [-plane.symbol.x, -plane.symbol.y];
             } else {
-                const text = close && !on ? name : `${name}  ${Math.round(i.speedKt)} kt  ${Math.round(i.altitudeFt / 100) * 100} ft`;
+                // A civilian ship has a label only from close by.
+                const text = plane.civil && !on && this.#seen.away > 12000 ? '' : (close && !on) ? its : plane.low !== null ? `${its}  ${speedOf(who)}` : `${name}  ${Math.round(i.speedKt)} kt  ${Math.round(i.altitudeFt / 100) * 100} ft`;
                 if (plane.written !== text) label.textContent = plane.written = text;
             }
             label.classList.toggle('symbol', flat);

@@ -15,6 +15,7 @@ import { flyPicture, picture } from './picture.js';
 import { drawHorizon } from './horizon.js';
 import { Radio } from './radio.js';
 import { sky } from './sky.js';
+import { Surface } from './surface.js';
 import { Videos } from './videos.js';
 import * as display from '../scenarios/display.js';
 import * as huelva from '../scenarios/huelva.js';
@@ -30,6 +31,7 @@ const rows = new Map();
 const app = {
     fleet, world, selected, happenings: new Happenings(fleet),
     names: () => [...selected],
+    unit: '',    // the ship or vehicle of ours that is chosen
     target: '',  // the contact that was picked last, proposed for orders that need somebody
     // Gives an order to every selected aircraft. `args` may be a function of the name and its place in the selection.
     // Returns what each of them answered: { name, accepted, message }.
@@ -45,6 +47,18 @@ const app = {
             }
         }));
         return replies;
+    },
+    // The same for one ship or vehicle.
+    async orderUnit(name, method, ...args) {
+        const reply = await fleet.orderUnit(name, method, ...args).catch(error => ({ accepted: false, message: error.message }));
+        tell(name, reply.accepted ? reply.message : `cannot: ${reply.message}`);
+        return { name, ...reply };
+    },
+    // Adds a ship or vehicle, and shows it. start: what fleet.spawnUnit() takes
+    async addUnit(start) {
+        const reply = await fleet.spawnUnit(start).catch(error => ({ accepted: false, message: error.message }));
+        if (reply.accepted) fleet.until(() => fleet.surface.has(start.name) && fleet.contacts.has(start.name), 5).then(() => { showContacts(); selectUnit(start.name); }, () => {});
+        return { name: start.name, ...reply };
     },
     hint(text) {
         $('hint').textContent = text ?? '';
@@ -100,17 +114,32 @@ app.videos = new Videos(fleet, $('videos'));
 app.flying = new Flying(app, $('hud'));
 app.effects = new Effects(app, { canvas: $('effects'), feed: $('events'), lives: $('lives'), hologram: $('hologram') });
 const menu = new Menu(app, $);
+const surface = new Surface(app, $, (row, name) => {
+    row.onclick = () => selectUnit(name);
+    row.ondblclick = () => setView('around', name);
+    menuOf(row, name);
+});
 
 // ---- selection ----
 
 function select(names, add = false) {
     if (!add) selected.clear();
+    if (names.length) app.unit = world.unit = '';
     for (const name of names) if (add && names.length === 1 && selected.has(name)) selected.delete(name); else selected.add(name);
     app.stopPlacing();
     if (!selected.has(app.flying.name)) app.flying.leave(); // whoever picks another aircraft lets go of this one
     app.effects.mark(names.length && selected.size === 1 ? [...selected][0] : null);
     showSelection();
 }
+// Chooses a ship or vehicle of ours instead of aircraft.
+function selectUnit(name) {
+    if (app.flying.name) return;
+    select([]);
+    app.unit = world.unit = app.target = name;
+    app.effects.mark(name);
+    showSelection();
+}
+app.selectUnit = selectUnit;
 app.choose = names => select(names);
 app.lookAt = name => {
     if (world.fromAbove && world.view === 'map') return setView('around', name);
@@ -128,7 +157,8 @@ function showSelection() {
     for (const [name, row] of rows) row.setAttribute('aria-pressed', selected.has(name));
     const names = [...selected];
     $('hologram_open').hidden = names.length !== 1;
-    $('nobody').hidden = names.length > 0;
+    surface.show();
+    $('nobody').hidden = names.length > 0 || Boolean(app.unit);
     $('picked').hidden = names.length === 0;
     menu.refresh();
     if (!names.length) return;
@@ -150,6 +180,11 @@ function pickContact(name) {
 
 world.onPick = (name, add) => {
     if (app.flying.name) return name && app.flying.aim(name);
+    if (fleet.surface.has(name)) {
+        selectUnit(name);
+        if (touring) setView('around', name);
+        return world.fromAbove || fly(name);
+    }
     if (name && !fleet.aircraft.has(name)) return pickContact(name);
     if (touring) setView('around', name);
     if (name) select([name], add);
@@ -159,9 +194,13 @@ world.onPick = (name, add) => {
 // ---- the menu ----
 
 // Opens the menu for an aircraft, and for all that are chosen if it is one of them. A contact can only be what an order is about.
+// Where nobody is, it is about that place on the ground.
 function openMenu(name, x, y) {
     if (app.flying.name) return;
-    if (!name) return menu.close();
+    if (!name) {
+        const at = world.earth && world.groundAt(x, y);
+        return at ? menu.openGround(x, y, at) : menu.close();
+    }
     if (touring) setView('around', name);
     if (fleet.aircraft.has(name)) {
         if (!selected.has(name)) select([name]);
@@ -169,6 +208,7 @@ function openMenu(name, x, y) {
     }
     app.target = name;
     for (const [other, row] of contactRows) row.setAttribute('aria-pressed', other === name);
+    if (fleet.surface.has(name) && !selected.size) selectUnit(name);
     menu.open(x, y, name);
 }
 world.onMenu = openMenu;
@@ -185,12 +225,21 @@ $('menu_open').onclick = () => {
     const { left, top } = $('panel').getBoundingClientRect();
     menu.open(left - 340, top);
 };
+$('unit_orders').onclick = () => {
+    const { left, top } = $('panel').getBoundingClientRect();
+    menu.open(left - 340, top, app.unit);
+};
 $('menu_fly').onclick = () => { const [name] = selected; menu.close(); app.fly(name); };
 $('menu_hologram').onclick = () => { const [name] = selected; menu.close(); app.effects.hologram(name); };
 $('hologram_open').onclick = () => app.effects.hologram([...selected][0]);
 $('menu_look').onclick = () => { const name = menu.contact ?? [...selected][0]; menu.close(); setView('around', name); };
 
 $('remove').onclick = async () => {
+    if (menu.contact) {
+        const name = menu.contact, { accepted, message } = await fleet.askSea('remove', name);
+        menu.close();
+        return accepted || tell(name, message);
+    }
     const names = [...selected];
     if (names.length > 1 && $('remove').dataset.sure !== String(names.length)) {
         $('remove').dataset.sure = names.length;
@@ -229,8 +278,34 @@ function addRow(name) {
 
 const contactRows = new Map();
 
+// Our own ships and vehicles have a list of their own, and civilian ships none, as there can be many. They are contacts all the same, which move them.
+const drawn = new Map(); // how they are in the view, as it is known only later than the contact what it is
+function showSurface() {
+    const how = new Map();
+    for (const { name } of fleet.others) {
+        const unit = fleet.surface.get(name), ship = fleet.ships.get(name);
+        if (unit || ship) how.set(name, unit ? `${unit.model.id} ${unit.team}` : `${ship.shape} ${ship.lengthM} ${ship.beamM}`);
+    }
+    for (const [name, was] of drawn) {
+        if (how.get(name) === was) continue;
+        world.remove(name);
+        drawn.delete(name);
+    }
+    if (!world.earth && how.size) begin(fleet.others[0]);
+    for (const [name, its] of how) {
+        if (drawn.has(name)) continue;
+        world.add(name);
+        drawn.set(name, its);
+    }
+    if (app.unit && !fleet.surface.has(app.unit)) {
+        app.unit = world.unit = '';
+        showSelection();
+    }
+    surface.list();
+}
+
 function showContacts() {
-    const there = new Map(fleet.others.map(c => [c.name, c]));
+    const there = new Map(fleet.strangers.map(c => [c.name, c]));
     for (const [name, row] of contactRows) {
         if (there.has(name) && row.dataset.team === there.get(name).team) continue;
         row.parentElement.remove();
@@ -239,7 +314,7 @@ function showContacts() {
         if (fleet.aircraft.has(name)) world.add(name); // it turned out to be one that we command
         if (app.target === name && !there.has(name)) app.target = '';
     }
-    if (!world.earth && there.size) begin(fleet.others[0]);
+    if (!world.earth && there.size) begin([...there.values()][0]);
     for (const [name, contact] of there) {
         if (contactRows.has(name)) continue;
         const item = document.createElement('li'), row = document.createElement('button');
@@ -257,6 +332,7 @@ function showContacts() {
         contactRows.set(name, row);
         world.add(name);
     }
+    showSurface();
     $('contacts').hidden = !there.size;
     menu.refresh();
 }
@@ -292,6 +368,7 @@ for (const text of Object.keys(NUMBERS)) {
 const moving = parts($('parts'));
 
 function showInstruments() {
+    surface.show();
     for (const [name, row] of rows) {
         const a = fleet.aircraft.get(name);
         write(row.children[1], `${a.instruments.speedKt.toFixed(0)} kt  ${(a.instruments.altitudeFt / 1000).toFixed(1)}k ft`);
@@ -326,7 +403,7 @@ function write(element, text) {
 
 // ---- view ----
 
-function setView(view, name = [...selected][0]) {
+function setView(view, name = [...selected][0] ?? (app.unit || undefined)) {
     touring = view === 'tour';
     world.glide(1.6);
     if (touring) tour();
@@ -359,6 +436,7 @@ for (const button of document.querySelectorAll('[data-open]')) {
         if (dialog.id === 'weather') skyForm.fill();
         if (dialog.id === 'spawn') prepareSpawn();
         if (dialog.id === 'ground') prepareGround();
+        if (dialog.id === 'surface') surface.prepare();
         if (dialog.id === 'fly') prepareFlight();
         if (dialog.id === 'effects_choice') showEffects();
         if (dialog.id === 'scenario') $('play_stop').disabled = !stopScenario;
@@ -369,7 +447,20 @@ for (const button of document.querySelectorAll('[data-open]')) {
 
 picture(app, $('picture'));
 const skyForm = sky(app, $('weather'), tell);
-$('more').onclick = e => { if (e.target.closest('button')) $('more').hidePopover(); };
+// The parts of "More" open in place; everything else in it is done with one click.
+function openPart(chosen) {
+    for (const button of $('more').querySelectorAll('[data-part]')) {
+        const part = $(button.dataset.part);
+        part.hidden = button !== chosen || !part.hidden;
+        button.setAttribute('aria-expanded', !part.hidden);
+    }
+}
+$('more').onclick = e => {
+    const button = e.target.closest('button');
+    if (button?.dataset.part) openPart(button);
+    else if (button) $('more').hidePopover();
+};
+$('more').addEventListener('toggle', e => { if (e.newState === 'closed') openPart(null); });
 
 const spawnForm = $('spawn').querySelector('form').elements;
 
@@ -716,7 +807,7 @@ function tell(name, text) {
     const item = document.createElement('li'), time = document.createElement('time'), who = document.createElement('b');
     time.textContent = new Date().toLocaleTimeString([], { hour12: false });
     who.textContent = `${name} `;
-    item.dataset.team = fleet.aircraft.get(name)?.team ?? 'neutral';
+    item.dataset.team = (fleet.aircraft.get(name) ?? fleet.surface.get(name))?.team ?? 'neutral';
     item.append(time, who, text);
     append($('news'), item, 200);
     heard('news');
@@ -788,7 +879,7 @@ $('speak').onsubmit = async e => {
 // Moves the scene to where somebody is.
 function begin({ instruments: { latitudeDeg, longitudeDeg } }) {
     world.begin(latitudeDeg, longitudeDeg);
-    for (const contact of contactRows.keys()) { world.remove(contact); world.add(contact); }
+    for (const contact of [...contactRows.keys(), ...drawn.keys()]) { world.remove(contact); world.add(contact); }
 }
 
 fleet.addEventListener('added', ({ detail: name }) => {
@@ -802,7 +893,7 @@ fleet.addEventListener('added', ({ detail: name }) => {
     addRow(name);
     showSelection();
 });
-for (const event of ['contactAdded', 'contactRemoved', 'contactChanged']) fleet.addEventListener(event, showContacts);
+for (const event of ['contactAdded', 'contactRemoved', 'contactChanged', 'surfaceAdded', 'surfaceRemoved', 'shipChanged']) fleet.addEventListener(event, showContacts);
 fleet.addEventListener('removed', ({ detail: name }) => {
     world.remove(name);
     rows.get(name)?.parentElement.remove();
@@ -834,7 +925,7 @@ setInterval(() => {
     showInstruments();
     showRecorder();
     const { windKt, windFromDeg } = fleet.weather;
-    write($('link'), `${fleet.aircraft.size} aircraft, wind ${windKt ? `${Math.round(windFromDeg)}° ${Math.round(windKt)} kt` : 'calm'}${fleet.terrain.connected ? ', ground from Iris' : ''}`);
+    write($('link'), `${fleet.aircraft.size} aircraft${fleet.ships.size ? `, ${fleet.ships.size} civilian ships` : ''}, wind ${windKt ? `${Math.round(windFromDeg)}° ${Math.round(windKt)} kt` : 'calm'}${fleet.terrain.connected ? ', ground from Iris' : ''}`);
 }, 100);
 
 world.chart.load(new URL('../data/places.json', import.meta.url), new URL('../data/navigation.json.gz', import.meta.url))

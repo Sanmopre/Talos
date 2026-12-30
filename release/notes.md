@@ -10,6 +10,13 @@ their own fly them. Everything is inside: sen 0.7.2, JSBSim, the window and all 
 
 [Watch the demo video](https://github.com/Sanmopre/sen-jsbsim/blob/0.1.1/docs/talos-demo.mp4) (2:20, with sound).
 
+## New in the next version
+
+- **Ships and ground vehicles:** nine kinds of ships and five of vehicles, each with its own engines, crew and troubles. Right-click the map, or **More > World > Ships and vehicles**.
+  [How it works](https://github.com/Sanmopre/sen-jsbsim/blob/main/docs/ships-and-vehicles.md).
+- **Ship traffic:** civilian ships at sea, simulated, or real ones from an AIS receiver.
+- If you have a `config/talos.yaml` of your own: copy the new component `surface`, and `talos.surface` into `recordedBuses` of `fleetManager`.
+
 ## New in 0.1.1
 
 - **Smoother in Iris:** every aircraft sends its position in every cycle, so wingmen no longer drift about in the picture.

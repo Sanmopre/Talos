@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<vessel name="Fishing boat" category="Fishing boat" shape="fishing" dis="1.3.0.86.3.0.0">
+  <size length-m="27" beam-m="7.6" height-m="14"/>
+  <hull displacement-t="280" draught-m="3.2" freeboard-m="1.6" roll-period-s="6" metacentric-height-m="0.7"/>
+  <propulsion kind="diesel" max-speed-kt="11.5" cruise-speed-kt="9" shafts="1" engine-kw="560" fuel-t="55" shaft-rpm="260"/>
+  <steering tactical-diameter-lengths="3.2" rudder-rate-deg-s="4"/>
+  <electrics generators="2" generator-kw="110" load-kw="60"/>
+  <safety compartments="4" pumps-m3-h="80" ais-type="30"/>
+</vessel>

@@ -21,6 +21,8 @@ The name is that of the bronze guardian of Crete.
   sandwich, Thach weave, patrol and escort.
 - **Formations and displays:** 14 shapes that change without crossing, loops flown together, and with smoke: bomb burst,
   opposition pass, a heart, writing in the sky.
+- **Ships and ground vehicles:** nine kinds of ships and five of vehicles with engines, electricity, floods and flat tyres, and
+  [civilian ship traffic](docs/ships-and-vehicles.md), simulated or from an AIS receiver.
 - **Other programs' platforms:** aircraft, vehicles, ships and every other `rpr.Platform` that another sen program publishes
   can be followed, chased, evaded, and taken as leader or rival, like the aircraft of the fleet.
 - **Flares and explosions**, kept simple: flares that fall and burn out, and an explosion where aircraft collide or hit the
@@ -148,9 +150,10 @@ model. If the commander is off or slow, the aircraft go on with their last comma
 |---|---|
 | `ig.result` | One `rpr.Aircraft` for each aircraft: position with dead reckoning, moving parts, engines, lights, team. One `rpr.Expendables` for each burning flare, and one `rpr.Munition` for each missile or bullet in the air. The `base.MunitionEventSource` called `detonationManager`, whose `munitionDetonation` events are the explosions. The aircraft that fires sends a `weaponFire`. For image generators such as Iris. The platforms of other programs are found here |
 | `talos.aircraft` | One [`talos.SmartAircraft`](talos/stl/talos/talos.stl) for each aircraft: instruments, task, and the commands |
+| `talos.surface`, `talos.ais` | One [`talos.SurfaceUnit`](talos/stl/talos/surface.stl) for each ship and ground vehicle, with its systems and commands, one `talos.AisShip` for each civilian ship, and the AIS messages. For everybody else they are `rpr.SurfaceVessel` and `rpr.GroundVehicle` on `ig.result` |
 | `local.contacts` | One [`talos.Contact`](talos/stl/talos/talos.stl) for each platform of another program. Not sent over the network |
 | `ig.env` | The cameras and sensors for Iris: `iris.FreeView`, `iris.AttachView`, `iris.GimbalView`, `iris.ElectroOpticSensor`, `iris.InfraredSensor`. Also [the weather and the time of day](docs/bus.md#the-weather-and-the-time), as objects of NETN-METOC and an `ig_interface.CelestialSphere` |
-| `talos.control` | `fleetManager` (add and remove aircraft, weather, time of day, explosions), `commandManager` (orders in plain language), `cameraManager` (cameras for Iris), `videoManager` (their live video) and `recordingManager` (record and play) |
+| `talos.control` | `fleetManager` (add and remove aircraft, weather, time of day, explosions), `surfaceManager` (ships, vehicles and ship traffic), `commandManager` (orders in plain language), `cameraManager` (cameras for Iris), `videoManager` (their live video) and `recordingManager` (record and play) |
 
 Every one of these buses can be changed in [config/talos.yaml](config/talos.yaml). See [Choosing the buses](docs/bus.md#choosing-the-buses).
 

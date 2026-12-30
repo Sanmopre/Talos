@@ -12,10 +12,15 @@ ones of [config/talos.yaml](../config/talos.yaml), where [each can be changed](#
 | `ig.result` | one for each aircraft, with its name | `rpr.Aircraft` | The aircraft for image generators and other simulations |
 | `ig.result` | `flare_<n>` | `rpr.Expendables` | A burning flare, for as long as it burns |
 | `ig.result` | `missile_<n>`, `bullet_<n>` | `rpr.Munition` | A missile or a bullet, for as long as it flies |
+| `ig.result` | one for each ship and vehicle, with its name | `rpr.SurfaceVessel`, `rpr.GroundVehicle` | [Ships and vehicles](#ships-and-vehicles), also the civilian ships |
 | `ig.result` | `detonationManager` | `base.MunitionEventSource` | Explosions, as events |
 | `talos.aircraft` | one for each aircraft, with its name | `talos.SmartAircraft` | Instruments, task and commands |
+| `talos.surface` | one for each ship and vehicle, with its name | `talos.SurfaceUnit` | Its systems, its task and its commands |
+| `talos.surface` | one for each civilian ship, with its name | `talos.AisShip` | What it says about itself by AIS |
+| `talos.ais` | `aisManager` | `ais.AisEventSource` | [AIS messages](#ship-traffic-ais) of the simulated ships, as events |
 | `local.contacts` | one for each platform of another program, with its name | `talos.Contact` | What it is, who publishes it, and where it is. Only within this program |
 | `talos.control` | `fleetManager` | `talos.FleetManager` | Adding and removing aircraft, weather, time of day, explosions |
+| `talos.control` | `surfaceManager` | `talos.SurfaceManager` | Adding and removing ships and vehicles, civilian ships |
 | `talos.control` | `commandManager` | `talos.CommandPost` | Orders in plain language |
 | `talos.control` | `cameraManager` | `talos.CameraManager` | Making, changing and removing cameras for Iris |
 | `talos.control` | `videoManager` | `talos.VideoManager` | [The live video of Iris](#live-video-from-iris) |
@@ -43,8 +48,16 @@ Every bus is a setting of an object in [config/talos.yaml](../config/talos.yaml)
 | | `terrainBus` | in | The `RequestManager` and the `AirportManager` of Iris, which know the ground and the runways: the `publishBus` of its configuration | `iris.control` |
 | | `environmentBus` | out | The weather and the time of day | `ig.env` |
 | | `recordingBus` | out | `recordingManager` | `talos.control` |
-| | `recordedBuses` | in | What a recording holds: everything on these buses | `[ig.result, talos.aircraft]` |
+| | `recordedBuses` | in | What a recording holds: everything on these buses | `[ig.result, talos.aircraft, talos.surface]` |
 | | `controlBus` | in | sen's web server, the `controlBusName` of `jsonrpc`, which has to see the fleet leave before a recording plays | `local.jsonrpc_control` |
+| `surfaceManager` | `bus` | out | `surfaceManager` itself, on the same bus as `fleetManager`, where the page looks for it | `talos.control` |
+| | `surfaceBus` | out | `talos.SurfaceUnit` and `talos.AisShip` | `talos.surface` |
+| | `entityBus` | out | `rpr.SurfaceVessel` and `rpr.GroundVehicle` | `ig.result` |
+| | `aisBus` | out | `aisManager` | `talos.ais` |
+| | `contactBus` | in | Everybody else: the `contactBus` of `fleetManager` | `local.contacts` |
+| | `aircraftBus` | in | The aircraft: the `aircraftBus` of `fleetManager` | `talos.aircraft` |
+| | `fleetBus`, `recordingBus` | in | `fleetManager`, which knows the weather, and `recordingManager` | `talos.control` |
+| | `terrainBus` | in | The `RequestManager` of Iris, which knows the ground: the `publishBus` of its configuration | `iris.control` |
 | `commandManager` | `bus` | out | `commandManager` itself | `talos.control` |
 | `cameraManager` | `bus` | out | `cameraManager` itself | `talos.control` |
 | | `viewBus` | out | The cameras and sensors for Iris | `ig.env` |
@@ -125,6 +138,41 @@ with quick corrections evened out, and exact as soon as the part rests. Rolling 
 
 - Only what is seen is smoothed. The aircraft fly with the real positions.
 - The rudder of the F-16 still swings to and fro in strong turbulence, two to three times a second. JSBSim's model of its flight control system flies it so.
+
+## Ships and vehicles
+
+Each has an `rpr.SurfaceVessel` or `rpr.GroundVehicle` for everybody, and a `talos.SurfaceUnit` of the same name to command. The whole interface is in
+[surface.stl](../talos/stl/talos/surface.stl). How they behave is in [Ships and ground vehicles](ships-and-vehicles.md).
+
+| Property of the platform | What fills it |
+|---|---|
+| `entityType`, `marking`, `forceIdentifier` | The model, the name and the team |
+| `spatial` | Position, movement and turning, for dead reckoning, in every cycle. A ship moves with the waves, a vehicle with its springs and the ground |
+| `propulsionSystemsData`, `powerPlantOn`, `engineSmokeOn` | Power and revolutions of each shaft of a ship, or of the engine of a vehicle |
+| `articulatedParametersArray` | Azimuth of the turret and elevation of the gun, which sits on it; the rudder; and how fast the radar turns |
+| `navigationLightsOn`, `runningLightsOn`, `interiorLightsOn` | The lights of a ship, dark without electricity |
+| `headLightsOn`, `tailLightsOn`, `brakeLightsOn`, `blackOutLightsOn`, `blackOutBrakeLightsOn` | The lights of a vehicle |
+| `damageState`, `flamesPresent`, `smokePlumePresent`, `immobilized` | What is broken |
+| `trailingEffectsCode` | The dust behind a vehicle, by its speed and the ground |
+| `hatchState` | The hatch |
+
+| On a ship or a vehicle | What |
+|---|---|
+| `steer`, `setSpeed` | Degrees true and knots |
+| `followRoute`, `holdPosition`, `follow` | Points one after the other, a place to stay at, or behind somebody |
+| `stop`, `anchor` | |
+| `aim`, `stow` | Where the turret points, only to be seen |
+| `setLights`, `openHatch`, `setAis` | |
+| `fail`, `repair` | [What can break](ships-and-vehicles.md#what-is-going-on-inside) |
+
+`surfaceManager` has `spawn`, `remove`, `setTraffic` and `setAisArea`, and says in `models` what there is. In the YAML it also has `modelFolder`, `coastFile`, the
+[start](ships-and-vehicles.md#at-every-start), `aisFeed`, and `terrainQuestionsPerSecond`: how many heights of the ground Iris is asked for, for all together. 0 makes the ground flat.
+
+### Ship traffic: AIS
+
+The simulated ships send what real ones do, as often as real ones do, in the messages of the AIS module of [NETN FOM](https://github.com/AMSP-04/NETN-FOM). That module has them as
+interactions, for which sen has events. So `aisManager` carries them, an `ais.AisEventSource` from [Ais.xml](../fom/ais/Ais.xml): `aisMessage1` says where a ship is, `aisMessage5` who it is.
+Real ships from a receiver are not sent on as messages, only shown as `talos.AisShip` and `rpr.SurfaceVessel`.
 
 ## Recordings
 

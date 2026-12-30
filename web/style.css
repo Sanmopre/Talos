@@ -38,9 +38,9 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #radio { left: var(--gap); bottom: var(--gap); width: 400px; height: 200px; display: flex; flex-direction: column; }
 #panel, #cameras { right: var(--gap); top: 78px; width: 340px; max-height: calc(100dvh - 136px); overflow: auto; }
 
-#list, #others { overflow: auto; padding: 0 8px 8px; }
+#list, #others, #units_list { overflow: auto; padding: 0 8px 8px; }
 #list { flex: 0 1 auto; min-height: 60px; }
-#contacts { border-top: 1px solid var(--line); display: flex; flex-direction: column; min-height: 90px; flex: 0 1 auto; }
+#contacts, #units { border-top: 1px solid var(--line); display: flex; flex-direction: column; min-height: 90px; flex: 0 1 auto; }
 #picks button { min-height: 24px; padding: 0 10px; font-size: 12px; }
 
 #nobody { padding: 16px; color: var(--soft); }
@@ -48,8 +48,26 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 #task { padding: 0 16px 10px; color: var(--soft); min-height: 28px; }
 #cockpit { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 0 16px 14px; }
 #horizon { width: 150px; height: 150px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(255 255 255 / .3), 0 0 0 5px rgb(255 255 255 / .08), 0 4px 18px rgb(0 8 20 / .35); }
-#list button.broken small { color: var(--alarm); }
+:is(#list, #units_list) button.broken small { color: var(--alarm); }
 #troubles { padding: 0 16px 12px; }
+#unit_who { font-size: 16px; }
+#unit_task { padding: 0 16px 10px; color: var(--soft); min-height: 28px; }
+#unit_troubles { padding: 0 16px 12px; }
+#unit_numbers { padding: 0 16px 14px; }
+#unit_systems details { border-top: 1px solid var(--line); padding: 8px 16px; }
+#unit_systems summary { font-size: 13px; cursor: pointer; }
+#unit_systems dl { margin-top: 6px; }
+#unit_systems [data-level=off] { color: var(--soft); }
+#unit_systems :is(dd, details)[data-level=warning] { color: var(--amber); }
+#unit_systems :is(dd, details)[data-level=alarm] { color: var(--alarm); }
+#unit_systems dl { color: var(--ink); }
+#surface { width: 400px; }
+#surface details { display: grid; gap: 8px; }
+#surface details > * + * { margin-top: 8px; }
+#surface summary { font-size: 13px; font-weight: 600; cursor: pointer; }
+#surface h3 { font-size: 13px; font-weight: 600; }
+#surface_problem { color: var(--alarm); }
+#surface_problem:empty { display: none; }
 #moving { border-top: 1px solid var(--line); padding: 10px 16px; }
 #moving summary { font-size: 13px; cursor: pointer; }
 #moving .parts { margin-top: 8px; }
@@ -60,10 +78,13 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 .placing #menu { left: auto !important; right: var(--gap); top: 78px !important; max-height: calc(100dvh - 92px); }
 #menu h2 { font-size: 16px; overflow-wrap: anywhere; }
 #menu_close { width: 30px; padding: 0; }
-#menu .quick { display: flex; gap: 6px; padding: 0 16px 10px; }
+.choices [data-part]::after { content: "›"; float: right; margin-left: 18px; color: var(--soft); transition: rotate .18s; }
+.choices [data-part][aria-expanded=true]::after { rotate: 90deg; }
+.choices .part { margin: 2px 0 4px 14px; padding-left: 6px; border-left: 1px solid var(--line); }
+#menu .quick:not([hidden]) { display: flex; gap: 6px; padding: 0 16px 10px; }
 #menu .quick button { white-space: nowrap; }
 #menu .quick .quiet { margin: 0 -8px 0 auto; padding-inline: 8px; }
-#menu_note { padding: 0 16px 12px; }
+#menu_note { padding: 0 16px 12px; white-space: pre-line; }
 #choices { display: grid; gap: 5px; padding: 0 16px 12px; }
 #choices label { display: grid; grid-template-columns: 96px 1fr; align-items: center; font-size: 13px; color: var(--soft); }
 #choices select { min-width: 0; color: var(--ink); }
@@ -258,7 +279,7 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
   header button { padding: 4px 8px; }
   #picks button { padding: 0 6px; }
   #roster > .head h2 { display: none; }
-  :is(#list, #others) .num { grid-column: 1 / -1; }
+  :is(#list, #others, #units_list) .num { grid-column: 1 / -1; }
   #roster { width: 40vw; max-height: 34dvh; }
   #panel, #cameras { width: calc(60vw - 36px); max-height: calc(100dvh - 300px); }
   #cockpit { grid-template-columns: 1fr; justify-items: center; }

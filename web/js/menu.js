@@ -1,13 +1,20 @@
-// The menu that opens with a right click: combo boxes with everything that the chosen aircraft can do, and below them what the
-// order that was picked still needs.
+// The menu that opens with a right click: combo boxes with everything that the chosen aircraft can do, or what can be done at a
+// place on the ground, and below them what the order that was picked still needs.
+import { placeText } from './chart.js';
+import { groundOrders } from './ground_orders.js';
 import { orders } from './orders.js';
+import { unitOrders } from './surface_orders.js';
 
 const EDGE = 12; // px that stay free around it
+
+// What the chosen aircraft can do about somebody, all in one combo box.
+const about = all => Object.fromEntries(Object.entries(all).map(([name, parts]) => [name, Object.fromEntries(Object.values(parts).flatMap(Object.entries).filter(([, o]) => o.whom).map(([id, o]) => [`${name} ${id}`, o]))]).filter(([, list]) => Object.keys(list).length));
 
 export class Menu {
     #app;
     #$;
     #contact = null;  // name of somebody of another program, when the menu is about sending aircraft after them
+    #spot = null;     // the place on the ground that it is about, instead of aircraft: { lat, lon }, and what groundOrders() finds out about it
     #current = null;  // what the order shown answered: { renew }
     #for = '';        // the aircraft that it was opened for
     #before = null;   // what had the focus
@@ -33,31 +40,61 @@ export class Menu {
     get contact() { return this.#contact; }
     get shown() { return !this.#$('menu').hidden; }
 
-    // Opens it at this point of the window for the chosen aircraft, or for sending them after `contact`.
+    // Opens it at this point of the window for the chosen aircraft, or for sending them after `contact`. A ship or vehicle of ours has orders of its own.
     open(x, y, contact = null) {
-        const $ = this.#$, names = this.#app.names();
+        const $ = this.#$, names = this.#app.names(), unit = contact && this.#app.fleet.surface.has(contact);
         if (!this.shown) this.#before = document.activeElement;
         this.#app.stopPlacing();
         this.#contact = contact;
+        this.#spot = null;
         this.#for = names.join();
         const ours = names.length === 1 ? names[0] : `${names.length} aircraft`;
-        $('menu_who').textContent = !contact ? ours : names.length ? `${ours}, about ${contact}` : contact;
-        $('menu_who').title = names.join(', ');
+        $('menu_who').textContent = !contact ? ours : unit ? contact : names.length ? `${ours}, about ${contact}` : contact;
+        $('menu_who').title = unit ? '' : names.join(', ');
         $('menu_fly').hidden = $('menu_hologram').hidden = Boolean(contact) || names.length !== 1;
-        $('remove').hidden = Boolean(contact);
-        $('menu_note').textContent = contact && !names.length ? 'It belongs to another program and takes no orders. Choose aircraft of yours, and right-click it again to send them after it.' : '';
+        $('remove').hidden = Boolean(contact) && !unit;
+        $('menu_note').textContent = contact && !unit && !names.length ? 'It belongs to another program and takes no orders. Choose aircraft of yours, and right-click it again to send them after it.' : '';
         $('menu_note').hidden = !$('menu_note').textContent;
-        this.#choices(names.length > 0);
-        $('menu').hidden = false;
-        Object.assign($('menu').style, { left: `${x}px`, top: `${y}px` });
+        $('menu_quick').hidden = false;
+        this.#choices({ ...(unit && unitOrders(this.#app, contact)), ...(names.length > 0 && (unit ? { 'Aircraft': about(orders(this.#app)) } : orders(this.#app))) }, contact && !unit);
+        this.#showAt(x, y);
+    }
+
+    // Opens it for a place on the ground.
+    openGround(x, y, at) {
+        const $ = this.#$, spot = { ...at };
+        if (!this.shown) this.#before = document.activeElement;
+        this.#contact = null;
+        this.#spot = spot;
+        $('menu_quick').hidden = true;
+        const fill = () => {
+            $('menu_who').textContent = spot.name || 'This place';
+            $('menu_who').title = '';
+            $('menu_note').textContent = [placeText(spot), spot.about].filter(Boolean).join('\n');
+            $('menu_note').hidden = false;
+            this.#choices(found.orders(), false);
+        };
+        // What Iris knows about the place comes a moment later. Whoever has picked something by then is not disturbed.
+        const found = groundOrders(this.#app, spot, () => {
+            if (this.shown && this.#spot === spot && !this.#current && !$('orders').children.length) fill();
+        });
+        this.#showAt(x, y);
+        fill();
+    }
+
+    #showAt(x, y) {
+        const menu = this.#$('menu');
+        menu.hidden = false;
+        Object.assign(menu.style, { left: `${x}px`, top: `${y}px` });
         this.#fit();
-        $('menu').focus({ preventScroll: true });
+        menu.focus({ preventScroll: true });
     }
 
     close() {
         if (!this.shown) return;
         const menu = this.#$('menu'), inside = menu.contains(document.activeElement);
         menu.hidden = true;
+        this.#spot = null;
         this.#app.stopPlacing();
         this.#show(null);
         if (inside && this.#before?.isConnected) this.#before.focus({ preventScroll: true });
@@ -65,33 +102,34 @@ export class Menu {
 
     // Aircraft or contacts came or went, or others were chosen.
     refresh() {
-        if (!this.shown) return;
+        if (!this.shown || this.#spot) return;
         if (this.#app.names().join() !== this.#for || (this.#contact && !this.#app.fleet.find(this.#contact))) this.close();
         else this.#current?.renew?.();
     }
 
     // One combo box for each kind of order.
-    #choices(any) {
+    // about: only those orders that are about somebody else
+    #choices(all, about) {
         const boxes = [];
-        for (const [name, parts] of any ? Object.entries(orders(this.#app)) : []) {
-            const label = document.createElement('label'), select = document.createElement('select'), all = new Map();
+        for (const [name, parts] of Object.entries(all)) {
+            const label = document.createElement('label'), select = document.createElement('select'), known = new Map();
             select.append(new Option('Choose', ''));
             for (const [part, list] of Object.entries(parts)) {
                 const group = part ? document.createElement('optgroup') : select;
                 if (part) group.label = part;
                 for (const [id, order] of Object.entries(list)) {
-                    if (this.#contact && !order.whom) continue;
+                    if (about && !order.whom) continue;
                     const option = new Option(order.off ? `${order.title} (${order.off})` : order.title, id);
                     option.disabled = Boolean(order.off);
-                    all.set(id, order);
+                    known.set(id, order);
                     group.append(option);
                 }
                 if (part && group.children.length) select.append(group);
             }
-            if (!all.size) continue;
+            if (!known.size) continue;
             select.onchange = () => {
                 for (const { lastChild: other } of this.#$('choices').children) if (other !== select) other.value = '';
-                this.#show(all.get(select.value));
+                this.#show(known.get(select.value));
             };
             select.setAttribute('aria-label', name);
             label.append(name, select);
@@ -103,9 +141,10 @@ export class Menu {
 
     #show(order) {
         this.#app.stopPlacing();
+        if (this.#spot && this.shown) this.#app.world.mark([{ ...this.#spot, text: '' }]);
         this.#$('orders').replaceChildren();
         this.#$('menu_says').textContent = '';
-        this.#current = order?.show(this.#app, this.#$('orders')) ?? null;
+        this.#current = order?.show(this.#app, this.#$('orders'), this.#spot) ?? null;
     }
 
     // It closes when somebody does it. Otherwise it says why not, and everything can be changed and sent again.

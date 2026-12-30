@@ -39,7 +39,7 @@ const THING = `(${Object.keys(THINGS).sort((a, b) => b.length - a.length).join('
 
 // me: the assistant. Every rule is [pattern of the whole request, what to do]; that answers with a text, or with nothing if it is not meant.
 function rules(app, me) {
-    const { fleet } = app, ours = () => [...fleet.aircraft.values()], everybody = () => [...ours(), ...fleet.others];
+    const { fleet } = app, ours = () => [...fleet.aircraft.values()], everybody = () => [...ours(), ...fleet.others], strangers = () => fleet.strangers ?? fleet.others;
     const effects = () => (app.effects?.on === false ? null : app.effects);
     // Who is meant by the words, all of them: names, or nothing.
     const who = (words, list = everybody()) => {
@@ -92,7 +92,9 @@ function rules(app, me) {
         const fighting = all.filter(a => a.mission?.chasing).length, low = [...all].sort((a, b) => a.instruments.fuelPercent - b.instruments.fuelPercent)[0];
         return [
             `${capital(many(all.length, 'aircraft', 'aircraft'))} in the air${sides}`,
-            fleet.others.length && `${capital(many(fleet.others.length, 'contact'))} from other programs`,
+            fleet.surface?.size && `${capital(many(fleet.surface.size, 'ship or vehicle', 'ships and vehicles'))} of ours`,
+            fleet.ships?.size && `${capital(many(fleet.ships.size, 'civilian ship'))}`,
+            strangers().length && `${capital(many(strangers().length, 'contact'))} from other programs`,
             fighting && `${capital(many(fighting, 'of them is', 'of them are'))} after somebody`,
             troubled().length ? `Trouble with ${listed(troubled().map(a => a.name))}` : 'No damage',
             `The lowest fuel is ${Math.round(low.instruments.fuelPercent)} %, in ${low.name}`, wind(),
@@ -259,7 +261,7 @@ function rules(app, me) {
         // ---- questions ----
         [/^(?=.*\b(?:aircraft|planes|ones|blue|red)\b)(?:how many|which|what|list the|who are the|list) ?(?:of )?(blue|red)?(?: team)?(?: aircraft| planes| ones)?(?: are)?(?: there| flying| up| in the air| left| out there)?(?: now)?$/, colour => count(ours().filter(a => !colour || a.team === colour), colour ? `${colour} aircraft` : 'aircraft')],
         [/^(?:who|which aircraft|what aircraft) (?:is|are) (?:on|in) (?:the )?(blue|red|neutral)(?: team| side)?$/, colour => count(ours().filter(a => a.team === colour), `${colour} aircraft`)],
-        [/^(?:how many|any|which|what|list the|are there(?: any)?) contacts(?: do we have| are there| out there)?$/, () => count(fleet.others, 'contact')],
+        [/^(?:how many|any|which|what|list the|are there(?: any)?) contacts(?: do we have| are there| out there)?$/, () => count(strangers(), 'contact')],
         [/^(?:give me |i want |show me )?(?:a |the |your )?(?:status|sitrep|status report|situation|situation report|report|overview|briefing)$|^(?:what is (?:going on|happening|the situation|the status|our status|up|the picture)|how are we doing|how are things|how does it look|brief me|report)$/, overview],
         [/^(?:who|which(?: one| aircraft)?|what aircraft|what)(?: is| has| flies)?(?: the)? (.+)$/, words => superlatives.find(([pattern]) => pattern.test(words))?.[1]()],
         [/^(?:is )?(?:anybody|anyone|somebody|who is|who|which aircraft is)(?: is| has| are)?(?: a| any)? ?(?:broken|damaged|hurt|hit|in trouble|problems?|on fire|damage|trouble)$|^(?:any|show me the|give me the|list the) ?(?:problems?|damage|damage report|trouble|failures?)$|^damage report$|^what is broken$/, () => (troubled().length ? troubles().slice(0, 4).join('. ') : 'No damage at all')],

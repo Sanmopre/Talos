@@ -183,7 +183,7 @@ export class Radio {
         if (!on) return this.ears.stop();
         if (this.ears.listening || !this.app.fleet.connected) return;
         this.#listening(true);
-        this.ears.start({ language: this.settings.language, local: this.settings.local, names: [this.assistant.name, ...[...this.app.fleet.aircraft.keys(), ...(this.app.fleet.others ?? []).map(o => o.name)].slice(0, 50).map(aloud)] });
+        this.ears.start({ language: this.settings.language, local: this.settings.local, names: [this.assistant.name, ...[...this.app.fleet.aircraft.keys(), ...this.app.fleet.surface.keys(), ...this.app.fleet.strangers.map(o => o.name)].slice(0, 50).map(aloud)] });
         this.#state();
     }
 

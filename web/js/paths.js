@@ -43,7 +43,7 @@ export class Paths {
     draw(eye) {
         const { fleet, earth } = this.#world, now = performance.now();
         for (const name of this.#bands.keys()) if (!this.#world.where(name)) this.#drop(name);
-        for (const [name, who] of [...fleet.aircraft, ...fleet.others.map(c => [c.name, c])]) {
+        for (const [name, who] of [...fleet.aircraft, ...fleet.strangers.map(c => [c.name, c])]) {
             const { at } = this.#world.where(name) ?? {}, i = who.instruments;
             if (!at || !i) continue;
             const band = this.#bands.get(name) ?? this.#make(name, who.team), heading = i.trackDeg ?? i.headingDeg;

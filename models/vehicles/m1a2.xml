@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<vehicle name="M1A2 tank" category="Tank" shape="tank" dis="1.1.225.1.1.3.0">
+  <size length-m="7.93" beam-m="3.66" height-m="2.44"/>
+  <turret rate-deg-s="42" lowest-deg="-10" highest-deg="20"/>
+  <body mass-kg="62000" wheelbase-m="4.6" track-m="2.85" centre-of-mass-m="1.1" spring-hz="1.0" drag-area-m2="8" hatch="1"/>
+  <drive kind="tracks" engine="turbine" power-kw="1120" engine-kg-kwh="0.3" torque-nm="5300" idle-rpm="900" rated-rpm="3000" max-rpm="3150" gears="5.88 3.02 1.89 1.28" final-drive="4.3" wheel-radius-m="0.34" fuel-kg="1500"/>
+  <limits road-kmh="67" field-kmh="48" slope-deg="31" braking-m-s2="5" turning-radius-m="6"/>
+</vehicle>

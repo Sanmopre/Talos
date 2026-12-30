@@ -15,6 +15,7 @@ export class Happenings extends EventTarget {
     #quietUntil = Infinity;
     #broken = new Map();  // what is wrong with each aircraft: a text for each trouble
     #crashed = new Map(); // when each of them crashed
+    #ours = new Set();    // contacts that are no news
     #places = new Map();  // where each was last, as those who are gone cannot be asked
 
     constructor(fleet) {
@@ -42,10 +43,14 @@ export class Happenings extends EventTarget {
         });
         on('contactAdded', name => {
             if (fleet.aircraft.has(name)) return;
-            const contact = fleet.contacts.get(name);
-            this.#comes('contact', 'notice', name, `New contact: ${name}, ${kindOf(contact)}${contact.team === 'neutral' ? '' : `, ${contact.team} team`}`);
+            // It may turn out to be a ship or vehicle of ours, or one of many civilian ships, which are no news.
+            setTimeout(() => {
+                const contact = fleet.contacts.get(name);
+                if (contact && !fleet.surface.has(name) && !fleet.ships.has(name)) this.#comes('contact', 'notice', name, `New contact: ${name}, ${kindOf(contact)}${contact.team === 'neutral' ? '' : `, ${contact.team} team`}`);
+                else this.#ours.add(name);
+            }, 300);
         });
-        on('contactRemoved', name => { if (!fleet.aircraft.has(name)) this.#comes('contactLost', 'notice', name, `Contact lost: ${name}`); });
+        on('contactRemoved', name => { if (!this.#ours.delete(name) && !fleet.aircraft.has(name)) this.#comes('contactLost', 'notice', name, `Contact lost: ${name}`); });
         on('fired', ({ from, target, missile, at }) => (missile
             ? this.#tell('missile', 'notice', from, `${from} has fired a missile${target && ` at ${target}`}`, target, at)
             : this.#tell('guns', 'info', from, `${from} fires its guns`, '', at)));

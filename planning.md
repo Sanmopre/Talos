@@ -48,8 +48,9 @@ keep flying their last task. The web page and the LLM use the same commands.
 | Folder | What |
 |---|---|
 | `flight/` | C++ library: JSBSim aircraft, autopilot, pilot. Knows nothing about sen, so it is tested alone |
+| `surface/` | C++ library: ships and ground vehicles with their engines and crews, civilian traffic, AIS messages. Knows nothing about sen either |
 | `models/` | One file per aircraft model: limits, cruise, gains, DIS code, moving parts. `models/jsbsim/` has two corrected JSBSim aircraft |
-| `fom/` | The RPR FOM 2.0 and the weather of NETN as a sen package, and the event sources of Iris |
+| `fom/` | The RPR FOM 2.0, and the weather and the AIS messages of NETN, as a sen package, and the event sources of Iris |
 | `iris/` | The cameras, sensors and answers of Iris as a sen package: Iris' own STL files, unmodified |
 | `talos/` | sen package: the STL interface and the objects that publish the library |
 | `web/` | The web page, plain JavaScript without a build step. `vendor/` has the packed libraries of others, and the shared look from [talos-style](https://github.com/Sanmopre/talos-style): colours, glass, font and controls. `style.css` has only what is special to this page. `js/sen.js` and `js/fleet.js` also serve the commander and the tests |
@@ -114,6 +115,12 @@ keep flying their last task. The web page and the LLM use the same commands.
 - The moving parts are sent smoothed, and flown unsmoothed, so that it changes nothing about how the aircraft fly. [More about it](docs/bus.md#moving-parts).
 - **Wingmen hear their leader.** They get the acceleration that its pilot asks for, not only the one that can be seen, and so roll into a turn together. Only
   from whoever leads the whole formation: passed on from one to the next, small corrections grow.
+- **Ships and vehicles have a library of their own, not JSBSim.** `surface/` moves a hull by its engines, propellers, rudder and flooding, and a vehicle by its gears, springs and tyres.
+  Their `talos.SurfaceUnit` differs from `talos.SmartAircraft`, because hardly an order means the same. Other aircraft see them as contacts.
+- **The manager of the ships opens its files and buses in its first cycle**, not in `registered()`. There sen holds the lock of the whole session, and opening
+  another one waits for a lock that the web server may hold while it waits for the first: sen then stood still in 5 of 36 starts on a busy computer.
+- **Real ships come from any receiver** that sends NMEA lines, and not from the service of one company, which can end. The module of NETN has AIS messages as
+  interactions, so one object carries them as events.
 - **Contacts are only seen, never touched.** The pilots get them as traffic, extrapolated to each of their steps, so every
   manoeuvre works with them unchanged. Who is too slow to fly with gets circled over, or low passes in a mock fight. The page
   and the commander read them as `talos.Contact`, so that the dead reckoning is in one place.
@@ -210,6 +217,8 @@ request GitHub runs the first part of them on a build (`test.yml`), and every en
   Losing an aircraft in a crash fails any test but the one for crashes.
 - **Survival tests** (`survival/...`) fly the same dangers from other starts and in other weather each time: the fight over Huelva, fights with
   little height, orders of every kind to every model, low over the ground, and fights in which one thing after the other breaks. Nobody may be lost. A failure names the number that repeats it.
+- **Tests of ships and vehicles** (`surface/...`): speeds, turns and stopping distances of each model against what is known of them, every failure, giving way,
+  columns, land and water, civilian traffic, and AIS lines, also broken ones.
 - **Commander tests** (`commander`) play both the fleet and the language model with stand-ins, so they are repeatable and free. They also
   cover the short orders by radio, the 3D models and how they come apart, and the predicted paths.
 - **End-to-end tests** (`e2e/...`) start the real program with the real configuration and connect from outside:
@@ -223,6 +232,8 @@ request GitHub runs the first part of them on a build (`test.yml`), and every en
   - `terrain`: the stand-in for Iris knows a mountain. An aircraft climbs over it, and the questions are counted.
   - `contacts`: a second program (`tests/guests`) publishes an aircraft, a drone, vehicles, a ship and a submarine over the
     network. The fleet finds them, flies with, over and against them, from the page too, and notices when they are gone.
+  - `surface`: ships and vehicles with all that a receiver gets of them, orders, failures, traffic and its AIS messages, and a stand-in for an AIS receiver.
+  - `surface_page`: the same from the page, with its menus, its panel and the dialog.
   - `commander`: an order goes through sen, the commander program and its client library, and comes back. Only the
     Claude API is played by a local server.
   - `radio`: a spoken order goes from the page to the aircraft and comes back as a voice, also through a stand-in for a model on this computer.
