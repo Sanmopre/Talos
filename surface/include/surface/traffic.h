@@ -10,14 +10,11 @@
 
 namespace surface {
 
-// A civilian ship with its papers. Its number does not belong to any country, so nobody takes it for a real one.
+// A civilian ship with its papers.
 struct Civilian {
     std::unique_ptr<Vessel> ship;
     AisReport papers;
 };
-
-// The papers for a ship of this model. number: 0 to 9999999.
-AisReport papersFor(const Model& model, std::uint32_t number, const std::string& name, const std::string& destination);
 
 // Civilian ships around a place: some cross it, ferries go to and fro, others fish or lie at anchor. Who leaves is replaced by somebody else.
 class Traffic {

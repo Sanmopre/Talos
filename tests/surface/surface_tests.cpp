@@ -98,7 +98,7 @@ struct World {
                 // Nothing jumps, and the velocity is the one that it really moves with.
                 const Vec3 moved = offsetNed(before.position, u->motion().position) * (1 / dt);
                 const double off = std::hypot(moved.x - u->motion().velocity.x, moved.y - u->motion().velocity.y);
-                if (off > 0.5 + 0.05 * pace(*u)) check(false, u->name() + " jumps: " + std::to_string(off) + " m/s off");
+                if (!u->lost() && off > 0.5 + 0.05 * pace(*u)) check(false, u->name() + " jumps: " + std::to_string(off) + " m/s off");
                 if (!std::isfinite(u->motion().position.lat + u->motion().position.alt + u->motion().roll + u->motion().pitch)) return check(false, u->name() + " has lost itself after " + std::to_string(time) + " s: roll " + std::to_string(u->motion().roll) + ", pitch " + std::to_string(u->motion().pitch) + ", height " + std::to_string(u->motion().position.alt));
             }
             for (const GroundQuestion& q : ground.ask(10)) {

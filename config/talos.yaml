@@ -48,7 +48,7 @@ build:
           seaState: 3 # slight. 0 is calm, 9 the worst, -1 the one that goes with the wind
         startTime: "" # the clock of this computer, or a date and time in UTC, such as "2026-06-21T10:00:00"
         recordingBus: talos.control # recordingManager, which records and plays
-        recordedBuses: [ig.result, talos.aircraft] # what a recording holds
+        recordedBuses: [ig.result, talos.aircraft, talos.surface] # what a recording holds
         recordingFolder: recordings
         controlBus: local.jsonrpc_control # controlBusName of jsonrpc, if that is set above
         # Over the Alps near Innsbruck. More can be added from the web page.
@@ -58,6 +58,33 @@ build:
           - {name: mustang, model: p51d, latitudeDeg: 47.30, longitudeDeg: 11.10, altitudeFt: 12000, headingDeg: 180, speedKt: 0, team: neutral}
           - {name: herky, model: c130, latitudeDeg: 47.35, longitudeDeg: 11.60, altitudeFt: 16000, headingDeg: 240, speedKt: 0, team: neutral}
           - {name: airbus, model: a320, latitudeDeg: 47.55, longitudeDeg: 10.60, altitudeFt: 33000, headingDeg: 135, speedKt: 0, team: neutral}
+
+  # Ships and ground vehicles: More > World > Ships and vehicles. More in docs/ships-and-vehicles.md.
+  - name: surface
+    freqHz: 60
+    imports: [rpr_fom, talos]
+    group: 3
+    objects:
+      - class: talos.SurfaceManagerImpl
+        name: surfaceManager
+        bus: talos.control # The same as for fleetManager, where the page looks for it.
+        modelFolder: models
+        coastFile: models/coast.txt # keeps the ships off the land
+        surfaceBus: talos.surface # the ships and vehicles with their instruments and commands
+        entityBus: ig.result # the same as rpr.SurfaceVessel and rpr.GroundVehicle
+        aisBus: talos.ais # aisManager, with the AIS messages of the simulated ships
+        contactBus: local.contacts # where it finds everybody else: contactBus of fleetManager
+        aircraftBus: talos.aircraft # aircraftBus of fleetManager
+        fleetBus: talos.control # the bus of fleetManager, which knows the weather
+        recordingBus: talos.control # recordingBus of fleetManager
+        terrainBus: iris.control # where Iris answers how high the ground is: the publishBus of its configuration
+        terrainQuestionsPerSecond: 200 # at most, for all together. A vehicle needs the ground every 4 m.
+        # A receiver of real AIS messages, for the real ships. It is off until somebody switches it on in the page, or below.
+        # kind: tcp connects to host and port, udp listens on port, none has no receiver. This one is the open one of the Norwegian coast.
+        aisFeed: {kind: tcp, host: 153.44.253.27, port: 5631}
+        startAisArea: {on: false, latitudeDeg: 59.0, longitudeDeg: 10.5, radiusKm: 50}
+        startTraffic: {latitudeDeg: 0, longitudeDeg: 0, radiusKm: 0, ships: 0} # simulated civilian ships
+        scenario: []
 
   - name: ground
     freqHz: 10

@@ -378,8 +378,12 @@ void Vessel::move(double dt, Surroundings& around)
 
     // The land: by the ground that Iris knows, or else by the coasts.
     const GeoPoint bow = moved(motion_.position, {0.45 * length * c, 0.45 * length * s, 0});
-    around.ground.need(motion_.position, 0);
-    around.ground.need(bow, 2);
+    // Often near the coast. Out at sea only for the level of the water.
+    if ((untilSound_ -= dt) <= 0) {
+        untilSound_ = around.coast.away(bow, 3000) < 3000 || around.coast.empty() ? clamp(8 / std::max(0.1, std::abs(u_)), 0.5, 10) : 10 + 5 * random();
+        around.ground.need(motion_.position, 1);
+        around.ground.need(bow, 2);
+    }
     const Soil below = around.ground.soil(bow);
     const std::optional<double> height = around.ground.height(bow);
     const bool land = below != Soil::unknown ? below != Soil::water && height && levelKnown_ && *height > level_ + 0.5

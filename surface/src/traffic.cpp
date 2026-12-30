@@ -31,22 +31,6 @@ double share(int type)
 
 } // namespace
 
-AisReport papersFor(const Model& m, std::uint32_t number, const std::string& name, const std::string& destination)
-{
-    AisReport p;
-    p.mmsi = 790000000u + number % 10000000u; // 790 to 799 belong to nobody
-    p.name = name;
-    p.callsign = "TLS" + std::to_string(1000 + number % 9000);
-    p.type = m.ship.aisType;
-    p.bow = std::round(0.8 * m.length);
-    p.stern = std::max(1.0, std::round(0.2 * m.length));
-    p.port = std::floor(0.5 * m.beam);
-    p.starboard = std::ceil(0.5 * m.beam);
-    p.draught = m.ship.draught;
-    if (!destination.empty()) p.destination = destination;
-    return p;
-}
-
 Traffic::Traffic(const std::vector<Model>& models, std::uint32_t seed) : seed_(seed * 2654435761u + 1)
 {
     std::copy_if(models.begin(), models.end(), std::back_inserter(models_), [](const Model& m) { return m.vessel && share(m.ship.aisType) > 0; });

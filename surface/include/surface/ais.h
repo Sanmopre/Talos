@@ -39,6 +39,10 @@ private:
     std::size_t errors_ = 0;
 };
 
+// The papers of a simulated ship of this model. Its number does not belong to any country, so nobody takes it for a real one.
+// number: 0 to 9999999
+AisReport papersFor(const Model& model, std::uint32_t number, const std::string& name, const std::string& destination);
+
 // "Cargo ship" and so on for an AIS type.
 std::string aisKind(int type);
 

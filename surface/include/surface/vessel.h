@@ -56,6 +56,7 @@ private:
     std::vector<Drive> drives_;
     std::vector<Compartment> compartments_;
     Advice advice_;
+    double untilSound_ = 0;     // s until it asks for the ground below again
     double untilLook_ = 0;      // s until the watch looks around again
     double u_ = 0, v_ = 0, r_ = 0; // m/s ahead and to starboard, rad/s
     double order_ = 0, trim_ = 0; // of the shafts, and what the governor adds

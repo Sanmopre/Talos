@@ -1,0 +1,304 @@
+import "stl/talos/types.stl"
+
+package talos;
+
+// Ships and ground vehicles. Positions are in degrees, speeds in knots, headings are true.
+
+enum SurfaceKind : u8
+{
+  ship,
+  vehicle
+}
+
+// What can go wrong with a ship or a vehicle.
+enum SurfaceFailure : u8
+{
+  engineFailure,  // it stops for good; on a ship the engines of one shaft
+  engineFire,     // the engine is lost, and the crew puts the fire out after a while
+  fuelLeak,
+  steeringStuck,
+  powerLoss,      // no electricity; a ship starts its generators again after a while
+  flooding,       // a hole in the hull; the crew closes one, but not many
+  trackLost,      // or a flat tyre
+  coolantLeak,    // the engine gets too hot after a while
+  brakeFailure
+}
+sequence<SurfaceFailure> SurfaceFailureList;
+
+struct SurfaceTrouble
+{
+  failure : SurfaceFailure,
+  engine  : u32,  // which one, from 1, or 0 if it is not about one
+  burning : bool
+}
+sequence<SurfaceTrouble> SurfaceTroubleList;
+
+enum SurfaceLights : u8
+{
+  off,
+  normal,
+  blackout  // the small ones that are hard to see from far away; vehicles only
+}
+
+// What a model of a ship or a vehicle can do.
+struct SurfaceModel
+{
+  id            : string,  // the name to make one with, such as "frigate"
+  name          : string,
+  category      : string,
+  shape         : string,  // which 3D model the web page shows
+  kind          : SurfaceKind,
+  maxSpeedKt    : f64,
+  cruiseSpeedKt : f64,
+  lengthM       : f64,
+  beamM         : f64,
+  heightM       : f64,
+  engines       : u32,     // of a ship the shafts
+  swims         : bool,
+  turret        : bool,    // with a gun that can be pointed
+  hatch         : bool,    // that can be opened
+  failures      : SurfaceFailureList
+}
+sequence<SurfaceModel> SurfaceModelList;
+
+struct SurfacePoint
+{
+  latitudeDeg  : f64,
+  longitudeDeg : f64
+}
+sequence<SurfacePoint> SurfaceRoute;
+
+// Where a ship or a vehicle starts.
+struct SurfaceStart
+{
+  name         : string,  // unique, without spaces
+  model        : string,
+  latitudeDeg  : f64,
+  longitudeDeg : f64,
+  headingDeg   : f64,
+  speedKt      : f64,     // ships only: they can appear under way
+  team         : Team
+}
+sequence<SurfaceStart> SurfaceStartList;
+
+// Where it is and how it lies there.
+struct SurfaceTrack
+{
+  latitudeDeg  : f64,
+  longitudeDeg : f64,
+  altitudeFt   : f64,
+  headingDeg   : f64,
+  pitchDeg     : f64,
+  rollDeg      : f64,
+  speedKt      : f64,  // over the ground
+  turretDeg    : f64,  // from the bow to the right
+  gunDeg       : f64   // up
+}
+
+// What the crew is busy with.
+struct SurfaceDuty
+{
+  task             : string,
+  phase            : string,
+  leader           : string,  // whom it follows, or empty
+  avoiding         : string,  // whom it keeps clear of, "land", or empty
+  targetHeadingDeg : f64,
+  targetSpeedKt    : f64,
+  route            : SurfaceRoute,
+  nextPoint        : u32,
+  lights           : SurfaceLights,
+  hatchOpen        : bool,
+  ais              : bool,    // whether it tells the others about itself
+  fuelPercent      : f64,
+  damagePercent    : f64
+}
+
+enum GaugeLevel : u8
+{
+  good,
+  off,
+  warning,
+  alarm
+}
+
+// One number of one of the systems on board.
+struct SystemGauge
+{
+  system : string,
+  name   : string,
+  value  : f64,
+  unit   : string,
+  level  : GaugeLevel
+}
+sequence<SystemGauge> SystemGaugeList;
+
+// A ship or a ground vehicle with its crew. Its rpr.SurfaceVessel or rpr.GroundVehicle, with the same name, is on the entity bus.
+class SurfaceUnit
+{
+  var model    : SurfaceModel [static_no_config];
+  var team     : Team         [static_no_config];
+  var track    : SurfaceTrack;
+  var duty     : SurfaceDuty        [confirmed];
+  var gauges   : SystemGaugeList    [confirmed];
+  var troubles : SurfaceTroubleList [confirmed];
+
+  // Go this way. Also ends any other task, as do the orders below it.
+  // @param speedKt 0 keeps the speed
+  fn steer(headingDeg : f64, speedKt : f64) -> Reply;
+
+  // Change speed, without ending the task.
+  fn setSpeed(speedKt : f64) -> Reply;
+
+  // Go along these points and stay at the last one.
+  // @param repeat start again after the last one instead
+  fn followRoute(route : SurfaceRoute, repeat : bool) -> Reply;
+
+  // Follow another ship or vehicle. Behind a vehicle it drives in the same tracks.
+  // @param leader its name, or the one of a contact
+  // @param rightM metres to its right; negative is to its left
+  fn follow(leader : string, rightM : f64, behindM : f64) -> Reply;
+
+  // Go to a place and stay there.
+  fn holdPosition(latitudeDeg : f64, longitudeDeg : f64) -> Reply;
+
+  // Stop and let go the anchor. Any order to go somewhere weighs it again.
+  fn anchor() -> Reply;
+
+  fn stop() -> Reply;
+
+  // Turn the turret to a true bearing, where it stays however the hull turns. It is only there to be seen: it does not fire.
+  fn aim(bearingDeg : f64, elevationDeg : f64) -> Reply;
+
+  // Turn the turret to the front again.
+  fn stow() -> Reply;
+
+  fn setLights(lights : SurfaceLights) -> Reply;
+  fn openHatch(open : bool) -> Reply;
+
+  // Whether a ship tells the others about itself by AIS. Naval ships often do not.
+  fn setAis(on : bool) -> Reply;
+
+  // Let something break. The crew notices it and copes with it as well as it can.
+  // @param failure one of the failures of its model
+  // @param engine which one, from 1; 0 for the first one that runs
+  fn fail(failure : SurfaceFailure, engine : u32) -> Reply;
+
+  // Make everything work again, with fuel for a while.
+  fn repair() -> Reply;
+
+  // Something worth telling.
+  event news(text : string) [confirmed];
+}
+
+// What a ship says about itself by AIS. Numbers that it did not tell are 0, texts empty.
+struct AisData
+{
+  mmsi        : u32,
+  name        : string,
+  callsign    : string,
+  imo         : u32,
+  shipType    : u32,     // as AIS has it: 30 fishing, 60 to 69 passengers, 70 to 79 cargo, 80 to 89 tanker ...
+  kind        : string,  // the same in words
+  shape       : string,  // which 3D model the web page shows
+  destination : string,
+  status      : u32,     // 0 under way, 1 at anchor, 5 moored, 7 fishing, 8 sailing, 15 not known ...
+  lengthM     : f64,
+  beamM       : f64,
+  draughtM    : f64,
+  real        : bool     // whether an AIS receiver heard it; otherwise it is simulated
+}
+
+// A civilian ship, simulated or heard by an AIS receiver. Its rpr.SurfaceVessel, with the same name, is on the entity bus.
+class AisShip
+{
+  var data : AisData [confirmed];
+}
+
+// How much simulated traffic there is at sea, and where.
+struct ShipTraffic
+{
+  latitudeDeg  : f64,
+  longitudeDeg : f64,
+  radiusKm     : f64,
+  ships        : u32  // 0 for none
+}
+
+// Where the lines of an AIS receiver come from (NMEA 0183, !AIVDM).
+enum AisFeedKind : u8
+{
+  none,
+  tcp,  // TALOS connects to this address
+  udp   // the receiver sends to this port of this computer
+}
+
+struct AisFeed
+{
+  kind : AisFeedKind,
+  host : string,
+  port : u32
+}
+
+// Which ships of the AIS receiver to show.
+struct AisArea
+{
+  on           : bool,
+  latitudeDeg  : f64,
+  longitudeDeg : f64,
+  radiusKm     : f64
+}
+
+struct AisStatus
+{
+  connected : bool,
+  problem   : string,  // why not, or empty
+  messages  : u32,     // in the last second
+  ships     : u32      // of the receiver that are shown
+}
+
+// Simulates ships and ground vehicles, and shows the ships that an AIS receiver hears. While a recording plays it waits, like the fleet.
+class SurfaceManager
+{
+  // Folder with vessels/ and vehicles/, the models.
+  var modelFolder  : string [static];
+  // The coasts of the world, which keep the ships off the land.
+  var coastFile    : string [static];
+  // Publishes the ships and vehicles here as talos.SurfaceUnit, and civilian ships as talos.AisShip.
+  var surfaceBus   : string [static];
+  // Publishes them here as rpr.SurfaceVessel and rpr.GroundVehicle.
+  var entityBus    : string [static];
+  // Publishes aisManager here, whose events are the AIS messages of the simulated ships.
+  var aisBus       : string [static];
+  // Finds everybody else here: the talos.Contact of fleetManager, on its contactBus.
+  var contactBus   : string [static];
+  // Finds the aircraft here, as no name can be there twice: the aircraftBus of fleetManager.
+  var aircraftBus  : string [static];
+  // Finds the talos.FleetManager here, which knows the weather.
+  var fleetBus     : string [static];
+  // Finds the talos.RecordingManager here.
+  var recordingBus : string [static];
+  // Finds the RequestManager of Iris here, which knows the height of the ground and what it is made of.
+  var terrainBus   : string [static];
+  // The most questions about the ground that Iris gets in a second, from all ships and vehicles together. 0 for none: the ground is flat.
+  var terrainQuestionsPerSecond : f64 [static];
+  // An AIS receiver. Only used once setAisArea has switched it on, or startAisArea.
+  var aisFeed      : AisFeed [static];
+  // To begin with.
+  var startAisArea : AisArea [static];
+  var startTraffic : ShipTraffic [static];
+  var scenario     : SurfaceStartList [static];
+
+  var models    : SurfaceModelList [static_no_config];
+  var traffic   : ShipTraffic [confirmed];
+  var aisArea   : AisArea     [confirmed];
+  var aisStatus : AisStatus   [confirmed];
+
+  fn spawn(start : SurfaceStart) -> Reply;
+  fn remove(name : string) -> Reply;
+  // Civilian ships around a place, up to 150. Who leaves it is replaced by somebody else.
+  fn setTraffic(traffic : ShipTraffic) -> Reply;
+  // Show the real ships around a place, or stop it.
+  fn setAisArea(area : AisArea) -> Reply;
+
+  // Something worth telling that is not about one that is there.
+  event news(text : string) [confirmed];
+}
