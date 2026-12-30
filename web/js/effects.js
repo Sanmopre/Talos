@@ -1,5 +1,6 @@
 // What makes the page look like the operations room of a film. Every effect shows something that is really there: where the camera flies,
 // what an aircraft does, what has just happened, what is broken. One switch turns all of it off.
+import { breakdownsOf, dutyOf, speedOf } from './surface_orders.js';
 import { colour, font as FONT } from '../vendor/talos-style/tokens.js';
 import { kindOf, troublesOf } from './catalog.js';
 import { placeText } from './chart.js';
@@ -328,15 +329,16 @@ export class Effects {
     // What the card says, typed in letter by letter.
     #fill(lock, who, now, age) {
         if (!lock.rows.length || now - lock.read > 200) {
-            const { instruments: i, model, mission } = who;
+            const { instruments: i, model, mission, duty } = who, ship = this.#app.fleet.ships.get(who.name);
             lock.read = now;
             lock.rows = [
-                ['', who.name], ['', model?.name ?? [kindOf(who), who.source].filter(Boolean).join(', ')],
-                ['Altitude', `${Math.round(i.altitudeFt).toLocaleString('en')} ft`],
-                ['Speed', `${Math.round(i.speedKt)} kt${i.mach === undefined ? '' : `   M ${i.mach.toFixed(2)}`}`],
+                ['', ship?.name || who.name], ['', model?.name ?? ship?.kind ?? [kindOf(who), who.source].filter(Boolean).join(', ')],
+                ...(duty || ship ? [] : [['Altitude', `${Math.round(i.altitudeFt).toLocaleString('en')} ft`]]),
+                ['Speed', duty ? speedOf(who) : `${Math.round(i.speedKt)} kt${i.mach === undefined ? '' : `   M ${i.mach.toFixed(2)}`}`],
                 ['Heading', `${String(Math.round(i.headingDeg) % 360).padStart(3, '0')}°`],
-                ...(model ? [['Fuel', model.engines ? `${Math.round(i.fuelPercent)} %` : 'None'], ['Task', [mission?.task, mission?.phase].filter(Boolean).join(': ') || 'None']] : []),
-                ...troublesOf(who.model ? who : { model: {} }).map(text => ['Trouble', text]),
+                ...(ship ? [['Length', ship.lengthM ? `${Math.round(ship.lengthM)} m` : ''], ['Bound for', ship.destination]].filter(([, text]) => text) : []),
+                ...(duty ? [['Fuel', `${Math.round(duty.fuelPercent)} %`], ['Task', dutyOf(who)]] : model ? [['Fuel', model.engines ? `${Math.round(i.fuelPercent)} %` : 'None'], ['Task', [mission?.task, mission?.phase].filter(Boolean).join(': ') || 'None']] : []),
+                ...(duty ? breakdownsOf(who) : troublesOf(model ? who : { model: {} })).map(text => ['Trouble', text]),
             ];
         }
         const letters = Math.max(0, ((age - LOCKING - 0.3) * 1000) / TYPING);

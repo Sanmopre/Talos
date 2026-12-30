@@ -1,6 +1,7 @@
 // What the commander can do: the same commands that the web page has, but for several aircraft at a time.
 import { DISPLAYS, EXERCISES, FIGURES, FORMATIONS, SEARCHES, FAILURES, SMOKES, TACTICS, TEAM_TACTICS, kindOf, places, teamOrder, troublesOf } from '../web/js/catalog.js';
-import { distanceBetween, pointFrom } from '../web/js/fleet.js';
+import { bearingTo, distanceBetween, pointFrom } from '../web/js/fleet.js';
+import { BREAKDOWNS, breakdownsOf, dutyOf } from '../web/js/surface_orders.js';
 import { CLOUDS, DAY_TIMES, PRECIPITATIONS, SKIES, dateText, skyOver, skyText, sunTime } from '../web/js/skies.js';
 
 const text = description => ({ type: 'string', description });
@@ -10,6 +11,7 @@ const list = (items, description) => ({ type: 'array', items, description, minIt
 const object = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 
 const aircraft = list({ type: 'string' }, 'Names of the aircraft that get the command.');
+const units = list({ type: 'string' }, 'Names of the ships and vehicles of ours that get the command.');
 const side = one(['shortest', 'left', 'right'], 'Which way round to turn. The shortest way when left out.');
 const point = {
     latitude: num('Degrees north.', -89, 89),
@@ -81,6 +83,20 @@ export const TOOLS = [
     tool('add_aircraft', 'Puts a new aircraft in the air, already flying, or with an airport on its runway, or about to land there.',
         object({ name: text('Unique, letters, digits and _, starting with a letter.'), model: text('One of the model ids in the picture.'), ...point, altitude_ft: altitude, heading_deg: num('True heading. 0 when left out.', 0, 360), airport: text('Its code or its name. Then no point, altitude or heading is needed.'), runway, about_to_land: { type: 'boolean', description: 'In the air before the runway rather than standing on it.' }, team: one(['neutral', 'blue', 'red'], 'neutral when left out.') }, ['name', 'model'])),
     tool('remove_aircraft', 'Takes aircraft out of the simulation. Only when the order asks for it.', object({ aircraft }, ['aircraft'])),
+    tool('add_unit', 'Puts a new ship on the water or a new ground vehicle on land.',
+        object({ name: text('Unique, letters, digits and _, starting with a letter.'), model: text('One of the models of ships and vehicles in the picture.'), ...point, heading_deg: num('True heading. 0 when left out.', 0, 360), speed_kt: num('Of a ship that is under way already. 0 when left out.', 0, 60), team: one(['neutral', 'blue', 'red']) }, ['name', 'model'])),
+    tool('move_unit', 'Moves ships and vehicles of ours: to a heading or a new speed, along points, to a place where they stay, behind another one, or to a stop. anchor is for ships. Several ones that go to the same place or follow the same leader get places of their own.',
+        object({
+            units, how: one(['steer', 'speed', 'route', 'go_to', 'follow', 'stop', 'anchor']), heading_deg: num('For steer.', 0, 360), speed_kt: num('For steer and speed. 1 kt is 1.85 km/h.', 0, 60),
+            points: list(object(point), 'For route.'), repeat: { type: 'boolean', description: 'For route: again and again.' }, ...point, leader: text('For follow: a ship or vehicle, also a contact.'), distance_m: num('For follow. 600 for ships and 40 for vehicles when left out.', 10, 20000),
+        }, ['units', 'how'])),
+    tool('equip_unit', 'Everything else on board of ships and vehicles of ours: turn the turret to a bearing or towards somebody, which is only there to be seen and does not fire, put it to the front, lights, hatch, AIS, a failure, or a repair. A failure only when the order asks for it.',
+        object({
+            units, what: one(['aim', 'stow', 'lights', 'blackout', 'no_lights', 'open_hatch', 'close_hatch', 'ais_on', 'ais_off', 'fail', 'repair']), bearing_deg: num('For aim: true bearing.', 0, 360), towards: text('For aim, instead of a bearing: the name of anybody.'),
+            failure: one(Object.keys(BREAKDOWNS), 'For fail.'),
+        }, ['units', 'what'])),
+    tool('remove_unit', 'Takes ships and vehicles of ours out of the simulation. Only when the order asks for it.', object({ units }, ['units'])),
+    tool('ship_traffic', 'Lets simulated civilian ships sail around a point. 0 takes them away.', object({ ...point, ships: num('', 0, 150), radius_km: num('40 when left out.', 1, 500) }, ['ships'])),
     tool('set_weather', 'Changes the weather for everyone. Only what is given changes. The aircraft feel wind and turbulence; the rest is only seen, in the image generator Iris. A kind of weather comes first, and the other values change it.',
         object({
             kind: one(Object.keys(SKIES), 'Sets clouds, rain, snow, hail, visibility and fog together; storm also wind and turbulence.'),
@@ -160,7 +176,7 @@ export function wrong(schema, value, where = 'input') {
     }
 }
 
-const MOST_CONTACTS = 100;
+const MOST_CONTACTS = 100, MOST_SHIPS = 10;
 const near = (value, digits = 0) => Number(value.toFixed(digits));
 
 // What a call of set_weather changes, in the words of the bus.
@@ -184,15 +200,31 @@ export function picture(fleet) {
             on_ground: m.onGround || undefined, runway: m.runway || undefined, broken: a.troubles?.length ? troublesOf(a) : undefined, task: m.phase ? `${m.task}, ${m.phase}` : m.task,
         });
     });
-    return `Weather: wind from ${near(windFromDeg)} at ${near(windKt)} kt, turbulence ${turbulence}${sky && `, ${sky}`}\nTime: ${dateText(fleet.dayTime.unixSeconds)}${fleet.dayTime.frozen ? ', stands still' : ''}\nAircraft (${lines.length}):\n${lines.join('\n')}${contactsText(fleet)}`;
+    return `Weather: wind from ${near(windFromDeg)} at ${near(windKt)} kt, turbulence ${turbulence}${sky && `, ${sky}`}\nTime: ${dateText(fleet.dayTime.unixSeconds)}${fleet.dayTime.frozen ? ', stands still' : ''}\nAircraft (${lines.length}):\n${lines.join('\n')}${surfaceText(fleet)}${contactsText(fleet)}`;
+}
+
+// Our ships and vehicles, and how many civilian ships there are.
+function surfaceText({ surface, ships, sea }) {
+    if (!sea?.models) return '';
+    const lines = [...surface.values()].map(u => JSON.stringify({
+        name: u.name, team: u.team, model: u.model.id, lat: near(u.instruments.latitudeDeg, 4), lon: near(u.instruments.longitudeDeg, 4), heading: near(u.instruments.headingDeg), speed_kt: near(u.instruments.speedKt, 1),
+        fuel_percent: near(u.duty.fuelPercent), damage_percent: near(u.duty.damagePercent) || undefined, broken: u.troubles?.length ? breakdownsOf(u) : undefined, task: dutyOf(u),
+    }));
+    return [
+        `\nModels of ships and vehicles: ${sea.models.map(m => `${m.id} (${m.name}, up to ${near(m.maxSpeedKt)} kt)`).join(', ')}`,
+        lines.length && `Ships and vehicles of ours (${lines.length}):\n${lines.join('\n')}`, ships.size && `Civilian ships: ${ships.size}. The nearest are among the contacts.`,
+    ].filter(Boolean).join('\n');
 }
 
 // The platforms of other programs. If there are very many, the ones closest to our aircraft.
 function contactsText(fleet) {
-    if (!fleet.others.length) return '';
+    const strangers = fleet.others.filter(c => !fleet.surface?.has(c.name));
+    if (!strangers.length) return '';
     const at = ({ instruments: i }) => ({ lat: i.latitudeDeg, lon: i.longitudeDeg });
-    const ours = [...fleet.aircraft.values()].map(at);
-    const closest = fleet.others.map(c => [Math.min(...ours.map(a => distanceBetween(a, at(c)))), c]).sort(([a], [b]) => a - b).slice(0, MOST_CONTACTS);
+    const ours = [...fleet.aircraft.values(), ...(fleet.surface?.values() ?? [])].map(at);
+    // Of the civilian ships only a few, as there can be very many.
+    let civil = 0;
+    const closest = strangers.map(c => [Math.min(...ours.map(a => distanceBetween(a, at(c)))), c]).sort(([a], [b]) => a - b).filter(([, c]) => !fleet.ships?.has(c.name) || ++civil <= MOST_SHIPS).slice(0, MOST_CONTACTS);
     const lines = closest.map(([, c]) => {
         const i = c.instruments;
         return JSON.stringify({
@@ -200,7 +232,7 @@ function contactsText(fleet) {
             altitude_ft: near(i.altitudeFt), heading: near(i.headingDeg), ground_speed_kt: near(i.speedKt),
         });
     });
-    return `\nContacts of other programs (${lines.length} of ${fleet.others.length}):\n${lines.join('\n')}`;
+    return `\nContacts of other programs (${lines.length} of ${strangers.length}):\n${lines.join('\n')}`;
 }
 
 export function modelsText(fleet) {
@@ -221,6 +253,11 @@ export async function carryOut(fleet, name, given, wait, heard = [], order = 0) 
     const known = names => {
         const missing = names.filter(n => !fleet.aircraft.has(n));
         if (missing.length) throw new Mistake(`there is no aircraft ${missing.join(', ')}; there are ${[...fleet.aircraft.keys()].join(', ') || 'none'}`);
+        return names;
+    };
+    const knownUnits = names => {
+        const missing = names.filter(n => !fleet.surface?.has(n));
+        if (missing.length) throw new Mistake(`there is no ship or vehicle ${missing.join(', ')} of ours; there are ${[...fleet.surface?.keys() ?? []].join(', ') || 'none'}`);
         return names;
     };
     // For those who are followed or watched, which can be contacts too.
@@ -250,6 +287,13 @@ export async function carryOut(fleet, name, given, wait, heard = [], order = 0) 
         })));
     };
     const who = input.aircraft ? known(input.aircraft) : [];
+    const tellUnits = async (names, method, args) => {
+        answers.push(...await Promise.all(names.map(async (n, i) => {
+            const reply = await fleet.orderUnit(n, method, ...(typeof args === 'function' ? args(n, i) : args));
+            heard.push({ name: n, ...reply });
+            return `${n}: ${reply.accepted ? reply.message : `REFUSED, ${reply.message}`}`;
+        })));
+    };
     // Several aircraft over the same place: one above the other.
     const apart = async () => {
         if (who.length < 2) return;
@@ -404,6 +448,62 @@ export async function carryOut(fleet, name, given, wait, heard = [], order = 0) 
     case 'remove_aircraft':
         for (const n of who) answers.push(`${n}: ${(await fleet.remove(n)).message}`);
         break;
+    case 'add_unit': {
+        const at = place(input), reply = await fleet.spawnUnit({ name: input.name, model: input.model, latitudeDeg: at.lat, longitudeDeg: at.lon, headingDeg: input.heading_deg ?? 0, speedKt: input.speed_kt ?? 0, team: input.team ?? 'neutral' });
+        if (!reply.accepted) throw new Mistake(reply.message);
+        await fleet.until(() => fleet.surface.has(input.name), 5);
+        return reply.message;
+    }
+    case 'remove_unit':
+        for (const n of knownUnits(input.units)) answers.push(`${n}: ${(await fleet.askSea('remove', n)).message}`);
+        break;
+    case 'ship_traffic': {
+        const at = input.ships ? place(input) : { lat: 0, lon: 0 };
+        return (await fleet.askSea('setTraffic', { latitudeDeg: at.lat, longitudeDeg: at.lon, radiusKm: input.radius_km ?? 40, ships: Math.round(input.ships) })).message;
+    }
+    case 'move_unit': {
+        const names = knownUnits(input.units), length = n => fleet.surface.get(n).model.lengthM, needs = (value, what) => { if (value === undefined) throw new Mistake(`${input.how} needs ${what}`); return value; };
+        switch (input.how) {
+        case 'steer': await tellUnits(names, 'steer', [needs(input.heading_deg, 'heading_deg'), input.speed_kt ?? 0]); break;
+        case 'speed': await tellUnits(names, 'setSpeed', [needs(input.speed_kt, 'speed_kt')]); break;
+        case 'route': {
+            const route = needs(input.points, 'points').map(place).map(p => ({ latitudeDeg: p.lat, longitudeDeg: p.lon }));
+            await tellUnits(names, 'followRoute', [route, input.repeat ?? false]);
+            break;
+        }
+        case 'go_to': {
+            // Side by side, with room between them.
+            const at = place(input), room = 3 * Math.max(...names.map(length));
+            await tellUnits(names, 'holdPosition', (_, i) => { const p = pointFrom(at, 90, i * room); return [p.lat, p.lon]; });
+            break;
+        }
+        case 'follow': {
+            const leader = seen([needs(input.leader, 'leader')])[0], followers = names.filter(n => n !== leader);
+            // Each one behind the one before it.
+            await tellUnits(followers, 'follow', (n, i) => [i ? followers[i - 1] : leader, 0, input.distance_m ?? (fleet.surface.get(n).model.kind === 'ship' ? 600 : 40)]);
+            break;
+        }
+        default: await tellUnits(names, input.how, []);
+        }
+        break;
+    }
+    case 'equip_unit': {
+        const names = knownUnits(input.units), simple = {
+            stow: ['stow'], lights: ['setLights', 'normal'], blackout: ['setLights', 'blackout'], no_lights: ['setLights', 'off'], open_hatch: ['openHatch', true], close_hatch: ['openHatch', false],
+            ais_on: ['setAis', true], ais_off: ['setAis', false], repair: ['repair'],
+        }[input.what];
+        const at = n => { const { latitudeDeg: lat, longitudeDeg: lon } = fleet.find(n).instruments; return { lat, lon }; };
+        if (simple) await tellUnits(names, simple[0], simple.slice(1));
+        else if (input.what === 'fail') {
+            if (!input.failure) throw new Mistake('fail needs failure');
+            await tellUnits(names, 'fail', [input.failure, 0]);
+        } else {
+            if (input.towards) seen([input.towards]);
+            else if (input.bearing_deg === undefined) throw new Mistake('aim needs bearing_deg or towards');
+            await tellUnits(names, 'aim', n => [input.towards ? bearingTo(at(n), at(input.towards)) : input.bearing_deg, 0]);
+        }
+        break;
+    }
     case 'set_weather':
         return (await fleet.setWeather(weatherOf(input))).message;
     case 'set_time': {

@@ -63,7 +63,7 @@ build:
   - name: surface
     freqHz: 60
     imports: [rpr_fom, talos]
-    group: 3
+    group: 4
     objects:
       - class: talos.SurfaceManagerImpl
         name: surfaceManager

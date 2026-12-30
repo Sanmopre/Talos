@@ -131,38 +131,13 @@ public:
     {
         log_ = api.getOrCreateLogger("talos");
         if (getSurfaceBus() == getEntityBus()) throw std::runtime_error("surfaceBus and entityBus have to be different buses"); // twins with the same name
-        surfaceBus_ = api.getSource(getSurfaceBus());
-        entityBus_ = api.getSource(getEntityBus());
         const double most = getTerrainQuestionsPerSecond();
         if (!(most >= 0 && most <= 5000)) throw std::runtime_error("terrainQuestionsPerSecond of surfaceManager has to be between 0 and 5000");
-
-        shapes_ = surface::loadModels(getModelFolder());
-        coast_.load(getCoastFile());
-        traffic_.emplace(shapes_, static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
-        SurfaceModelList models;
-        for (const surface::Model& m : shapes_) models.push_back(describe(m));
-        setNextModels(models);
-
-        radio_ = std::make_shared<AisRadio>("aisManager");
-        aisBus_ = api.getSource(getAisBus()); // what is on a bus goes with the last one who holds it
-        aisBus_->add(radio_);
-
-        contacts_ = api.selectAllFrom<ContactInterface>(getContactBus());
-        aircraft_ = api.selectAllFrom<SmartAircraftInterface>(getAircraftBus());
-        fleets_ = api.selectAllFrom<FleetManagerInterface>(getFleetBus());
-        recordings_ = api.selectAllFrom<RecordingManagerInterface>(getRecordingBus());
-        requests_ = api.selectAllFrom<ig_interface::RequestManagerInterface>(getTerrainBus());
-
-        for (const SurfaceStart& start : getScenario())
-            if (const Reply reply = spawnImpl(start); !reply.accepted) throw std::runtime_error(reply.message);
-        if (getStartTraffic().ships > 0)
-            if (const Reply reply = setTrafficImpl(getStartTraffic()); !reply.accepted) throw std::runtime_error("startTraffic: " + reply.message);
-        if (getStartAisArea().on)
-            if (const Reply reply = setAisAreaImpl(getStartAisArea()); !reply.accepted) throw std::runtime_error("startAisArea: " + reply.message);
     }
 
     void update(sen::kernel::RunApi& api) override
     {
+        if (!entityBus_) return open(api);
         const sen::TimeStamp now = api.getTime();
         const double passed = time_ ? std::clamp((now - *time_).toSeconds(), 0.0, kLongestStep) : 0;
         time_ = now;
@@ -198,7 +173,7 @@ public:
 protected:
     Reply spawnImpl(const SurfaceStart& start) override
     {
-        if (away_) return {false, kAway};
+        if (const char* why = busy()) return {false, why};
         const auto model = std::find_if(shapes_.begin(), shapes_.end(), [&](const surface::Model& m) { return m.id == start.model; });
         if (model == shapes_.end()) return {false, "there is no model '" + start.model + "' of a ship or a vehicle"};
         if (!isName(start.name)) return {false, "a name begins with a letter and has only letters, digits, _ and -"};
@@ -236,7 +211,7 @@ protected:
 
     Reply removeImpl(const std::string& name) override
     {
-        if (away_) return {false, kAway};
+        if (const char* why = busy()) return {false, why};
         const auto it = units_.find(name);
         if (it == units_.end()) return {false, "there is no ship or vehicle called " + name};
         withdraw(it);
@@ -245,7 +220,7 @@ protected:
 
     Reply setTrafficImpl(const ShipTraffic& t) override
     {
-        if (away_) return {false, kAway};
+        if (const char* why = busy()) return {false, why};
         if (t.ships == 0) {
             traffic_->set({}, 0, 0);
             setNextTraffic({});
@@ -315,7 +290,7 @@ private:
         for (const auto* c : contacts_->list.getObjects())
             if (c->asObject().getName() == name) return true;
         for (const auto* a : aircraft_->list.getObjects())
-            if (a->asObject().getName() == name) return true;
+            if (a->getName() == name) return true;
         return false;
     }
 
@@ -485,6 +460,40 @@ private:
         for (auto it = dues_.begin(); it != dues_.end();) it = it->second.place < -1 ? dues_.erase(it) : std::next(it);
     }
 
+    // In the first step, not in registered(). There sen 0.7.2 holds a lock of the whole session of this object. Whoever opens another session meanwhile, such as
+    // fleetManager, and the web server, which looks at both, can then wait for each other for good: with the files read there, one of ten starts of a busy computer.
+    void open(sen::kernel::KernelApi& api)
+    {
+        shapes_ = surface::loadModels(getModelFolder());
+        coast_.load(getCoastFile());
+        traffic_.emplace(shapes_, static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
+        SurfaceModelList models;
+        for (const surface::Model& m : shapes_) models.push_back(describe(m));
+        setNextModels(models);
+
+        surfaceBus_ = api.getSource(getSurfaceBus());
+        entityBus_ = api.getSource(getEntityBus());
+        radio_ = std::make_shared<AisRadio>("aisManager");
+        aisBus_ = api.getSource(getAisBus()); // what is on a bus goes with the last one who holds it
+        aisBus_->add(radio_);
+
+        contacts_ = api.selectAllFrom<ContactInterface>(getContactBus());
+        aircraft_ = api.selectAllFrom<sen::Object>(getAircraftBus()); // only for their names: those of a recording are of no type that is known here
+        fleets_ = api.selectAllFrom<FleetManagerInterface>(getFleetBus());
+        recordings_ = api.selectAllFrom<RecordingManagerInterface>(getRecordingBus());
+        requests_ = api.selectAllFrom<ig_interface::RequestManagerInterface>(getTerrainBus());
+
+        for (const SurfaceStart& start : getScenario())
+            if (const Reply reply = spawnImpl(start); !reply.accepted) throw std::runtime_error(reply.message);
+        if (getStartTraffic().ships > 0)
+            if (const Reply reply = setTrafficImpl(getStartTraffic()); !reply.accepted) throw std::runtime_error("startTraffic: " + reply.message);
+        if (getStartAisArea().on)
+            if (const Reply reply = setAisAreaImpl(getStartAisArea()); !reply.accepted) throw std::runtime_error("startAisArea: " + reply.message);
+    }
+
+    // Why nothing can be ordered now, or nullptr.
+    const char* busy() const { return !entityBus_ ? "it is only just starting" : away_ ? kAway : nullptr; }
+
     // ---- the receiver ----
 
     const surface::Model* modelFor(const surface::AisReport& r, double length) const
@@ -555,7 +564,7 @@ private:
     std::shared_ptr<spdlog::logger> log_;
     std::shared_ptr<sen::ObjectSource> surfaceBus_, entityBus_, aisBus_;
     std::shared_ptr<sen::Subscription<ContactInterface>> contacts_;
-    std::shared_ptr<sen::Subscription<SmartAircraftInterface>> aircraft_;
+    std::shared_ptr<sen::Subscription<sen::Object>> aircraft_;
     std::shared_ptr<sen::Subscription<FleetManagerInterface>> fleets_;
     std::shared_ptr<sen::Subscription<RecordingManagerInterface>> recordings_;
     std::shared_ptr<sen::Subscription<ig_interface::RequestManagerInterface>> requests_;

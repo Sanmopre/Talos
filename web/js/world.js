@@ -851,10 +851,11 @@ export class World {
         };
         const flat = this.#flat, close = this.#planes.size > 12 && this.#seen.away > 4000;
         for (const [name, plane] of this.#planes) {
+            const its = (plane.civil && this.fleet.ships.get(name)?.name) || name; // a civilian ship goes by the name that AIS tells
             const who = this.fleet.find(name), i = who.instruments, on = this.selected.has(name) || name === this.unit, { label } = plane;
             let dx = 14, dy = -24;
             if (flat) {
-                const symbol = symbolFor(who, { chosen: on, brief: close && !on });
+                const symbol = symbolFor(who, { chosen: on, brief: (close || plane.civil) && !on, title: its });
                 if (plane.written !== symbol.key) {
                     plane.symbol = symbol.draw();
                     label.innerHTML = plane.symbol.svg;
@@ -863,7 +864,6 @@ export class World {
                 [dx, dy] = [-plane.symbol.x, -plane.symbol.y];
             } else {
                 // A civilian ship has a label only from close by.
-                const its = plane.civil ? this.fleet.ships.get(name)?.name || name : name;
                 const text = plane.civil && !on && this.#seen.away > 12000 ? '' : (close && !on) ? its : plane.low !== null ? `${its}  ${speedOf(who)}` : `${name}  ${Math.round(i.speedKt)} kt  ${Math.round(i.altitudeFt / 100) * 100} ft`;
                 if (plane.written !== text) label.textContent = plane.written = text;
             }

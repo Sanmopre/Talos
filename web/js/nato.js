@@ -43,13 +43,13 @@ export function codeOf({ model, team, kind, entityType = '' }) {
 const typeOf = ({ model, name, marking }) => (model ? model.name.split(' ').find(word => /\d/.test(word)) ?? model.name : marking && marking !== name ? marking : '');
 
 // What is written on the map for somebody: a key that changes when it has to be drawn again, and how: { svg, x, y }, with the middle of the frame at x, y.
-// brief: only with the name
-export function symbolFor(who, { chosen, brief }) {
-    const { name, instruments: i } = who, code = codeOf(who), flies = code.slice(4, 6) === AIR;
+// brief: only with the name, title: if it goes by another one
+export function symbolFor(who, { chosen, brief, title = who.name }) {
+    const { instruments: i } = who, code = codeOf(who), flies = code.slice(4, 6) === AIR;
     const direction = (Math.round(i.headingDeg / 3) * 3) % 360, moves = i.speedKt > 1;
-    const texts = brief ? {} : { type: typeOf(who), speed: `${Math.round(i.speedKt / 5) * 5} kt`, altitudeDepth: flies ? `${Math.round(i.altitudeFt / 100) * 100} ft` : '' };
+    const texts = brief ? {} : { type: typeOf(who), speed: `${i.speedKt < 40 ? Math.round(i.speedKt) : Math.round(i.speedKt / 5) * 5} kt`, altitudeDepth: flies ? `${Math.round(i.altitudeFt / 100) * 100} ft` : '' };
     const options = {
-        size: 30, standard: 'APP6', civilianColor: false, uniqueDesignation: name, ...texts, ...(moves ? { direction } : {}),
+        size: 30, standard: 'APP6', civilianColor: false, uniqueDesignation: title, ...texts, ...(moves ? { direction } : {}),
         infoSize: 42, infoColor: '#fff', infoOutlineColor: '#10181e', infoOutlineWidth: 10, ...(chosen ? { outlineColor: '#f2b84b', outlineWidth: 14 } : {}),
     };
     return {

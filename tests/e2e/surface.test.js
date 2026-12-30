@@ -3,6 +3,9 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import { distanceBetween } from '../../web/js/fleet.js';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { sleep, startSen, talkTo } from './harness.js';
 
 const SEA = { lat: 36.7, lon: -7.1 };   // off Huelva
@@ -14,7 +17,7 @@ const NMEA = [
     '!AIVDM,2,2,1,A,88888888880,2*25',
 ];
 let sen, fleet, other, receiver, feedPort;
-const entities = new Map(), messages = [];
+const entities = new Map(), messages = [], folder = mkdtempSync(join(tmpdir(), 'surface-'));
 
 before(async () => {
     receiver = createServer(socket => {
@@ -24,7 +27,7 @@ before(async () => {
     });
     await new Promise(resolve => receiver.listen(0, '127.0.0.1', resolve));
     feedPort = receiver.address().port;
-    sen = await startSen('config/talos.yaml', { edit: text => text.replace(/aisFeed: \{.*\}/, `aisFeed: {kind: tcp, host: 127.0.0.1, port: ${feedPort}}`) });
+    sen = await startSen('config/talos.yaml', { edit: text => text.replace(/aisFeed: \{.*\}/, `aisFeed: {kind: tcp, host: 127.0.0.1, port: ${feedPort}}`).replace('recordingFolder: recordings', () => `recordingFolder: '${folder}'`) });
     fleet = await sen.connect();
     other = await talkTo(sen);
     await other.watch('entities', 'SELECT rpr.Platform FROM ig.result', {
@@ -41,6 +44,7 @@ after(async () => {
     other?.close();
     receiver?.close();
     await sen?.stop();
+    rmSync(folder, { recursive: true, force: true });
 });
 
 const add = async (name, model, at, more = {}) => {
@@ -123,6 +127,28 @@ test('the real ships of an AIS receiver', async () => {
     assert.ok(Math.abs(latitudeDeg - 47.5828) < 0.001 && Math.abs(longitudeDeg + 122.3458) < 0.001, `${latitudeDeg} ${longitudeDeg}`);
     assert.ok((await fleet.askSea('setAisArea', { ...fleet.sea.aisArea, on: false })).accepted);
     await fleet.until(() => fleet.ships.size === 0 && !fleet.sea.aisStatus.connected, 10);
+});
+
+test('a recording shows them again, and then they go on', async () => {
+    const reply = await fleet.askSea('setTraffic', { latitudeDeg: SEA.lat, longitudeDeg: SEA.lon, radiusKm: 30, ships: 5 });
+    assert.ok(reply.accepted);
+    await fleet.until(() => fleet.ships.size === 5, 10);
+    assert.ok((await fleet.record()).accepted);
+    await sleep(2);
+    assert.ok((await fleet.stopRecorder()).accepted);
+    await fleet.until(() => fleet.recorder.state === 'idle');
+    await sleep(1); // until it is written
+    const before = place('navarra'), played = await fleet.play(fleet.recorder.path);
+    assert.ok(played.accepted, played.message);
+    await fleet.until(() => fleet.recorder.state === 'playing');
+    await fleet.until(() => fleet.surface.has('navarra') && fleet.ships.size === 5 && fleet.contacts.has('navarra'), 10);
+    assert.ok(distanceBetween(before, place('navarra')) < 100);
+    assert.match((await add('late', 'tug', SEA)).message, /recording/);
+    await fleet.until(() => fleet.recorder.state === 'idle', 15);
+    await fleet.until(() => fleet.surface.has('navarra') && fleet.surface.has('leo') && fleet.ships.size === 5, 10);
+    await sleep(1);
+    await say('navarra', 'setSpeed', 10);
+    assert.ok((await fleet.askSea('setTraffic', { ...fleet.sea.traffic, ships: 0 })).accepted);
 });
 
 test('they are taken away', async () => {

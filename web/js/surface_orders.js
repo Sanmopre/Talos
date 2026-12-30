@@ -24,7 +24,7 @@ export const breakdownsOf = ({ troubles = [], model }) => troubles.map(({ failur
 const KMH = 1.852;
 const slow = unit => unit.kind === 'groundVehicle';
 export const speedOf = unit => (slow(unit) ? `${Math.round(unit.instruments.speedKt * KMH)} km/h` : `${Math.round(unit.instruments.speedKt)} kt`);
-export const dutyOf = ({ duty }) => [duty.phase ? `${duty.task}: ${duty.phase}` : duty.task, duty.leader && `with ${duty.leader}`, duty.avoiding && `avoiding ${duty.avoiding}`].filter(Boolean).join(', ');
+export const dutyOf = ({ duty }) => [!duty.phase ? duty.task : duty.phase.includes(duty.task) ? duty.phase : `${duty.task}: ${duty.phase}`, duty.leader && `with ${duty.leader}`, duty.avoiding && `avoiding ${duty.avoiding}`].filter(Boolean).join(', ');
 
 export function unitOrders(app, name) {
     const unit = app.fleet.surface.get(name);
