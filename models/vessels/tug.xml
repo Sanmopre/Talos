@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<vessel name="Harbour tug" category="Tug" shape="tug" dis="1.3.0.83.3.0.0">
+  <size length-m="30" beam-m="11" height-m="18"/>
+  <hull displacement-t="640" draught-m="4.8" freeboard-m="1.8" roll-period-s="5.5" metacentric-height-m="1.8"/>
+  <propulsion kind="diesel" max-speed-kt="13.5" cruise-speed-kt="10" shafts="2" engine-kw="1900" fuel-t="120" shaft-rpm="230"/>
+  <steering tactical-diameter-lengths="2" rudder-rate-deg-s="9"/>
+  <electrics generators="2" generator-kw="120" load-kw="70"/>
+  <safety compartments="5" pumps-m3-h="600" ais-type="52"/>
+</vessel>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  The AIS messages of ships, as events of a sen object.
+
+  NETN-AIS sends the reports of ships as interactions, which sen has no direct equivalent for. This module declares a class that
+  carries them; ../mapping.xml says which ones. Whoever simulates ships publishes one object of it. It is made like Iris' own
+  base.MunitionEventSource, but Iris does not know it: it gets the ships as rpr.SurfaceVessel.
+-->
+<objectModel xsi:schemaLocation="http://standards.ieee.org/IEEE1516-2010 http://standards.ieee.org/downloads/1516/1516.2-2010/IEEE1516-DIF-2010.xsd" xmlns="http://standards.ieee.org/IEEE1516-2010" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <modelIdentification>
+        <name>Ais</name>
+        <type>FOM</type>
+        <version>1.0</version>
+        <modificationDate>2026-12-30</modificationDate>
+        <securityClassification>unclassified</securityClassification>
+        <purpose>Event source for the AIS messages of NETN-AIS.</purpose>
+        <applicationDomain>Real-time simulation</applicationDomain>
+        <description>Object class that publishes AIS messages as sen events.</description>
+        <useLimitation></useLimitation>
+        <useHistory>1.0 - Written for TALOS.</useHistory>
+        <reference>
+            <type>Dependency</type>
+            <identification>NETN-AIS</identification>
+        </reference>
+        <other>Part of TALOS (https://github.com/Sanmopre/sen-jsbsim).</other>
+    </modelIdentification>
+    <objects>
+        <objectClass>
+            <name>HLAobjectRoot</name>
+            <objectClass>
+                <name>AisEventSource</name>
+                <sharing>PublishSubscribe</sharing>
+                <semantics>Publishes the AIS messages of ships as events.</semantics>
+            </objectClass>
+        </objectClass>
+    </objects>
+</objectModel>

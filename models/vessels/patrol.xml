@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<vessel name="Serviola patrol ship" category="Patrol ship" shape="patrol" dis="1.3.198.7.2.1.0">
+  <size length-m="68.7" beam-m="10.4" height-m="20"/>
+  <turret rate-deg-s="24" lowest-deg="-10" highest-deg="60"/>
+  <hull displacement-t="1147" draught-m="3.4" freeboard-m="3.6" roll-period-s="7.5" metacentric-height-m="0.9"/>
+  <propulsion kind="diesel" max-speed-kt="19" cruise-speed-kt="13" shafts="2" engine-kw="2800" fuel-t="247" shaft-rpm="280"/>
+  <steering tactical-diameter-lengths="4" rudder-rate-deg-s="4.6"/>
+  <electrics generators="3" generator-kw="192" load-kw="180"/>
+  <safety compartments="8" pumps-m3-h="250" ais-type="35"/>
+</vessel>

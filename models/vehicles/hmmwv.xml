@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<vehicle name="HMMWV" category="Light vehicle" shape="offroad" dis="1.1.225.6.1.0.0">
+  <size length-m="4.6" beam-m="2.16" height-m="1.83"/>
+  <body mass-kg="3500" wheelbase-m="3.3" track-m="1.82" centre-of-mass-m="0.85" spring-hz="1.5" drag-area-m2="3"/>
+  <drive kind="wheels" engine="diesel" power-kw="142" torque-nm="515" idle-rpm="700" rated-rpm="3200" max-rpm="3600" gears="2.48 1.48 1.0 0.75" final-drive="5.24" wheel-radius-m="0.46" fuel-kg="80"/>
+  <limits road-kmh="113" field-kmh="60" slope-deg="31" braking-m-s2="6" turning-radius-m="7.6"/>
+</vehicle>

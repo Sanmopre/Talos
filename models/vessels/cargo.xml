@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<vessel name="General cargo ship" category="Cargo ship" shape="cargo" dis="1.3.0.81.1.0.0">
+  <size length-m="119" beam-m="18" height-m="30"/>
+  <hull displacement-t="12500" draught-m="7.2" freeboard-m="3.8" roll-period-s="12" metacentric-height-m="1.0"/>
+  <propulsion kind="diesel" max-speed-kt="15" cruise-speed-kt="13" shafts="1" engine-kw="4400" engine-kg-kwh="0.18" fuel-t="650" shaft-rpm="150"/>
+  <steering tactical-diameter-lengths="3.8" rudder-rate-deg-s="2.6" bow-thruster-kn="80"/>
+  <electrics generators="3" generator-kw="400" load-kw="330"/>
+  <safety compartments="7" pumps-m3-h="400" ais-type="70"/>
+</vessel>

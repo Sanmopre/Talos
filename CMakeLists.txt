@@ -18,6 +18,7 @@ set(BUILD_PYTHON_MODULE OFF CACHE BOOL "" FORCE)
 add_subdirectory(submodules/jsbsim EXCLUDE_FROM_ALL)
 
 add_subdirectory(flight)
+add_subdirectory(surface)
 
 add_executable(tune tools/tune.cpp)
 target_link_libraries(tune PRIVATE flight)

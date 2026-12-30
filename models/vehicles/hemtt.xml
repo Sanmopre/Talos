@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<vehicle name="HEMTT cargo truck" category="Truck" shape="truck" dis="1.1.225.7.19.0.0">
+  <size length-m="10.2" beam-m="2.44" height-m="2.85"/>
+  <body mass-kg="28000" wheelbase-m="5.3" track-m="2.0" centre-of-mass-m="1.35" spring-hz="1.4" drag-area-m2="7"/>
+  <drive kind="wheels" engine="diesel" power-kw="332" torque-nm="1970" idle-rpm="600" rated-rpm="2000" max-rpm="2300" gears="5.2 2.9 1.9 1.35 1.0" final-drive="5.0" wheel-radius-m="0.65" fuel-kg="490"/>
+  <limits road-kmh="96" field-kmh="40" slope-deg="28" braking-m-s2="5" turning-radius-m="14.5"/>
+</vehicle>

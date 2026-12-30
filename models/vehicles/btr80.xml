@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<vehicle name="BTR-80 carrier" category="Armoured carrier" shape="carrier" dis="1.1.222.2.13.1.0">
+  <size length-m="7.65" beam-m="2.9" height-m="2.41"/>
+  <turret rate-deg-s="45" lowest-deg="-4" highest-deg="60"/>
+  <body mass-kg="13600" wheelbase-m="4.4" track-m="2.41" centre-of-mass-m="1.1" spring-hz="1.3" drag-area-m2="5" hatch="1"/>
+  <drive kind="wheels" engine="diesel" power-kw="191" torque-nm="830" idle-rpm="700" rated-rpm="2500" max-rpm="2750" gears="6.4 3.5 2.05 1.38 1.0" final-drive="6.9" wheel-radius-m="0.58" fuel-kg="250"/>
+  <limits road-kmh="80" field-kmh="40" slope-deg="30" braking-m-s2="5.5" turning-radius-m="13.2" swim-kmh="9"/>
+</vehicle>
