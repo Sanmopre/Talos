@@ -260,10 +260,10 @@ export class World {
         return { x, y, z };
     }
 
-    // The points of a route or the centre of a circle, as the user marks them.
+    // The points of a route or the centre of a circle, as the user marks them, with their numbers or a `text` of their own.
     mark(points) {
         for (const p of this.#points) p.element.remove();
-        this.#points = points.map(({ lat, lon }, i) => ({ element: this.#label(String(i + 1), 'point'), lat, lon }));
+        this.#points = points.map(({ lat, lon, text }, i) => ({ element: this.#label(text ?? String(i + 1), 'point'), lat, lon }));
     }
 
     add(name) {

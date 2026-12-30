@@ -60,10 +60,13 @@ header { top: var(--gap); left: var(--gap); right: var(--gap); }
 .placing #menu { left: auto !important; right: var(--gap); top: 78px !important; max-height: calc(100dvh - 92px); }
 #menu h2 { font-size: 16px; overflow-wrap: anywhere; }
 #menu_close { width: 30px; padding: 0; }
-#menu .quick { display: flex; gap: 6px; padding: 0 16px 10px; }
+.choices [data-part]::after { content: "›"; float: right; margin-left: 18px; color: var(--soft); transition: rotate .18s; }
+.choices [data-part][aria-expanded=true]::after { rotate: 90deg; }
+.choices .part { margin: 2px 0 4px 14px; padding-left: 6px; border-left: 1px solid var(--line); }
+#menu .quick:not([hidden]) { display: flex; gap: 6px; padding: 0 16px 10px; }
 #menu .quick button { white-space: nowrap; }
 #menu .quick .quiet { margin: 0 -8px 0 auto; padding-inline: 8px; }
-#menu_note { padding: 0 16px 12px; }
+#menu_note { padding: 0 16px 12px; white-space: pre-line; }
 #choices { display: grid; gap: 5px; padding: 0 16px 12px; }
 #choices label { display: grid; grid-template-columns: 96px 1fr; align-items: center; font-size: 13px; color: var(--soft); }
 #choices select { min-width: 0; color: var(--ink); }
