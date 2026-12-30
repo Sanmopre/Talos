@@ -280,13 +280,14 @@ export class World {
         trail.frustumCulled = false;
         const way = new MeshBasicMaterial({ vertexColors: true, transparent: true, side: DoubleSide, depthWrite: false });
         way.userData.trail = true;
+        trail.userData.looks = [trail.material, way];
         const mast = new LineSegments(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(6), 3)), new LineBasicMaterial({ color: colour, transparent: true, opacity: 0.55 }));
         mast.frustumCulled = false;
         this.#scene.add(group, trail, mast);
         const label = this.#label('', 'plane');
         label.dataset.team = aircraft.team;
         label.classList.toggle('contact', !aircraft.model);
-        this.#planes.set(name, { group, shape, trail, mast, label, colour, ribbon: [], looks: [trail.material, way] });
+        this.#planes.set(name, { group, shape, trail, mast, label, colour, ribbon: [] });
     }
 
     remove(name) {
@@ -669,7 +670,7 @@ export class World {
         // The aircraft is drawn a moment in the past: leave out what it has not reached yet.
         const shown = Date.now() - this.fleet.clock - this.fleet.lag;
         const p = trail.geometry.attributes.position.array, c = trail.geometry.attributes.color.array, l = trail.geometry.attributes.lane.array;
-        trail.material = plane.looks[this.holograms ? 1 : 0];
+        trail.material = trail.userData.looks[this.holograms ? 1 : 0];
         plane.since ??= shown;
         const strong = BROKEN[aircraft.smoke?.at(-1)?.colour] && shown - aircraft.smokedAt < 1000 ? 0 : 0.75; // it would hide what comes out of a broken aircraft
         let n = 0;
