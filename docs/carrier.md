@@ -32,7 +32,7 @@ on the catapult the aircraft is pulled by its launch bar.
 Without Iris the ship lies still, 18.6 m above the sea.
 
 Measured against the deck in Iris, in moderate waves: a standing aircraft keeps its wheels within 2 mm of it, and one that touches
-down at 640 feet a minute is at most 4 cm in it, for a moment.
+down at 640 feet a minute is up to 7 cm in it, for less than half a second.
 
 !!! note
     Iris has to have the deck of an aircraft that a host places by these answers *not* moved a second time. That is so since the version
