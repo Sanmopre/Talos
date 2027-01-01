@@ -716,7 +716,9 @@ void movingParts(const std::string& model)
     Aircraft& a = sky.add("one", model);
     const Model& m = a.model();
     std::map<std::string, std::size_t> index;
-    for (std::size_t i = 0; i < m.parts.size(); ++i) index[m.parts[i].type] = i;
+    // Struts and wheels answer the deck and the steering, not the lever for the gear.
+    for (std::size_t i = 0; i < m.parts.size(); ++i)
+        if (const auto& p = m.parts[i]; !p.direct && !(p.type == "landingGearNose" && p.metric == "azimuth")) index.emplace(p.type, i);
     check(m.parts.size() >= 7, "only " + str(m.parts.size()) + " moving parts");
     const auto part = [&](const std::string& name) {
         return index.count(name) ? a.airframe().parts()[index[name]] : (check(false, "no " + name), 0.0);
@@ -825,17 +827,17 @@ const FigureCase kMoreFigures[] = {
     {"knife-edge", Figure::knifeEdge, 3500, ""},
     {"inverted-flight", Figure::invertedFlight, 3500, ""},
     {"vertical-roll", Figure::verticalRoll, 3500, ""},
-    {"hammerhead", Figure::hammerhead, 3500, "f15 f16 t38"},
+    {"hammerhead", Figure::hammerhead, 3500, "f15 f16 fa18e t38"},
     {"humpty-bump", Figure::humptyBump, 3500, ""},
     {"square-loop", Figure::squareLoop, 3500, ""},
     {"clover-leaf", Figure::cloverLeaf, 3500, ""},
     {"outside-loop", Figure::outsideLoop, 9000, "f15 p51d t38"},
     {"bunt", Figure::bunt, 9000, "f15 f16 p51d t38"},
-    {"snap-roll", Figure::snapRoll, 5000, "a4 f15 t38"},
-    {"spin", Figure::spin, 6500, "f16 p51d t38"},
-    {"tailslide", Figure::tailslide, 5000, "f15 p51d"},
+    {"snap-roll", Figure::snapRoll, 5000, "a4 f15 t38 fa18e"},
+    {"spin", Figure::spin, 6500, "f16 fa18e p51d t38"},
+    {"tailslide", Figure::tailslide, 5000, "f15 p51d fa18e"},
     {"falling-leaf", Figure::fallingLeaf, 6500, "f15 p51d"},
-    {"cobra", Figure::cobra, 6500, "a4 f15 f16 p51d t38"},
+    {"cobra", Figure::cobra, 6500, "a4 f15 f16 fa18e p51d t38"},
 };
 
 void anotherFigure(const std::string& model, const FigureCase& c)
