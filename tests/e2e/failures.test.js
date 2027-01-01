@@ -49,7 +49,7 @@ test('every model says what can fail on it, and the page has a name for all of t
     for (const { id, failures, engines, category } of fleet.models) {
         assert.ok(failures.length >= 3, id);
         assert.equal(failures.includes('engineFire'), category !== 'glider', id);
-        assert.equal(engines, { a320: 2, b737: 2, c310: 2, f15: 2, t38: 2, c130: 4, sgs233: 0 }[id] ?? 1, id);
+        assert.equal(engines, { a320: 2, b737: 2, c310: 2, f15: 2, fa18e: 2, t38: 2, c130: 4, sgs233: 0 }[id] ?? 1, id);
         for (const failure of failures) assert.ok(FAILURES[failure], `${id}: ${failure}`);
     }
 });
