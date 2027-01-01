@@ -83,6 +83,39 @@ Aircraft::Aircraft(std::string name, const Model& model, const std::string& jsbs
     span_ = airframe_.property("metrics/bw-ft") * kFoot;
 }
 
+Aircraft::Aircraft(std::string name, const Model& model, const std::string& jsbsimRoot, std::shared_ptr<Carrier> ship, int catapult,
+                   const Weather& weather, std::uint32_t seed)
+    : name_(std::move(name)), model_(model), airframe_(model, jsbsimRoot, seed), autopilot_(model), pilot_(model), systems_(model)
+{
+    // With its launch bar over the shuttle, or in a row behind the island, looking at the landing deck.
+    ShipPoint at;
+    double way = -kPi / 2;
+    if (catapult <= 0) {
+        at = Carrier::kParking[std::size_t(-catapult)];
+    } else {
+        const Carrier::Catapult& c = ship->catapult(catapult);
+        at = c.at(-model.launchBar);
+        way = c.heading();
+    }
+    Start start;
+    start.position = ship->place(at);
+    start.heading = wrap2Pi(ship->heading() + way);
+    start.standing = true;
+    // A ship that lies still, for as long as it takes to settle on the wheels.
+    Carrier still(ship->name(), ship->position(), ship->heading(), 0);
+    airframe_.start(start, weather);
+    pilot_.standOn(airframe_.state(), ship, std::max(0, catapult));
+    for (int i = 0; i < int(kSettleTime / Airframe::kStep); ++i) step({}, nullptr, &still);
+    // Then onto the one that moves, as it is now.
+    GeoPoint place = ship->place(at);
+    place.alt += airframe_.state().position.alt - still.steadyHeight() - 0.02;
+    airframe_.carry(place, ship->plane().velocityAt(offsetNed(ship->position(), place)));
+    pilot_.takeNews();
+    wrecked_ = false;
+    shown_ = 0;
+    span_ = airframe_.property("metrics/bw-ft") * kFoot;
+}
+
 Reply Aircraft::fail(Failure failure, int engine)
 {
     if (std::string wrong = systems_.fail(failure, engine, state()); !wrong.empty()) return {false, std::move(wrong)};
@@ -182,10 +215,34 @@ std::vector<Shot> Aircraft::releaseShots(double dt)
     return shots;
 }
 
-void Aircraft::feelGround(const Terrain* terrain)
+bool Aircraft::feelDeck(const Carrier& ship)
+{
+    const State& s = state();
+    const ShipPoint at = ship.local(s.position);
+    // Its wheels and its tail reach beyond its middle, so the deck counts before that is over it.
+    const bool over = std::hypot(at.right, at.ahead) < 220 && at.above < 60 && at.above > -3;
+    airframe_.setDeck(over ? std::optional<DeckPlane>(ship.plane()) : std::nullopt);
+    if (!over || !Carrier::onDeck(at.right, at.ahead)) return false;
+    ground_ = s.position.alt - at.above;
+    airframe_.setGround(ship.position().alt);
+    airframe_.setFirm(true);
+    const double sink = s.velocity.z - ship.plane().velocityAt(offsetNed(ship.position(), s.position)).z;
+    const bool touched = s.onWheels && !wasOnWheels_, deep = at.above < 0.35 * s.wheelsBelow;
+    // A carrier aircraft comes down harder than others.
+    if ((touched && lastSink_ > (model_.usesCarriers() ? 8 : kHardest)) || (s.onWheels && (std::abs(s.roll) > 0.35 || s.pitch < -0.35)) || deep) wrecked_ = true;
+    wasOnWheels_ = s.onWheels;
+    lastSink_ = sink;
+    clear_ = wasClear_ = false;
+    return true;
+}
+
+void Aircraft::feelGround(const Terrain* terrain, const Carrier* ship)
 {
     const State& s = state();
     const double before = ground_;
+    if (ship) {
+        if (feelDeck(*ship)) return;
+    } else airframe_.setDeck({});
     if (const Runway* runway = pilot_.runway()) {
         const Vec3 at = runway->local(s.position);
         const bool over = runway->holds(at);
@@ -218,7 +275,7 @@ void Aircraft::feelGround(const Terrain* terrain)
     clear_ = above;
 }
 
-void Aircraft::step(const std::vector<Traffic>& traffic, Terrain* terrain)
+void Aircraft::step(const std::vector<Traffic>& traffic, Terrain* terrain, const Carrier* ship)
 {
     if (terrain && !terrain->unused() && (untilLook_ -= Airframe::kStep) <= 0) {
         untilLook_ = kLookPeriod;
@@ -230,7 +287,7 @@ void Aircraft::step(const std::vector<Traffic>& traffic, Terrain* terrain)
     systems_.step(airframe_, Airframe::kStep);
     for (std::string& text : systems_.takeNews()) pilot_.tell(std::move(text));
     airframe_.step(systems_.pass(controls_, Airframe::kStep));
-    feelGround(terrain);
+    feelGround(terrain, ship);
     showParts();
     shown_ += Airframe::kStep;
 }
@@ -242,6 +299,10 @@ void Aircraft::showParts()
         for (const double value : real) shownParts_.push_back({value, 0});
     for (std::size_t i = 0; i < real.size(); ++i) {
         ShownPart& part = shownParts_[i];
+        if (model_.parts[i].direct) {
+            part = {real[i], 0};
+            continue;
+        }
         const double off = real[i] - part.value;
         part.speed += (off * kPartQuickness - 2 * part.speed) * kPartQuickness * Airframe::kStep;
         part.value += part.speed * Airframe::kStep;
@@ -318,6 +379,89 @@ Aircraft& Fleet::spawnOn(const Runway& runway, const std::string& name, const st
             throw std::invalid_argument(other + " stands there already");
     auto aircraft = std::make_unique<Aircraft>(name, *model, jsbsimRoot_, runway, along, weather_, ++seed_);
     return *(aircraft_[name] = std::move(aircraft));
+}
+
+Aircraft& Fleet::spawnOn(const std::string& ship, const std::string& name, const std::string& modelId, int catapult)
+{
+    const Model& model = modelFor(name, modelId);
+    const std::shared_ptr<Carrier> carrier = findCarrier(ship);
+    if (!carrier) throw std::invalid_argument("there is no carrier called " + ship);
+    if (!model.usesCarriers()) throw std::invalid_argument(model.name + " cannot use a carrier");
+    if (catapult < 0 || catapult > Carrier::kCatapults) throw std::invalid_argument("the catapults are 1 to 4");
+    if (catapult > 0 && !carrier->catapult(catapult).user.empty()) throw std::invalid_argument(carrier->catapult(catapult).user + " is on that catapult");
+    // Without a catapult at the first place that is free.
+    int place = 0;
+    for (const int places = int(Carrier::kParking.size()); catapult == 0 && place < places; ++place) {
+        const GeoPoint there = carrier->place(Carrier::kParking[std::size_t(place)]);
+        if (std::none_of(aircraft_.begin(), aircraft_.end(), [&](const auto& other) { return norm(offsetNed(other.second->state().position, there)) < 11; })) break;
+    }
+    if (place == int(Carrier::kParking.size())) throw std::invalid_argument("there is no room on the deck of " + ship);
+    auto aircraft = std::make_unique<Aircraft>(name, model, jsbsimRoot_, carrier, catapult > 0 ? catapult : -place, weather_, ++seed_);
+    if (catapult > 0) carrier->catapult(catapult).user = name;
+    return *(aircraft_[name] = std::move(aircraft));
+}
+
+Aircraft& Fleet::spawnBehind(const std::string& ship, const std::string& name, const std::string& modelId)
+{
+    const Model& model = modelFor(name, modelId);
+    const std::shared_ptr<Carrier> carrier = findCarrier(ship);
+    if (!carrier) throw std::invalid_argument("there is no carrier called " + ship);
+    if (!model.usesCarriers()) throw std::invalid_argument(model.name + " cannot use a carrier");
+    Start start;
+    start.position = carrier->place(Carrier::fromLanding(-7500, 0));
+    start.position.alt = carrier->steadyHeight() + 365;
+    start.heading = carrier->landingHeading();
+    start.calibrated = 1.35 * model.approachSpeed;
+    start.toLand = true;
+    Aircraft& aircraft = spawn(name, modelId, start);
+    aircraft.pilot().landOn(carrier);
+    return aircraft;
+}
+
+Reply Fleet::sail(const std::string& name, const GeoPoint& position, double heading, double speed)
+{
+    if (!(speed >= 0 && speed <= 18)) return {false, "a carrier sails at up to 35 kt"};
+    if (const auto it = carriers_.find(name); it != carriers_.end()) {
+        for (const auto& [who, a] : aircraft_)
+            if (a->pilot().ship() == it->second.get() && std::abs(wrapPi(heading - it->second->heading())) > 0.01)
+                return {false, "it keeps its course while " + who + " is on its deck or about to land"};
+        it->second->sail(heading, speed);
+        return {true, name + " takes a new course"};
+    }
+    if (name.empty() || name.find_first_of(" \t\n\"'/") != std::string::npos) return {false, "'" + name + "' is not a usable name: no spaces, quotes or slashes"};
+    if (aircraft_.count(name)) return {false, "there is an aircraft called " + name};
+    if (!(std::abs(position.lat) <= 85 && std::abs(position.lon) <= 180)) return {false, "that is not a position on the map"};
+    carriers_[name] = std::make_shared<Carrier>(name, position, heading, speed);
+    return {true, name + " is at sea"};
+}
+
+bool Fleet::sink(const std::string& name)
+{
+    const auto it = carriers_.find(name);
+    if (it == carriers_.end()) return false;
+    for (const auto& [who, a] : aircraft_)
+        if (a->pilot().ship() == it->second.get()) return false;
+    carriers_.erase(it);
+    return true;
+}
+
+std::shared_ptr<Carrier> Fleet::findCarrier(const std::string& name) const
+{
+    const auto it = carriers_.find(name);
+    return it == carriers_.end() ? nullptr : it->second;
+}
+
+std::vector<GeoPoint> Fleet::wheelsNear(const Carrier& ship) const
+{
+    std::vector<GeoPoint> points;
+    for (const auto& [name, a] : aircraft_) {
+        const State& s = a->state();
+        if (std::abs(s.position.lat - ship.position().lat) > 0.005 || s.position.alt > ship.steadyHeight() + 30) continue;
+        // One that stands does not need it.
+        if (a->pilot().onGround() && norm(s.velocity - ship.velocity()) < 0.2) continue;
+        for (const Vec3& wheel : a->airframe().wheels()) points.push_back(moved(s.position, wheel));
+    }
+    return points;
 }
 
 Aircraft& Fleet::spawn(const std::string& name, const std::string& modelId, const Start& start)
@@ -427,9 +571,25 @@ void Fleet::advance(double seconds)
             t.acceleration = v.acceleration;
             t.surface = v.surface;
         }
+        for (const auto& [name, ship] : carriers_) {
+            Traffic& t = traffic.emplace_back();
+            t.id = name;
+            t.position = ship->position();
+            t.velocity = ship->velocity();
+            t.surface = true;
+        }
         stepRopes();
         terrain_.advance(Airframe::kStep);
-        for (auto& [name, a] : aircraft_) a->step(traffic, &terrain_);
+        for (const auto& [name, ship] : carriers_) {
+            ship->advance(Airframe::kStep);
+            for (auto& [who, a] : aircraft_) ship->serve(*a);
+        }
+        for (auto& [name, a] : aircraft_) {
+            const Carrier* near = nullptr;
+            for (const auto& [id, ship] : carriers_)
+                if (std::abs(ship->position().lat - a->state().position.lat) < 0.01 && norm(offsetNed(ship->position(), a->state().position)) < 1000) near = ship.get();
+            a->step(traffic, &terrain_, near);
+        }
         stepFlares();
         stepShots(traffic);
         findCrashes();

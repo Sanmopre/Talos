@@ -1,5 +1,6 @@
 #include "contacts.h"
 
+#include "carrier.h"
 #include "convert.h"
 #include "entity.h"
 
@@ -187,7 +188,7 @@ void Contacts::update(sen::kernel::KernelApi& api, sen::TimeStamp time, bool sho
 {
     std::set<const sen::Object*> here;
     for (const auto& object : platforms_->list.getUntypedObjects()) {
-        if (dynamic_cast<const Entity*>(object.get())) continue; // one of our own
+        if (dynamic_cast<const Entity*>(object.get()) || dynamic_cast<const CarrierEntity*>(object.get())) continue; // one of our own
         here.insert(object.get());
         if (contacts_.count(object.get())) continue;
         const auto* owner = api.fetchOwnerInfo(object.get());

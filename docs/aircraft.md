@@ -1,6 +1,6 @@
 # The aircraft
 
-Eleven types, from a glider that is happy at the speed of a car to an F-15 at twice the speed of sound. Each has its own flight model, its own limits and its own manners.
+Twelve types, from a glider that is happy at the speed of a car to an F-15 at twice the speed of sound. Each has its own flight model, its own limits and its own manners.
 
 ![The 3D models](images/models.jpg "The shapes on the page. Blue is friendly, red is opposing, gold is everybody else.")
 
@@ -9,6 +9,7 @@ Eleven types, from a glider that is happy at the speed of a car to an F-15 at tw
 | F-16C Fighting Falcon | Fighter | 170 to 750 | 9 | 50,000 | Everything that is quick and tight |
 | F-15C Eagle | Fighter | 170 to 750 | 8 | 55,000 | Speed and height, up to Mach 2 |
 | A-4F Skyhawk | Fighter | 150 to 560 | 7 | 40,000 | Spins, falling leaves and hammerheads |
+| F/A-18E Super Hornet | Fighter | 150 to 700 | 7.5 | 50,000 | Catapults and wires: it also [uses a carrier](carrier.md) |
 | T-38A Talon | Trainer | 190 to 600 | 7 | 45,000 | Elegant aerobatics |
 | P-51D Mustang | Warbird | 110 to 430 | 6.5 | 38,000 | Classic figures, and slow company |
 | C-130H Hercules | Transport | 120 to 280 | 2.5 | 30,000 | Being escorted |
@@ -29,14 +30,14 @@ How much runway they need, in metres, at the sea and without wind. Heights make 
 
 ## Not everybody can do everything
 
-Only the fighters, the trainer and the Mustang fly aerobatics. Some figures beyond the stall need a certain type: of these eleven, the Skyhawk is the one for a spin *and* a hammerhead. The **cobra** is in the list, but every pilot refuses it, since none of these aircraft
+Only the fighters, the trainer and the Mustang fly aerobatics. Some figures beyond the stall need a certain type: of these twelve, the Skyhawk is the one for a spin *and* a hammerhead. The **cobra** is in the list, but every pilot refuses it, since none of these aircraft
 can turn its thrust.
 
 You do not have to remember any of this. What an aircraft cannot do is grey in its menu, with the reason next to it.
 
 ## About the shapes
 
-The 3D models are from [Tacview](https://github.com/Vyrtuoz/Tacview), by Frantz "Vyrtuoz" Raia and contributors. They have no paint. Instead, the colour tells you the side. Their flaps and rudders move, as the flight model moves them.
+The 3D models are from [Tacview](https://github.com/Vyrtuoz/Tacview), by Frantz "Vyrtuoz" Raia and contributors. They have no paint. The Super Hornet borrows the shape of the F-15 for now. Instead, the colour tells you the side. Their flaps and rudders move, as the flight model moves them.
 
 Tacview has no Cessna 310 and no Schweizer 2-33, so a Diamond DA42 and an ASK 21 stand in for them. The vehicles, ships, submarines and helicopters of [other programs](bus.md#flying-with-other-programs) have one shape for each kind.
 

@@ -1,10 +1,12 @@
 #pragma once
 
+#include "flight/carrier.h"
 #include "flight/math.h"
 #include "flight/model.h"
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -57,6 +59,9 @@ struct Controls {
     double steering = 0;   // rad, how far the nose or tail wheel is turned, positive turns the aircraft right
     double brakeAside = 0; // -1..1, more brake on this side than on the other, positive on the right
     double wheelBrakes = 0; // 0..1
+    // Switches for what only carrier aircraft have.
+    bool hook = false, launchBar = false;       // down
+    bool wingsFolded = false, canopyOpen = false;
 };
 
 struct Weather {
@@ -84,6 +89,8 @@ public:
 
     void start(const Start& start, const Weather& weather);
     void setWeather(const Weather& weather);
+    // Puts it somewhere else, moving like this, NED, and otherwise as it is.
+    void carry(const GeoPoint& position, const Vec3& velocity);
     // Where a rope is made fast: under the tail of the aircraft that tows, or under the nose of a glider. NED from its middle, m.
     Vec3 hook() const;
     // Pulls there with this force, N, NED, from the next step on.
@@ -99,6 +106,14 @@ public:
     void setGround(double height) { ground_ = height; }
     // Whether the ground there is firm, such as a runway, and the wheels carry the aircraft.
     void setFirm(bool firm) { firm_ = firm; }
+    // The deck of a ship under the wheels, or nothing over the sea and the land. Only its outline carries them.
+    void setDeck(const std::optional<DeckPlane>& deck);
+    // A machine on such a deck pulls with this force, N, NED, from the next step on, at a point of the aircraft: ahead, right, down, m.
+    void haul(const Vec3& force, const Vec3& at);
+    // The end of the tail hook, NED from the middle. On a deck it lies on that.
+    Vec3 hookPoint() const;
+    // Where the wheels are now, with their struts as far in as they are. NED from the middle.
+    std::vector<Vec3> wheels() const;
     // Advances one kStep with these controls.
     void step(const Controls& controls);
 
@@ -117,6 +132,8 @@ private:
     std::unique_ptr<Impl> impl_;
     State state_;
     double ground_ = 0;
+    double hookAngle_ = 0; // rad, down from the body
+    std::optional<DeckPlane> deck_;
     bool firm_ = false;
     Weather weather_;
     double exposed_ = 1; // 0..1, how much of the wind takes hold of it

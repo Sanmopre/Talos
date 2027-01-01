@@ -3,11 +3,13 @@ add_library(flight STATIC
   src/airframe.cpp
   src/airports.cpp
   src/autopilot.cpp
+  src/carrier.cpp
   src/effects.cpp
   src/math.cpp
   src/fleet.cpp
   src/model.cpp
   src/pilot.cpp
+  src/pilot_carrier.cpp
   src/pilot_figures.cpp
   src/pilot_patterns.cpp
   src/pilot_runway.cpp

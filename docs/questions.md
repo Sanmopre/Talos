@@ -8,7 +8,7 @@ The program is not signed. Choose *More info*, then *Run anyway*. If you want to
 
 **Why is the download so large?**
 
-Because everything is inside: a browser engine for the window, eleven flight models, and the parts that hear and speak without the internet.
+Because everything is inside: a browser engine for the window, twelve flight models, and the parts that hear and speak without the internet.
 
 **It is slow, or it looks plainer than in the pictures.**
 

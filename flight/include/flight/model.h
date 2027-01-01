@@ -15,6 +15,7 @@ struct Part {
     std::string property; // JSBSim property
     double scale = 1;     // published value = property * scale + offset (radians, or 0..1 for a position)
     double offset = 0;
+    bool direct = false;  // others see it exactly as the airframe has it, without smoothing: it has to fit the ground, as a strut does
 };
 
 struct RollGains {
@@ -61,6 +62,13 @@ struct Model {
     double takeOffPitch = 0.17;          // rad, the most until the wheels are off
     double takeOffRun = 0;               // m of runway that a start needs, at sea level without wind
     double landingRun = 0;               // m from the beginning of the runway to a stop
+
+    // How it uses the deck of a carrier. Zero if it cannot. Metres from the middle of the aircraft.
+    double hookBehind = 0, hookBelow = 0; // the end of the tail hook, lowered
+    double pivotBehind = 0, pivotBelow = 0; // where the hook turns
+    double launchBar = 0;                 // ahead, where a catapult pulls
+    double approachAlpha = 0;             // rad, the angle of attack of its approach
+    bool usesCarriers() const { return hookBehind > 0; }
 
     int engines = 1;
 

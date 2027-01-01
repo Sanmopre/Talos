@@ -134,3 +134,6 @@ export const SHAPES = {
     submarine: { file: 'Watercraft.Project 877.obj', scale: 1, nose: -32.4, tail: 42.1, span: 13 },
     missile: { file: 'Missile.AIM-9M.obj', scale: 1, nose: -1.55, tail: 1.47, span: 0.5 },
 };
+
+// Two fins, two engines and about as long: until it has a shape of its own, the Super Hornet borrows that of the F-15.
+SHAPES.fa18e = SHAPES.f15;

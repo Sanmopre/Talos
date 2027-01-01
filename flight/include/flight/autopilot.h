@@ -41,6 +41,8 @@ struct Demand {
     std::optional<double> pedals;    // -1..1, moved directly: rudder and nose wheel
     std::optional<double> aside;    // -1..1, the stick to the right instead of looking after the bank
     double wheelBrakes = 0;          // 0..1
+    std::optional<double> steering;  // rad, the nose wheel turned directly, positive to the right
+    bool hook = false, launchBar = false, wingsFolded = false, canopyOpen = false; // see Controls
     bool rolling = false;            // the wheels carry it, so the stick has nothing to hold against yet
 };
 

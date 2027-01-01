@@ -52,7 +52,7 @@ void Pilot::breakOff()
     const auto* f = std::get_if<Formation>(&task_);
     const bool goesOn = std::holds_alternative<Cruise>(task_) || std::holds_alternative<Route>(task_) || std::holds_alternative<Orbit>(task_) ||
                         std::holds_alternative<Holding>(task_) || std::holds_alternative<Hand>(task_) || (f && f->rope) || onGround() ||
-                        (!powerless_ && std::holds_alternative<Arrival>(task_)) ||
+                        (!powerless_ && (std::holds_alternative<Arrival>(task_) || std::holds_alternative<DeckWork>(task_))) ||
                         (!powerless_ && (std::holds_alternative<Climb>(task_) || std::holds_alternative<Appointment>(task_)));
     if (goesOn) return;
     if (const auto* a = std::get_if<Aerobatics>(&task_); a && a->rescue) return;
@@ -264,6 +264,13 @@ std::string Pilot::task() const
         std::string operator()(const Team& t) const { return text("%s, %d aircraft", toString(t.order.tactic), int(t.order.members.size())); }
         std::string operator()(const Hand&) const { return "flown by hand"; }
         std::string operator()(const Departure& d) const { return (d.stage == Departure::Stage::standing ? "on runway " : "taking off from ") + d.runway.label(); }
+        std::string operator()(const DeckWork& w) const
+        {
+            using Stage = DeckWork::Stage;
+            const std::string& ship = w.ship->name();
+            if (w.stage >= Stage::joining && w.stage < Stage::clearing) return "landing on " + ship;
+            return (w.stage == Stage::standing || w.stage == Stage::clearing ? "on the deck of " : "taking off from ") + ship;
+        }
         std::string operator()(const Arrival& a) const { return (a.touchAndGo ? "touch-and-go at " : "landing at ") + a.runway.label(); }
     };
     return std::visit(Names{}, task_);
@@ -370,6 +377,7 @@ Demand Pilot::fly(const State& state, const std::vector<Traffic>& traffic, const
     }
     // Near a runway the pilot does without what keeps others away from the ground.
     if (auto* d = std::get_if<Departure>(&task_)) return flyDeparture(s, *d, traffic, ownId, ap, dt);
+    if (auto* w = std::get_if<DeckWork>(&task_); w && w->stage != DeckWork::Stage::joining) return workOnDeck(s, *w, traffic, ownId, ap, dt);
     if (auto* a = std::get_if<Arrival>(&task_); a && a->stage >= Arrival::Stage::intercepting) return flyArrival(s, *a, traffic, ownId, ap, dt);
     push_ = settled() ? apart(s, traffic, ownId) : Vec3{};
     if (rocking_ > 0) rocking_ -= dt;
@@ -414,6 +422,7 @@ Demand Pilot::fly(const State& state, const std::vector<Traffic>& traffic, const
         return flyClimb(s, *climb, ap, dt);
     }
     if (auto* l = std::get_if<Line>(&task_)) return flyLine(s, *l, ap, dt);
+    if (auto* w = std::get_if<DeckWork>(&task_)) return workOnDeck(s, *w, traffic, ownId, ap, dt);
     if (auto* a = std::get_if<Arrival>(&task_)) return flyArrival(s, *a, traffic, ownId, ap, dt);
     if (auto* t = std::get_if<Test>(&task_)) return flyTest(s, *t, ap, dt);
     if (auto* h = std::get_if<Hand>(&task_)) {
@@ -1443,7 +1452,7 @@ void Pilot::lookOut(const State& s, const std::vector<Traffic>& traffic, const s
     constexpr double kAhead = 40, kAside = 600, kAbove = 150; // s, m, m
     const bool busy = std::holds_alternative<Aerobatics>(task_) || std::holds_alternative<HardTurn>(task_) ||
                       std::holds_alternative<Line>(task_) || std::holds_alternative<Test>(task_) || std::holds_alternative<Hand>(task_) ||
-                      std::holds_alternative<Departure>(task_) || (std::get_if<Arrival>(&task_) && std::get<Arrival>(task_).stage >= Arrival::Stage::intercepting) ||
+                      std::holds_alternative<Departure>(task_) || std::holds_alternative<DeckWork>(task_) || (std::get_if<Arrival>(&task_) && std::get<Arrival>(task_).stage >= Arrival::Stage::intercepting) ||
                       ((std::holds_alternative<Duel>(task_) || (std::get_if<Team>(&task_) && std::get<Team>(task_).fighting)) && !overhead_.on);
     // A formation is put in the air one by one: give each a moment to take its place before it counts as traffic.
     if (!settled()) {

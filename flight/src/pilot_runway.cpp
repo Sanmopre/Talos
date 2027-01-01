@@ -71,6 +71,7 @@ void Pilot::lineUp(const State& s, const Runway& runway)
 bool Pilot::onGround() const
 {
     if (const auto* d = std::get_if<Departure>(&task_)) return d->stage != Departure::Stage::climbing;
+    if (const auto* w = std::get_if<DeckWork>(&task_)) return w->stage < DeckWork::Stage::away || w->stage >= DeckWork::Stage::stopping;
     const auto* a = std::get_if<Arrival>(&task_);
     return a && a->stage == Arrival::Stage::rollingOut;
 }
@@ -95,6 +96,12 @@ Reply Pilot::order(const std::function<Reply(Pilot&)>& command)
         d->next = command;
         return {true, "understood, after the take-off"};
     }
+    if (auto* w = std::get_if<DeckWork>(&task_); w && onGround()) {
+        if (w->stage >= DeckWork::Stage::stopping) return {false, "it is still rolling on the deck of " + w->ship->name()};
+        if (w->stage == DeckWork::Stage::standing) return {false, "it stands on the deck of " + w->ship->name() + " and has to take off first"};
+        w->then = command;
+        return {true, "understood, after the take-off"};
+    }
     const auto* a = std::get_if<Arrival>(&task_);
     if (a && a->stage >= Arrival::Stage::flaring) return {false, "it is just touching down on runway " + a->runway.label()};
     return command(*this);
@@ -102,6 +109,19 @@ Reply Pilot::order(const std::function<Reply(Pilot&)>& command)
 
 Reply Pilot::takeOff(double altitude)
 {
+    if (auto* w = std::get_if<DeckWork>(&task_); w && onGround()) {
+        if (w->stage != DeckWork::Stage::standing) return {false, w->stage < DeckWork::Stage::away ? "it is taking off already" : "it still rolls out"};
+        if (powerless_) return {false, "no engine runs"};
+        const double deck = w->ship->steadyHeight();
+        if (altitude > model_.ceiling || altitude < deck + 1.5 * kClean)
+            return {false, text("after the take-off it can climb to between %.0f and %.0f ft", feet(deck + 1.5 * kClean), feet(model_.ceiling))};
+        if (w->catapult == 0) w->catapult = 1;
+        w->altitude = altitude;
+        w->stage = w->there ? DeckWork::Stage::spreading : DeckWork::Stage::taxiing;
+        w->stageTime = 0;
+        w->way.clear();
+        return {true, text("taking off from catapult %d, then climbing to %.0f ft", w->catapult, feet(altitude))};
+    }
     auto* d = std::get_if<Departure>(&task_);
     if (!d) return {false, onGround() ? "it still rolls out" : "it is in the air already"};
     if (d->stage != Departure::Stage::standing) return {false, "it is taking off already"};

@@ -66,6 +66,11 @@ Controls Autopilot::update(const State& s, const Demand& d, double dt)
     throttle(s, d, dt);
     controls_.flaps = approach(controls_.flaps, d.flaps, 0.2 * dt);
     controls_.gearDown = d.gearDown;
+    if (d.steering) controls_.steering = *d.steering;
+    controls_.hook = d.hook;
+    controls_.launchBar = d.launchBar;
+    controls_.wingsFolded = d.wingsFolded;
+    controls_.canopyOpen = d.canopyOpen;
     return controls_;
 }
 
