@@ -136,4 +136,8 @@ export const SHAPES = {
 };
 
 // Two fins, two engines and about as long: until it has a shape of its own, the Super Hornet borrows that of the F-15.
-SHAPES.fa18e = SHAPES.f15;
+// unseen: what it publishes and this shape does not have.
+SHAPES.fa18e = {
+    ...SHAPES.f15, hook: [-0.7, 4.5],
+    unseen: ['leftLeadingEdgeFlapSlat', 'rightLeadingEdgeFlapSlat', 'otherExtendableParts', 'wingOrRotorFold', 'tankOrAPChatch', 'otherAircraftControlSurfaces'],
+};

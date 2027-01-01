@@ -35,12 +35,12 @@ test('without an aim it goes on turning, but not for ever, and never below the s
 
 const AIRCRAFT = Object.keys(SHAPES).filter(id => SHAPES[id].parts);
 test('every aircraft comes apart into the parts that it has', () => {
-    assert.equal(AIRCRAFT.length, 11);
+    assert.equal(AIRCRAFT.length, 12);
     for (const id of AIRCRAFT) {
         const shape = SHAPES[id], pieces = piecesFrom(gunzipSync(readFileSync(new URL(`../../web/models/tacview/${shape.file}.gz`, import.meta.url))).toString(), shape);
         const { parts, length } = takeApart(pieces, shape), keys = parts.map(p => p.key);
         for (const key of ['nose', 'body', 'tail', 'fin', 'wingLeft', 'wingRight', 'rudder', 'leftAileron', 'rightAileron']) assert.ok(keys.includes(key), `${id} has no ${key}: ${keys}`);
-        const engines = { f16: 1, f15: 2, t38: 2, a4: 1, p51d: 1, c172: 1, sgs233: 0, c310: 2, c130: 4, b737: 2, a320: 2 }[id];
+        const engines = { f16: 1, f15: 2, fa18e: 2, t38: 2, a4: 1, p51d: 1, c172: 1, sgs233: 0, c310: 2, c130: 4, b737: 2, a320: 2 }[id];
         assert.equal(keys.filter(k => k.startsWith('engine')).length, engines, id);
         assert.equal(keys.includes('fuel'), engines > 0, id);
         for (const { key, lines, faces, away, pivot, anchor } of parts) {
