@@ -32,6 +32,7 @@ test('every aircraft has a model with all the parts that it publishes', () => {
         for (const [, part] of readFileSync(new URL(`models/${id}.xml`, root), 'utf8').matchAll(/<part type="(\w+)"/g)) {
             if (/^propeller/.test(part)) assert.ok(shape.props, `${id}: ${part}`);
             else if (/^landingGear/.test(part)) assert.ok(shape.gear, `${id}: ${part}`);
+            else if (shape.unseen?.includes(part)) continue;
             else if (part === 'tailHook') assert.ok(shape.hook, id);
             else if (part === 'speedBrake' && !shape.jets) continue; // on the wings of the others, and not shown
             else assert.ok(mover(id, part).length, `${id} does not move its ${part}`);

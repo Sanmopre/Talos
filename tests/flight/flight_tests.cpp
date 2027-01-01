@@ -6,6 +6,7 @@
 #include "surveyor.h"
 
 #include "flight/airports.h"
+#include "flight/carrier.h"
 #include "flight/fleet.h"
 
 #include <cstdio>
@@ -315,6 +316,100 @@ void runwayRefusals()
 }
 
 // The airports as they are published, and the choice of a runway.
+// An aircraft carrier in waves, and somebody who answers its questions about the deck a moment later, as Iris does.
+struct AtSea {
+    Sky sky;
+    double waves, time = 0;
+    std::shared_ptr<Carrier> ship;
+    struct Answer { double due; std::uint64_t id; double height; };
+    std::vector<Answer> answers;
+
+    explicit AtSea(double waves) : waves(waves)
+    {
+        const Reply reply = sky.fleet.sail("ship", {36.4, -4.5, 0}, 270 * kDeg, 14);
+        check(reply.accepted, reply.message);
+        ship = sky.fleet.findCarrier("ship");
+        fly(4);
+        check(ship->measured(), "does not know where the deck is");
+    }
+    static constexpr double kSea = 47; // m above the ellipsoid, which the ship is not told
+    double deck(const ShipPoint& p, double t) const
+    {
+        return kSea + Carrier::kDeck + waves * (0.5 * std::sin(0.55 * t) + 0.006 * p.ahead * std::sin(0.6 * t + 1) + 0.01 * p.right * std::sin(0.5 * t));
+    }
+    double fly(double seconds, const std::function<bool()>& until = {})
+    {
+        return sky.fly(seconds, [&] {
+            time += Airframe::kStep;
+            for (const Answer& a : answers)
+                if (a.due <= time) ship->learn(a.id, a.height);
+            answers.erase(std::remove_if(answers.begin(), answers.end(), [&](const Answer& a) { return a.due <= time; }), answers.end());
+            constexpr double kTakes = 0.03, kBack = 0.012; // s, until it is answered, and since it was looked up
+            for (const Carrier::Question& q : ship->ask(Airframe::kStep, sky.fleet.wheelsNear(*ship))) {
+                const ShipPoint p = ship->local(q.at);
+                answers.push_back({time + kTakes, q.id, Carrier::onDeck(p.right, p.ahead) ? deck(p, time + kTakes - kBack) : kSea});
+            }
+            return until && until();
+        });
+    }
+    // How far its lowest wheel is above the deck where that really is, m. Less than nothing: in it.
+    double gap(const Aircraft& a) const
+    {
+        double least = 1e9;
+        for (const Vec3& wheel : a.airframe().wheels()) {
+            const GeoPoint at = moved(a.state().position, wheel);
+            if (const ShipPoint p = ship->local(at); Carrier::onDeck(p.right, p.ahead)) least = std::min(least, at.alt - deck(p, time));
+        }
+        return least;
+    }
+};
+
+void carrier()
+{
+    AtSea sea(1);
+    Fleet& fleet = sea.sky.fleet;
+    const auto refused = [&](const std::string& what, const std::function<void()>& make) {
+        try {
+            make();
+            check(false, what);
+        } catch (const std::invalid_argument&) {
+        }
+    };
+    refused("an airliner on a carrier", [&] { fleet.spawnOn("ship", "airliner", "a320", 1); });
+    refused("a fifth catapult", [&] { fleet.spawnOn("ship", "fifth", "fa18e", 5); });
+    Aircraft& parked = fleet.spawnOn("ship", "parked", "fa18e", 0);
+    Aircraft& starts = fleet.spawnOn("ship", "starts", "fa18e", 2);
+    refused("two on one catapult", [&] { fleet.spawnOn("ship", "second", "fa18e", 2); });
+    double low = 0, high = 0;
+    const auto standing = [&](const Aircraft& a) {
+        if (!a.state().onWheels) return;
+        low = std::min(low, sea.gap(a)), high = std::max(high, sea.gap(a));
+    };
+    sea.fly(3);
+    accept(starts.pilot().takeOff(900));
+    check(sea.fly(60, [&] { standing(parked), standing(starts); return sea.sky.heard("airborne"); }) < 60, "the catapult did not launch");
+    measure("speed after the catapult", starts.state().calibrated / kKnot, 130, 180);
+    double lowest = 1e9;
+    check(sea.fly(200, [&] { lowest = std::min(lowest, starts.state().position.alt - AtSea::kSea); return starts.state().position.alt > 850; }) < 200, "did not climb away");
+    measure("lowest over the sea after the bow", lowest, 10, 40);
+    check(!sea.sky.heard("mountains"), "sees mountains at sea");
+
+    Aircraft& lands = fleet.spawnBehind("ship", "lands", "fa18e");
+    check(sea.fly(200, [&] { standing(parked); return sea.sky.heard("caught wire"); }) < 200, "no wire caught");
+    double along = 0;
+    check(sea.fly(30, [&] { standing(parked), standing(lands); along = std::max(along, Carrier::landing(sea.ship->local(lands.state().position)).ahead); return sea.sky.heard("stopped"); }) < 30, "did not stop");
+    measure("where it stopped on the landing deck", along, 120, 200);
+    measure("the lowest wheel against the deck", low, -0.06, 0.01);
+    measure("the highest of those that stand", high, -0.01, 0.06);
+    check(sea.sky.fleet.takeCrashes().empty(), "a crash");
+
+    refuse(fleet.sail("ship", sea.ship->position(), 200 * kDeg, 10));
+    // It may go faster or slower, and who stands on it goes along.
+    accept(fleet.sail("ship", sea.ship->position(), 270 * kDeg, 6));
+    sea.fly(20, [&] { standing(parked); return false; });
+    check(Carrier::onDeck(sea.ship->local(parked.state().position).right, sea.ship->local(parked.state().position).ahead), "slid off the deck");
+}
+
 void airports()
 {
     AirportBook book;
@@ -621,7 +716,9 @@ void movingParts(const std::string& model)
     Aircraft& a = sky.add("one", model);
     const Model& m = a.model();
     std::map<std::string, std::size_t> index;
-    for (std::size_t i = 0; i < m.parts.size(); ++i) index[m.parts[i].type] = i;
+    // Struts and wheels answer the deck and the steering, not the lever for the gear.
+    for (std::size_t i = 0; i < m.parts.size(); ++i)
+        if (const auto& p = m.parts[i]; !p.direct && !(p.type == "landingGearNose" && p.metric == "azimuth")) index.emplace(p.type, i);
     check(m.parts.size() >= 7, "only " + str(m.parts.size()) + " moving parts");
     const auto part = [&](const std::string& name) {
         return index.count(name) ? a.airframe().parts()[index[name]] : (check(false, "no " + name), 0.0);
@@ -730,17 +827,17 @@ const FigureCase kMoreFigures[] = {
     {"knife-edge", Figure::knifeEdge, 3500, ""},
     {"inverted-flight", Figure::invertedFlight, 3500, ""},
     {"vertical-roll", Figure::verticalRoll, 3500, ""},
-    {"hammerhead", Figure::hammerhead, 3500, "f15 f16 t38"},
+    {"hammerhead", Figure::hammerhead, 3500, "f15 f16 fa18e t38"},
     {"humpty-bump", Figure::humptyBump, 3500, ""},
     {"square-loop", Figure::squareLoop, 3500, ""},
     {"clover-leaf", Figure::cloverLeaf, 3500, ""},
     {"outside-loop", Figure::outsideLoop, 9000, "f15 p51d t38"},
     {"bunt", Figure::bunt, 9000, "f15 f16 p51d t38"},
-    {"snap-roll", Figure::snapRoll, 5000, "a4 f15 t38"},
-    {"spin", Figure::spin, 6500, "f16 p51d t38"},
-    {"tailslide", Figure::tailslide, 5000, "f15 p51d"},
+    {"snap-roll", Figure::snapRoll, 5000, "a4 f15 t38 fa18e"},
+    {"spin", Figure::spin, 6500, "f16 fa18e p51d t38"},
+    {"tailslide", Figure::tailslide, 5000, "f15 p51d fa18e"},
     {"falling-leaf", Figure::fallingLeaf, 6500, "f15 p51d"},
-    {"cobra", Figure::cobra, 6500, "a4 f15 f16 p51d t38"},
+    {"cobra", Figure::cobra, 6500, "a4 f15 f16 fa18e p51d t38"},
 };
 
 void anotherFigure(const std::string& model, const FigureCase& c)
@@ -2334,6 +2431,7 @@ int main(int argc, char** argv)
     cases.emplace_back("runway-orders/go-around", goesAround);
     cases.emplace_back("runway-orders/refusals", runwayRefusals);
     cases.emplace_back("airports/book", airports);
+    cases.emplace_back("carrier/round", carrier);
     cases.emplace_back("runway-wind/at-the-start", windAtTheStart);
     for (const char* id : {"f16", "t38", "p51d"}) {
         cases.emplace_back(std::string("together/loop/") + id, [id] { figureTogether(id, Figure::loop); });

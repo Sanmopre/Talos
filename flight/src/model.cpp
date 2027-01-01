@@ -98,6 +98,16 @@ Model loadModel(const std::filesystem::path& file)
         m.landingRun = runway.required("landing-run-m");
     }
 
+    if (auto* e = root->FindElement("carrier")) {
+        const Reader carrier(e, where + " <carrier>");
+        m.hookBehind = carrier.required("hook-behind-m");
+        m.hookBelow = carrier.required("hook-below-m");
+        m.pivotBehind = carrier.required("pivot-behind-m");
+        m.pivotBelow = carrier.required("pivot-below-m");
+        m.launchBar = carrier.required("launch-bar-m");
+        m.approachAlpha = carrier.required("approach-alpha-deg", kDeg);
+    }
+
     m.engines = m.glider ? 0 : 1;
     if (auto* e = root->FindElement("engine")) {
         const Reader engine(e, where + " <engine>");
@@ -155,6 +165,7 @@ Model loadModel(const std::filesystem::path& file)
             Part part{text(e, "type", where), text(e, "metric", where), text(e, "property", where)};
             Reader(e, where).number("scale", part.scale);
             Reader(e, where).number("offset", part.offset);
+            part.direct = e->GetAttributeValue("direct") == "1";
             m.parts.push_back(part);
         }
     }

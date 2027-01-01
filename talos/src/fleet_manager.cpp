@@ -1,4 +1,5 @@
 #include "airports.h"
+#include "carrier.h"
 #include "contacts.h"
 #include "convert.h"
 #include "effects.h"
@@ -62,6 +63,7 @@ public:
         if (!(most >= 0 && most <= 1000)) throw std::runtime_error("terrainQuestionsPerSecond has to be between 0 and 1000");
         ground_.emplace(api, *this, fleet_->terrain(), getTerrainBus(), most);
 
+        decks_.emplace(api, *this, getTerrainBus());
         airports_.emplace(api, *this, getTerrainBus(), getRunwayFile());
         contacts_.emplace(api, getPlatformBus(), getContactBus());
 
@@ -106,6 +108,7 @@ public:
             sinceTerrain_ = 0;
             setNextTerrain({ground_->connected(), static_cast<u32>(fleet_->terrain().known()), ground_->takeCount()});
         }
+        for (const auto& [name, ship] : fleet_->carriers()) decks_->update(ship, std::clamp(passed, 0.0, kLongestStep), fleet_->wheelsNear(*ship));
         fleet_->setVisitors(contacts_->visitors());
         fleet_->advance(std::clamp(passed, 0.0, kLongestStep));
         for (const flight::Shot& first : fleet_->takeLaunches())
@@ -119,6 +122,7 @@ public:
         // JSBSim runs in fixed steps, so what it shows can be a moment behind the clock.
         const double late = fleet_->pending();
         for (auto& [name, aircraft] : aircraft_) aircraft->show(late, instruments);
+        for (auto& [name, ship] : carriers_) ship->show(late);
         showAll(flares_, fleet_->flares(), late, [](const flight::Flare& f) { return std::make_shared<FlareEntity>(f.id); });
         showAll(shots_, fleet_->shots(), late, [](const flight::Shot& s) { return std::make_shared<ShotEntity>(s); });
     }
@@ -139,6 +143,7 @@ protected:
         if (const Reply reply = canCome(start.name); !reply.accepted) return reply;
         if (!fleet_->findModel(start.model)) return {false, "there is no aircraft model '" + start.model + "'"};
         if (start.airport.empty()) return {false, "at which airport?"};
+        if (fleet_->findCarrier(start.airport)) return comeToShip(start);
         const flight::Airport* known = airports_->book().search(start.airport, {}, 0);
         // Without Iris the answer is there at once.
         coming_.insert(start.name);
@@ -166,11 +171,42 @@ protected:
     Reply removeImpl(const std::string& name) override
     {
         if (away_) return {false, kAway};
+        if (const auto ship = carriers_.find(name); ship != carriers_.end()) {
+            if (!fleet_->sink(name)) return {false, "somebody is on its deck or about to land there"};
+            entityBus_->remove(ship->second);
+            carriers_.erase(ship);
+            return {true, name + " has left"};
+        }
         const auto it = aircraft_.find(name);
         if (it == aircraft_.end()) return {false, "there is no aircraft called " + name};
         withdraw(it);
         fleet_->remove(name);
         return {true, name + " has left"};
+    }
+
+    Reply sailCarrierImpl(const std::string& name, f64 latitudeDeg, f64 longitudeDeg, f64 headingDeg, f64 speedKt) override
+    {
+        if (away_) return {false, kAway};
+        if (!std::isfinite(latitudeDeg + longitudeDeg + headingDeg + speedKt)) return {false, "that is not a number"};
+        const bool fresh = !fleet_->findCarrier(name);
+        if (fresh)
+            if (const Reply reply = canCome(name); !reply.accepted) return reply;
+        const Reply reply = toReply(fleet_->sail(name, {latitudeDeg, longitudeDeg, 0}, headingDeg * flight::kDeg, speedKt * flight::kKnot));
+        if (!reply.accepted || !fresh) return reply;
+        const auto ship = std::make_shared<CarrierEntity>(fleet_->findCarrier(name), ++number_);
+        entityBus_->add(ship);
+        carriers_[name] = ship;
+        log_->info("{} is at sea", name);
+        return reply;
+    }
+
+    Reply moveElevatorImpl(const std::string& carrier, u32 number, bool down) override
+    {
+        const auto ship = fleet_->findCarrier(carrier);
+        if (!ship) return {false, "there is no carrier called " + carrier};
+        if (number < 1 || number > 2) return {false, "the elevators are 1 and 2"};
+        ship->moveElevator(static_cast<int>(number), down);
+        return {true, down ? "going down" : "coming up"};
     }
 
     Reply setWeatherImpl(const Weather& weather) override
@@ -207,9 +243,27 @@ private:
     Reply canCome(const std::string& name) const
     {
         if (away_) return {false, kAway};
+        if (carriers_.count(name)) return {false, "there already is a carrier called " + name};
         if (aircraft_.count(name) || coming_.count(name)) return {false, "there already is an aircraft called " + name};
         if (contacts_->has(name)) return {false, "another program already has something called " + name};
         return {true, {}};
+    }
+
+    // Puts an aircraft on a catapult or the deck of a carrier, or in the air behind it.
+    Reply comeToShip(const AirportStart& start)
+    {
+        int catapult = 0;
+        if (!start.onFinal && start.runway != "deck") {
+            const std::string digits = start.runway.empty() ? "1" : start.runway.substr(start.runway.size() - 1);
+            if (digits[0] < '1' || digits[0] > '4') return {false, "a carrier has the catapults 1 to 4, and the deck"};
+            catapult = digits[0] - '0';
+        }
+        const flight::Model& model = *fleet_->findModel(start.model);
+        const Reply reply = put(start.name, model, start.team, [&]() -> flight::Aircraft& {
+            return start.onFinal ? fleet_->spawnBehind(start.airport, start.name, model.id) : fleet_->spawnOn(start.airport, start.name, model.id, catapult);
+        });
+        if (!reply.accepted) return reply;
+        return {true, start.name + (start.onFinal ? " is about to land on " : catapult ? " stands on catapult " + std::to_string(catapult) + " of " : " stands on the deck of ") + start.airport};
     }
 
     // Puts an aircraft on a runway of this airport, or in the air before it.
@@ -251,6 +305,7 @@ private:
     // Sends an aircraft to a runway.
     Reply land(const std::string& name, const std::string& code, const std::string& runway, bool touchAndGo)
     {
+        if (const auto ship = fleet_->findCarrier(code)) return aircraft_.at(name)->tell({}, [ship](flight::Pilot& p) { return p.landOn(ship); });
         const auto go = [this, name, code, runway, touchAndGo](const flight::Airport* airport) -> Reply {
             const auto it = aircraft_.find(name);
             if (it == aircraft_.end()) return {false, name + " has left"};
@@ -312,6 +367,10 @@ private:
                 entityBus_->remove(aircraft->entity());
                 aircraftBus_->remove(aircraft);
             }
+        }
+        for (const auto& [name, ship] : carriers_) {
+            if (show) entityBus_->add(ship);
+            else entityBus_->remove(ship);
         }
         if (show) {
             detonationBus_->add(detonations_);
@@ -444,11 +503,13 @@ private:
     std::optional<flight::Fleet> fleet_;
     std::optional<IrisGround> ground_;
     std::optional<Airports> airports_;
+    std::optional<DeckMeasure> decks_;
     std::optional<Contacts> contacts_;
     std::optional<Environment> environment_;
     std::shared_ptr<sen::ObjectSource> aircraftBus_, entityBus_, effectBus_, detonationBus_;
     std::shared_ptr<Detonations> detonations_;
     std::shared_ptr<Recordings> recordings_;
+    std::map<std::string, std::shared_ptr<CarrierEntity>> carriers_;
     bool away_ = false; // off the buses, because a recording plays
     Flying aircraft_;
     std::set<std::string> coming_; // to an airport, as soon as Iris has answered

@@ -2,6 +2,7 @@
 
 #include <FGFDMExec.h>
 #include <initialization/FGInitialCondition.h>
+#include <input_output/FGGroundCallback.h>
 #include <input_output/FGLog.h>
 #include <input_output/FGPropertyManager.h>
 #include <input_output/FGXMLElement.h>
@@ -10,6 +11,7 @@
 #include <models/FGExternalReactions.h>
 #include <models/FGFCS.h>
 #include <models/FGGroundReactions.h>
+#include <models/FGInertial.h>
 #include <models/FGInput.h>
 #include <models/FGLGear.h>
 #include <models/FGOutput.h>
@@ -34,6 +36,44 @@ constexpr double kEngineStartTime = 3;   // s
 constexpr double kStill = 4, kWindy = 25;     // m/s, the speeds on the ground between which the wind takes hold
 constexpr double kPoundForce = 4.4482216152605;
 
+constexpr double kDeckDeep = 1.5; // m: what is farther below a deck than that is not on it, but under it
+
+// The ground as JSBSim's wheels feel it: level and still, or the deck of a ship where there is one.
+class Ground final : public JSBSim::FGDefaultGroundCallback {
+public:
+    Ground(double a, double b) : FGDefaultGroundCallback(a, b), a_(a), b_(b) {}
+
+    std::optional<DeckPlane> deck;
+
+    double GetAGLevel(double t, const JSBSim::FGLocation& location, JSBSim::FGLocation& contact, JSBSim::FGColumnVector3& normal,
+                      JSBSim::FGColumnVector3& v, JSBSim::FGColumnVector3& w) const override
+    {
+        if (deck) {
+            JSBSim::FGLocation l = location;
+            l.SetEllipse(a_, b_);
+            const GeoPoint at{l.GetGeodLatitudeDeg(), l.GetLongitudeDeg(), l.GetGeodAltitude() * kFoot};
+            const Vec3 off = offsetNed(deck->middle, at);
+            const double c = std::cos(deck->heading), s = std::sin(deck->heading);
+            const double above = at.alt - deck->height(off);
+            if (above > -kDeckDeep && Carrier::onDeck(-off.x * s + off.y * c, off.x * c + off.y * s)) {
+                const JSBSim::FGMatrix33& toEarth = l.GetTl2ec();
+                const Vec3 up = deck->up(), speed = deck->velocityAt(off);
+                normal = toEarth * JSBSim::FGColumnVector3(up.x, up.y, up.z);
+                v = toEarth * JSBSim::FGColumnVector3(speed.x / kFoot, speed.y / kFoot, speed.z / kFoot);
+                w.InitMatrix();
+                contact.SetEllipse(a_, b_);
+                contact.SetPositionGeodetic(l.GetLongitude(), l.GetGeodLatitudeRad(), deck->height(off) / kFoot);
+                return above / kFoot;
+            }
+        }
+        return FGDefaultGroundCallback::GetAGLevel(t, location, contact, normal, v, w);
+    }
+    void SetEllipse(double a, double b) override { a_ = a, b_ = b, FGDefaultGroundCallback::SetEllipse(a, b); }
+
+private:
+    double a_, b_;
+};
+
 } // namespace
 
 struct Airframe::Impl {
@@ -53,7 +93,11 @@ struct Airframe::Impl {
             x->setDoubleValue(way.x), y->setDoubleValue(way.y), z->setDoubleValue(way.z);
         }
     };
-    Force rope, wing;
+    Force rope, wing, deck;
+    SGPropertyNode_ptr deckX, deckY, deckZ;     // where the deck pulls, in
+    SGPropertyNode_ptr hook, bar, fold, canopy, hookOut, hookShown; // only on carrier aircraft
+    std::vector<SGPropertyNode_ptr> struts;     // ft, how far each of the wheels is pushed in
+    Ground* ground = nullptr;                   // JSBSim has it
     SGPropertyNode_ptr aileron, elevator, rudder, speedbrake, flaps, gear, steering, leftBrake, rightBrake;
     std::vector<std::shared_ptr<JSBSim::FGLGear>> wheels;
     bool tailWheel = false;
@@ -100,11 +144,22 @@ Airframe::Airframe(const Model& model, const std::string& jsbsimRoot, std::uint3
     fdm.SetEnginePath(SGPath("engine"));
     fdm.SetSystemsPath(SGPath("systems"));
     fdm.Setdt(kStep);
+    auto surface = std::make_unique<Ground>(fdm.GetInertial()->GetSemimajor(), fdm.GetInertial()->GetSemiminor());
+    impl_->ground = surface.get();
+    fdm.GetInertial()->SetGroundCallback(surface.release());
     // Some models open network ports or write log files of their own.
     fdm.GetInput()->Disable();
     fdm.GetOutput()->Disable();
     if (!fdm.LoadModel(model.jsbsim)) throw std::runtime_error("JSBSim cannot load " + model.jsbsim);
 
+    if (model.usesCarriers()) {
+        impl_->hook = impl_->node("talos/hook-cmd-norm", true);
+        impl_->bar = impl_->node("talos/launch-bar-cmd-norm", true);
+        impl_->fold = impl_->node("talos/wing-fold-cmd-norm", true);
+        impl_->canopy = impl_->node("talos/canopy-cmd-norm", true);
+        impl_->hookOut = impl_->node("talos/hook-pos-norm", true);
+        impl_->hookShown = impl_->node("talos/hook-shown-norm", true);
+    }
     for (const Part& part : model.parts) {
         auto node = impl_->node(part.property);
         if (!node) throw std::runtime_error(model.id + ": no JSBSim property " + part.property);
@@ -124,7 +179,10 @@ Airframe::Airframe(const Model& model, const std::string& jsbsimRoot, std::uint3
     const auto ground = fdm.GetGroundReactions();
     for (int i = 0; i < ground->GetNumGearUnits(); ++i)
         if (const auto unit = ground->GetGearUnit(i); unit->IsBogey() && (unit->GetSteerable() || unit->GetBrakeGroup() != JSBSim::FGLGear::bgNone))
+        {
             impl_->wheels.push_back(unit);
+            impl_->struts.push_back(impl_->node("gear/unit[" + std::to_string(i) + "]/compression-ft", true));
+        }
 }
 
 Airframe::~Airframe() = default;
@@ -178,6 +236,18 @@ void Airframe::start(const Start& start, const Weather& weather)
     // The wheels are where they belong from the first moment, not on their way.
     if (auto pos = impl_->node("gear/gear-pos-norm")) pos->setDoubleValue(start.standing);
     for (const auto& [name, value] : impl_->model.setup) impl_->set(name, value);
+    read();
+}
+
+void Airframe::carry(const GeoPoint& position, const Vec3& velocity)
+{
+    using namespace JSBSim;
+    auto& propagate = *impl_->fdm->GetPropagate();
+    FGLocation there = propagate.GetLocation();
+    there.SetPositionGeodetic(position.lon * kDeg, position.lat * kDeg, position.alt / kFoot);
+    propagate.SetLocation(there);
+    const FGColumnVector3 v(velocity.x / kFoot, velocity.y / kFoot, velocity.z / kFoot);
+    propagate.SetInertialVelocity(propagate.GetInertialVelocity() + propagate.GetTl2i() * (v - propagate.GetVel()));
     read();
 }
 
@@ -249,6 +319,7 @@ void Airframe::bindForces()
     };
     add("rope", "LOCAL", i.model.glider ? -2.0 : i.fdm->GetPropertyValue("metrics/lh-ft") * kFoot, 0);
     add("wing", "BODY", 0, 0.42 * i.fdm->GetPropertyValue("metrics/bw-ft") * kFoot);
+    add("deck", "LOCAL", 0, 0);
     // A model that has such forces of its own gets the names of their sums a second time, which is harmless but not said quietly.
     const auto logger = std::make_shared<FGLogConsole>();
     logger->SetMinLevel(LogLevel::FATAL);
@@ -257,11 +328,44 @@ void Airframe::bindForces()
     const bool bound = i.fdm->GetExternalReactions()->Load(all);
     SetLogger(before);
     if (!bound) throw std::runtime_error(i.model.id + ": nothing can pull at it");
-    for (auto [force, name] : {std::pair{&i.rope, "rope"}, std::pair{&i.wing, "wing"}}) {
+    for (auto [force, name] : {std::pair{&i.rope, "rope"}, std::pair{&i.wing, "wing"}, std::pair{&i.deck, "deck"}}) {
         const std::string path = std::string("external_reactions/") + name + "/";
         force->size = i.node(path + "magnitude", true);
         force->x = i.node(path + "x", true), force->y = i.node(path + "y", true), force->z = i.node(path + "z", true);
     }
+    i.deckX = i.node("external_reactions/deck/location-x-in", true);
+    i.deckY = i.node("external_reactions/deck/location-y-in", true);
+    i.deckZ = i.node("external_reactions/deck/location-z-in", true);
+}
+
+void Airframe::setDeck(const std::optional<DeckPlane>& deck) { deck_ = impl_->ground->deck = deck; }
+
+void Airframe::haul(const Vec3& force, const Vec3& at)
+{
+    if (!impl_->deck.size && norm(force) == 0) return;
+    bindForces();
+    impl_->deck.set(force);
+    auto& fdm = *impl_->fdm;
+    impl_->deckX->setDoubleValue(fdm.GetPropertyValue("inertia/cg-x-in") - at.x / kFoot * 12);
+    impl_->deckY->setDoubleValue(at.y / kFoot * 12);
+    impl_->deckZ->setDoubleValue(fdm.GetPropertyValue("inertia/cg-z-in") - at.z / kFoot * 12);
+}
+
+Vec3 Airframe::hookPoint() const
+{
+    const Model& m = impl_->model;
+    const double length = std::hypot(m.hookBehind - m.pivotBehind, m.hookBelow - m.pivotBelow);
+    return state_.forward * -(m.pivotBehind + length * std::cos(hookAngle_)) + state_.down * (m.pivotBelow + length * std::sin(hookAngle_));
+}
+
+std::vector<Vec3> Airframe::wheels() const
+{
+    std::vector<Vec3> all;
+    for (std::size_t i = 0; i < impl_->wheels.size(); ++i) {
+        const auto at = impl_->wheels[i]->GetBodyLocation();
+        all.push_back(state_.forward * (at(1) * kFoot) + state_.right * (at(2) * kFoot) + state_.down * (at(3) * kFoot - impl_->struts[i]->getDoubleValue() * kFoot));
+    }
+    return all;
 }
 
 void Airframe::pull(const Vec3& force)
@@ -314,6 +418,12 @@ void Airframe::step(const Controls& c)
     impl_->speedbrake->setDoubleValue(c.speedbrake);
     impl_->flaps->setDoubleValue(c.flaps);
     impl_->gear->setDoubleValue(c.gearDown ? 1 : 0);
+    if (impl_->hook) {
+        impl_->hook->setDoubleValue(c.hook);
+        impl_->bar->setDoubleValue(c.launchBar);
+        impl_->fold->setDoubleValue(c.wingsFolded);
+        impl_->canopy->setDoubleValue(c.canopyOpen);
+    }
     impl_->steering->setDoubleValue(impl_->steer(c.steering, state_));
     impl_->leftBrake->setDoubleValue(clamp(c.wheelBrakes - c.brakeAside, 0, 1));
     impl_->rightBrake->setDoubleValue(clamp(c.wheelBrakes + c.brakeAside, 0, 1));
@@ -365,6 +475,18 @@ void Airframe::read()
         s.onWheels = s.onWheels || (firm_ && wheel->GetWOW());
     }
     s.wheelsBelow = lowest;
+    if (impl_->hook) {
+        // The hook rests on the deck when that is nearer than the hook is long.
+        const Model& m = impl_->model;
+        const double length = std::hypot(m.hookBehind - m.pivotBehind, m.hookBelow - m.pivotBelow), full = std::atan2(m.hookBelow - m.pivotBelow, m.hookBehind - m.pivotBehind);
+        hookAngle_ = full * impl_->hookOut->getDoubleValue();
+        if (deck_) {
+            const Vec3 pivot = s.forward * -m.pivotBehind + s.down * m.pivotBelow;
+            const double above = s.position.alt - pivot.z - deck_->height(offsetNed(deck_->middle, moved(s.position, pivot)));
+            if (above < length + 0.5) hookAngle_ = clamp(hookAngle_, 0, std::max(0.0, std::asin(clamp((above - 0.04) / length, -1, 1)) - s.pitch));
+        }
+        impl_->hookShown->setDoubleValue(hookAngle_ / full);
+    }
     s.tailWheel = impl_->tailWheel;
     s.wind = weather_.wind;
 

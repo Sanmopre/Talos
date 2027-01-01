@@ -392,6 +392,7 @@ A refused command changes nothing.
 |---|---|
 | `spawn`, `remove` | Adds an aircraft in the air, or takes one away |
 | `spawnAtAirport` | Adds an aircraft that stands on a runway, or that is about to land on it |
+| `sailCarrier`, `moveElevator` | [An aircraft carrier](carrier.md): put it to sea, give it a new course, move its elevators |
 | `findAirports` | The airports around a place, with their runways |
 | `setWeather` | All of the weather at once: read the property `weather` first to change a part. The answer says what is wrong with it, if something is |
 | `setTime` | The time of day, and whether it stands still. The property `dayTime` has it, once a second |

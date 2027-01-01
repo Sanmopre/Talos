@@ -12,7 +12,7 @@ The name is that of the bronze guardian of Crete.
 
 **[Watch the demo](docs/talos-demo.mp4?raw=true)** (MP4, 26 MB, 2:20 with sound): one scenario with everything in it, led by voice.
 
-- **Eleven models:** F-16C, F-15C, A-4F, T-38A, P-51D, C-130H, Boeing 737, Airbus A320, Cessna 172 and 310, and a glider that
+- **Twelve models:** F-16C, F-15C, F/A-18E, A-4F, T-38A, P-51D, C-130H, Boeing 737, Airbus A320, Cessna 172 and 310, and a glider that
   a light aircraft tows.
 - **Commands:** heading, altitude, speed, routes, orbits, holding patterns, searches, arriving on time, a line drawn in the sky,
   27 aerobatic figures and any sequence of them, and what test pilots do.

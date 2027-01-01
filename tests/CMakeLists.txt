@@ -6,9 +6,9 @@ target_compile_definitions(flight_tests PRIVATE
 # One test for each kind of flight, so that ctest can run them side by side.
 foreach(kind level high turn climb speed rough-air route orbit hard-turn pull-up dive parts smooth-parts loop immelmann split-s barrel-roll
         aileron-roll half-cuban-eight wingover formation close-formation avoidance chase mock-fight visitors many flares shots crashes ground refusals
-        circling/a320 circling/a4 circling/b737 circling/c130 circling/c172 circling/c310 circling/f15 circling/f16 circling/p51d
-        circling/t38 figures/a4 figures/f15 figures/f16 figures/p51d figures/t38 sequence holding search arrival drawn-line
-        exercise by-hand hand-brakes tactic team together shapes display tow failures runway runway-wind runway-orders airports)
+        circling/a320 circling/a4 circling/b737 circling/c130 circling/c172 circling/c310 circling/f15 circling/f16 circling/fa18e circling/p51d
+        circling/t38 figures/a4 figures/f15 figures/f16 figures/fa18e figures/p51d figures/t38 sequence holding search arrival drawn-line
+        exercise by-hand hand-brakes tactic team together shapes display tow failures runway runway-wind runway-orders airports carrier)
   add_test(NAME flight/${kind} COMMAND flight_tests ${kind})
 endforeach()
 

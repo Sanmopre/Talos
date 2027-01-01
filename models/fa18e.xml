@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<!-- The one that also uses the deck of a carrier: see docs/carrier.md. Its flight model is ours, in jsbsim/fa18e. -->
+<model name="F/A-18E Super Hornet" category="fighter" jsbsim="fa18e" dis="1.2.225.1.9.5.0">
+  <limits max-load-g="7.5" min-load-g="-3" max-alpha-deg="30" min-speed-kt="150" max-speed-kt="700"
+          max-mach="1.6" ceiling-ft="50000" roll-rate-deg-s="200" roll-accel-deg-s2="450"/>
+  <cruise speed-kt="320" altitude-ft="20000" bank-deg="55" load-change-g="0.5" climb-fpm="8000" descent-fpm="6000"
+          course-gain="0.5"/>
+  <runway rotate-speed-kt="135" approach-speed-kt="139" take-off-flaps="0.5" landing-flaps="1" take-off-pitch-deg="10"
+          take-off-run-m="700" landing-run-m="1700"/>
+  <carrier hook-behind-m="5.53" hook-below-m="2.45" pivot-behind-m="4.1" pivot-below-m="0.62"
+           launch-bar-m="5.25" approach-alpha-deg="8.1"/>
+  <engine count="2" dry-throttle="0.5"/>
+  <aerobatics entry-speed-kt="400" entry-load-g="5" past-the-stall="leaf"/>
+  <!-- Written by tools/measure. -->
+  <performance climb-speed-kt="360" glide-speed-kt="220" glide-ratio="10.6" turn-speed-kt="318" turn-load-g="5.2"/>
+  <!-- Written by tools/tune. -->
+  <gains qbar-pa="16195" lift-slope-g-rad="16.7" roll-scaling="0.233" pitch-scaling="0.35"
+         roll-p="0.3142" roll-i="0.00485" roll-ff="0.1146"
+         pitch-p="2.189" pitch-i="2.388" pitch-ff="1.013" pitch-load="1.331"
+         yaw-slip="5.4" yaw-rate="5"/>
+  <!-- Surfaces: radians, positive with the trailing edge down (rudder: to the right). Positions: 0 in, 1 out. What is direct follows the
+       airframe at once, because it has to fit the ground: the struts in metres. -->
+  <parts>
+    <part type="rudder" metric="azimuth" property="fcs/rudder-pos-rad" scale="-1"/>
+    <part type="leftAileron" metric="elevation" property="fcs/left-aileron-pos-rad"/>
+    <part type="rightAileron" metric="elevation" property="fcs/right-aileron-pos-rad"/>
+    <part type="leftStabilatorStabilatorNumber1" metric="elevation" property="fcs/stabilator-left-rad"/>
+    <part type="rightStabilatorStabilatorNumber2" metric="elevation" property="fcs/stabilator-right-rad"/>
+    <part type="leftFlap" metric="elevation" property="fcs/flap-pos-norm" scale="0.70"/>
+    <part type="rightFlap" metric="elevation" property="fcs/flap-pos-norm" scale="0.70"/>
+    <part type="leftLeadingEdgeFlapSlat" metric="elevation" property="fcs/slat-pos-norm" scale="0.60"/>
+    <part type="rightLeadingEdgeFlapSlat" metric="elevation" property="fcs/slat-pos-norm" scale="0.60"/>
+    <part type="landingGear" metric="position" property="gear/gear-pos-norm"/>
+    <part type="landingGearNose" metric="azimuth" property="fcs/steer-pos-deg[0]" scale="0.0174533"/>
+    <part type="landingGearNose" metric="extension" property="gear/unit[0]/compression-ft" scale="0.3048" direct="1"/>
+    <part type="landingGearLeftMain" metric="extension" property="gear/unit[1]/compression-ft" scale="0.3048" direct="1"/>
+    <part type="landingGearRightMain" metric="extension" property="gear/unit[2]/compression-ft" scale="0.3048" direct="1"/>
+    <part type="landingGearNose" metric="rotation" property="talos/wheel-nose-rad" direct="1"/>
+    <part type="landingGearLeftMain" metric="rotation" property="talos/wheel-left-rad" direct="1"/>
+    <part type="landingGearRightMain" metric="rotation" property="talos/wheel-right-rad" direct="1"/>
+    <part type="tailHook" metric="position" property="talos/hook-shown-norm" direct="1"/>
+    <part type="otherExtendableParts" metric="position" property="talos/launch-bar-pos-norm"/>
+    <part type="wingOrRotorFold" metric="position" property="talos/wing-fold-pos-norm"/>
+    <part type="tankOrAPChatch" metric="position" property="talos/canopy-pos-norm"/>
+    <part type="otherAircraftControlSurfaces" metric="position" property="fcs/nozzle-pos-norm-0"/>
+    <part type="otherAircraftControlSurfaces" metric="extension" property="fcs/nozzle-pos-norm-1"/>
+  </parts>
+</model>

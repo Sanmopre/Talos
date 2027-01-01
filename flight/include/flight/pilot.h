@@ -2,12 +2,14 @@
 
 #include "flight/airframe.h"
 #include "flight/autopilot.h"
+#include "flight/carrier.h"
 #include "flight/model.h"
 #include "flight/runway.h"
 #include "flight/systems.h"
 #include "flight/terrain.h"
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <variant>
@@ -102,6 +104,16 @@ struct Reply {
 Start onFinal(const Model& model, const Runway& runway);
 
 // The pilot: keeps flying the last task it was given, and says no to what the aircraft cannot do.
+// What a pilot wants from the machines of a deck.
+struct DeckTask {
+    const Carrier* ship = nullptr;
+    int catapult = 0;      // the one it is on, or on its way to; 0 for none
+    bool attached = false; // to its shuttle
+    bool shield = false;   // the deflector behind it is wanted
+    bool fire = false;
+    bool hook = false;     // coming down with its hook out, or stopping
+};
+
 class Pilot {
 public:
     explicit Pilot(const Model& model);
@@ -163,6 +175,13 @@ public:
     Reply land(const Runway& runway, bool touchAndGo = false);
     // On a runway, from standing there until it is in the air, and from touching down on.
     bool onGround() const;
+    // On the deck of a carrier: standing there, on a catapult or not, and coming back to it.
+    void standOn(const State& s, std::shared_ptr<Carrier> ship, int catapult);
+    Reply landOn(std::shared_ptr<Carrier> ship);
+    const Carrier* ship() const; // the one that it uses now, or nothing
+    std::optional<DeckTask> deckTask() const;
+    void launched();       // the catapult let go of it
+    void caught(int wire); // the hook has this one
     // An order for the air. On a runway it is kept until it has taken off, or refused if it has not been told to.
     Reply order(const std::function<Reply(Pilot&)>& command);
     // It stands on this runway, before it flies for the first time.
@@ -355,7 +374,27 @@ private:
         double touched = 0; // m along the runway, where it touched down
         int attempts = 0;
     };
-    using Task = std::variant<Cruise, Route, Orbit, Formation, HardTurn, Aerobatics, Duel, Holding, Climb, Appointment, Line, Test, Hand, Team, Departure, Arrival>;
+    // On a carrier, and to and from it.
+    struct DeckWork {
+        enum class Stage { standing, taxiing, spreading, checking, tension, stroke, away, joining, final, stopping, clearing };
+        std::shared_ptr<Carrier> ship;
+        Stage stage = Stage::standing;
+        double stageTime = 0;
+        int catapult = 0;     // where it stands or goes
+        bool there = false;   // it is on it
+        double altitude = 0;  // where to climb to
+        bool off = false;
+        int wire = 0;         // the one that holds it
+        std::vector<ShipPoint> way; // over the deck
+        std::size_t next = 0;
+        double lever = 0;
+        bool arrived = false;
+        bool around = false;  // turning towards the deck
+        double trim = 0;      // m/s on top of the speed of the approach
+        int attempts = 0;
+        std::function<Reply(Pilot&)> then; // what to do once it is up
+    };
+    using Task = std::variant<Cruise, Route, Orbit, Formation, HardTurn, Aerobatics, Duel, Holding, Climb, Appointment, Line, Test, Hand, Team, Departure, Arrival, DeckWork>;
 
     struct Sideways { double acceleration = 0; double bank = 0; }; // m/s^2 to the right, and the most bank to use
 
@@ -411,6 +450,8 @@ private:
                       const std::string& ownId, const Autopilot& ap, double dt);
     Demand flyDeparture(const State& s, Departure& t, const std::vector<Traffic>& traffic, const std::string& ownId, const Autopilot& ap, double dt);
     Demand flyArrival(const State& s, Arrival& t, const std::vector<Traffic>& traffic, const std::string& ownId, const Autopilot& ap, double dt);
+    Demand workOnDeck(const State& s, DeckWork& w, const std::vector<Traffic>& traffic, const std::string& ownId, const Autopilot& ap, double dt);
+    Demand taxi(const State& s, DeckWork& w, double dt);
     // Up again, for another try or another task.
     Demand goAround(const State& s, Arrival& t, const std::string& why, const Autopilot& ap, double dt);
     // Keeps to the middle of a runway with the pedals.

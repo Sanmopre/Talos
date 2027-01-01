@@ -218,6 +218,14 @@ class FleetManager
   // @param runwayM only those with a runway of this length
   fn findAirports(latitudeDeg : f64, longitudeDeg : f64, rangeKm : f64, runwayM : f64) -> AirportInfoList;
   fn remove(name : string) -> Reply;
+
+  // Put an aircraft carrier of the Nimitz class to sea, or give one that is there a new course and speed. It is an rpr.SurfaceVessel on the
+  // entity bus. Where commands take an airport its name can stand, and as the runway "1" to "4" for a catapult or "deck": spawnAtAirport
+  // and SmartAircraft.land work there for models that use carriers. Iris tells how high its deck is on the waves.
+  fn sailCarrier(name : string, latitudeDeg : f64, longitudeDeg : f64, headingDeg : f64, speedKt : f64) -> Reply;
+  // Move one of the two forward elevators of a carrier.
+  // @param number 1 or 2
+  fn moveElevator(carrier : string, number : u32, down : bool) -> Reply;
   fn setWeather(weather : Weather) -> Reply;
 
   // Set the date and time of the simulation. It then runs on at the speed of a clock, unless it is frozen. Only Iris shows it.

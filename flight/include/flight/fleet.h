@@ -2,6 +2,7 @@
 
 #include "flight/airframe.h"
 #include "flight/autopilot.h"
+#include "flight/carrier.h"
 #include "flight/effects.h"
 #include "flight/pilot.h"
 #include "flight/systems.h"
@@ -25,8 +26,13 @@ public:
     Aircraft(std::string name, const Model& model, const std::string& jsbsimRoot, const Runway& runway, double along, const Weather& weather,
              std::uint32_t seed);
 
+    // Standing on the deck of a carrier: on this catapult, or with 0 and less at one of the places of kParking.
+    Aircraft(std::string name, const Model& model, const std::string& jsbsimRoot, std::shared_ptr<Carrier> ship, int catapult, const Weather& weather,
+             std::uint32_t seed);
+
     // `terrain` is what is known of the ground; without it the ground is the sea level.
-    void step(const std::vector<Traffic>& traffic, Terrain* terrain = nullptr);
+    // `ship` is the carrier near it, if there is one.
+    void step(const std::vector<Traffic>& traffic, Terrain* terrain = nullptr, const Carrier* ship = nullptr);
 
     const std::string& name() const { return name_; }
     const Model& model() const { return model_; }
@@ -91,7 +97,8 @@ private:
     double span_ = 0;
     double shown_ = 0; // s since it appeared
     std::vector<ShownPart> shownParts_;
-    void feelGround(const Terrain* terrain);
+    bool feelDeck(const Carrier& ship); // whether it is over its deck
+    void feelGround(const Terrain* terrain, const Carrier* ship);
     double ground_ = 0;            // m above sea level
     bool clear_ = false, wasClear_ = false; // above the ground now, and in the step before
     bool wrecked_ = false;         // came down on a runway too hard, or left it
@@ -129,6 +136,18 @@ public:
     Aircraft& spawn(const std::string& name, const std::string& modelId, const Start& start);
     // Puts it on a runway, so many metres from its beginning, to take off when it is told to.
     Aircraft& spawnOn(const Runway& runway, const std::string& name, const std::string& modelId, double along = 0);
+    // Puts it on a catapult of a carrier, 1 to 4, or with 0 on its deck, or in the air behind it with the order to land there.
+    Aircraft& spawnOn(const std::string& ship, const std::string& name, const std::string& modelId, int catapult);
+    Aircraft& spawnBehind(const std::string& ship, const std::string& name, const std::string& modelId);
+
+    // The carriers. `sail` makes one, or gives one that is there a new course. Its height follows once somebody measures its deck.
+    Reply sail(const std::string& name, const GeoPoint& position, double heading, double speed);
+    bool sink(const std::string& name);
+    std::shared_ptr<Carrier> findCarrier(const std::string& name) const;
+    const std::map<std::string, std::shared_ptr<Carrier>>& carriers() const { return carriers_; }
+    // Where the wheels of aircraft are that are about to touch this deck, or roll on it.
+    std::vector<GeoPoint> wheelsNear(const Carrier& ship) const;
+
     bool remove(const std::string& name) { return aircraft_.erase(name) > 0; }
     Aircraft* find(const std::string& name);
     const std::map<std::string, std::unique_ptr<Aircraft>>& aircraft() const { return aircraft_; }
@@ -182,6 +201,7 @@ private:
     std::vector<Model> models_;
     std::string jsbsimRoot_;
     std::map<std::string, std::unique_ptr<Aircraft>> aircraft_;
+    std::map<std::string, std::shared_ptr<Carrier>> carriers_;
     std::vector<Visitor> visitors_;
     std::vector<Rope> ropes_;
     std::vector<Flare> flares_;
